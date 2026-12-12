@@ -271,6 +271,7 @@ set search_path = public
 as $$
 declare
   r public.bank_transactions%rowtype := case when tg_op = 'DELETE' then old else new end;
+  other public.bank_transactions%rowtype;
   v_account text := public.audit_account_name(r.bank_account_id::text);
   v_msg text;
   v_action text := case when tg_op = 'DELETE' then 'excluiu' else 'lançou' end;
@@ -286,17 +287,34 @@ begin
   end if;
 
   if r.transaction_type = 'transfer' then
-    -- Uma frase por transferência (pela saída)
-    if r.value >= 0 then
-      return null;
+    if tg_op = 'INSERT' then
+      -- Uma frase por transferência, quando as duas pontas já existem
+      select t.* into other
+        from public.bank_transactions t
+       where t.reference_id = r.reference_id and t.transaction_type = 'transfer' and t.id <> r.id
+         and sign(t.value) = -sign(r.value)
+       limit 1;
+
+      if not found then
+        return null;
+      end if;
+
+      v_msg := 'Transferiu ' || public.audit_money(abs(r.value)::text)
+        || ' de ' || public.audit_account_name(case when r.value < 0 then r.bank_account_id else other.bank_account_id end::text)
+        || ' para ' || public.audit_account_name(case when r.value > 0 then r.bank_account_id else other.bank_account_id end::text)
+        || ' em ' || public.audit_date(r.transaction_date::text)
+        || coalesce(' — ' || nullif(btrim(r.description), ''), '');
+      v_action := 'transferiu';
+    else
+      -- Desfazer: uma frase só (pela saída)
+      if r.value >= 0 then
+        return null;
+      end if;
+      v_msg := 'Desfez a transferência de ' || public.audit_money((-r.value)::text) || ' que saiu de ' || v_account
+        || ' em ' || public.audit_date(r.transaction_date::text)
+        || coalesce(' — ' || nullif(btrim(r.description), ''), '');
+      v_action := 'desfez transferência';
     end if;
-    v_msg := case when tg_op = 'DELETE' then 'Desfez a transferência de ' else 'Transferiu ' end
-      || public.audit_money((-r.value)::text) || ' de ' || v_account
-      || coalesce(' para ' || (select a.name from public.bank_transactions t join public.bank_accounts a on a.id = t.bank_account_id
-                               where t.reference_id = r.reference_id and t.transaction_type = 'transfer' and t.value > 0 limit 1), '')
-      || ' em ' || public.audit_date(r.transaction_date::text)
-      || coalesce(' — ' || nullif(btrim(r.description), ''), '');
-    v_action := case when tg_op = 'DELETE' then 'desfez transferência' else 'transferiu' end;
   else
     v_kind := case
       when r.reference_type = 'balance_adjustment' then 'ajuste de saldo'
