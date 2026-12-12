@@ -122,8 +122,10 @@ function Receivables() {
     }
   }
 
+  // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
-    loadReceivables();
+    const timer = window.setTimeout(() => void loadReceivables(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredReceivables = useMemo(() => {

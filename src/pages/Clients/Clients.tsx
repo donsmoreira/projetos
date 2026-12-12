@@ -78,8 +78,10 @@ function Clients() {
     }
   }
 
+  // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
-    loadClients();
+    const timer = window.setTimeout(() => void loadClients(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredClients = useMemo(() => {

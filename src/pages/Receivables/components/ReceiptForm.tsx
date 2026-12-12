@@ -39,8 +39,10 @@ type ReceiptFormProps = {
   onSaved: () => Promise<void> | void;
 };
 
+/** Hoje no horário do aparelho (não em UTC: depois das 21h viraria amanhã) */
 function getToday() {
-  return new Date()
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
     .split("T")[0];
 }
@@ -111,7 +113,12 @@ function ReceiptForm({
     loadAccounts();
   }, []);
 
-  useEffect(() => {
+  // Outra conta no formulário: começa de novo. Só a troca de conta reinicia
+  // (a lista recarregar não apaga o que a pessoa já digitou).
+  const [formFor, setFormFor] = useState(receivable.id);
+
+  if (formFor !== receivable.id) {
+    setFormFor(receivable.id);
     setFormData({
       bankAccountId: "",
       receiptDate: getToday(),
@@ -119,9 +126,8 @@ function ReceiptForm({
       receiptNotes: "",
       keepRestOpen: true
     });
-
     setErrorMessage("");
-  }, [receivable, receivableTotal]);
+  }
 
   function updateField<
     K extends keyof ReceivableReceiptData
@@ -159,6 +165,17 @@ function ReceiptForm({
     ) {
       setErrorMessage(
         "Informe um valor recebido maior que zero."
+      );
+      return;
+    }
+
+    // Não recebe mais que o total da conta (o banco de dados também recusa)
+    if (
+      Math.round(Number(formData.receivedValue) * 100) >
+      Math.round(receivableTotal * 100)
+    ) {
+      setErrorMessage(
+        "O valor recebido é maior que o total da conta. Se houve juros ou multa, lance na conta antes de baixar."
       );
       return;
     }

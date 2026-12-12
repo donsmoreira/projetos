@@ -35,7 +35,8 @@ const INCLUDE_SANDBOX = import.meta.env.VITE_OPEN_FINANCE_SANDBOX !== "false";
 function formatDateTime(value: string | null) {
   if (!value) return "nunca";
   const date = new Date(value);
-  return `${formatDateBR(date.toISOString().slice(0, 10))} às ${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  // Data no horário do aparelho (em UTC, depois das 21h mostraria o dia seguinte)
+  return `${date.toLocaleDateString("pt-BR")} às ${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
 /** Conectar o banco pelo Open Finance e trazer os lançamentos para a conciliação. */

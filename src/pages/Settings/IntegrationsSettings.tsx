@@ -158,6 +158,10 @@ function IntegrationsSettings() {
       setBusy(true);
       setErrorMessage("");
       const result = await syncGoogleCalendar(companyId, true, true);
+      if (result.busy) {
+        setSavedMessage("A sincronização automática está rodando agora. Tente de novo em alguns segundos.");
+        return;
+      }
       const skipped = Object.entries(result.details ?? {})
         .filter(([reason]) => reason !== "ok" && reason !== "já estava igual")
         .map(([reason, count]) => `${count} ${reason}`);

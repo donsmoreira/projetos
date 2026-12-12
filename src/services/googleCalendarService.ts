@@ -28,6 +28,8 @@ export type GoogleSyncResult = {
   details?: Record<string, number>;
   pullErrors?: string[];
   version?: string;
+  /** outra sincronização da empresa estava rodando (nada foi feito agora) */
+  busy?: boolean;
 };
 
 export const GOOGLE_RETURN_PATH = "/integracoes/google/retorno";

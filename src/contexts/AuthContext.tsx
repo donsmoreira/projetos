@@ -98,6 +98,8 @@ export function AuthProvider({
   );
 }
 
+// O atalho fica junto do provedor de propósito (usado em muitas telas)
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context =
     useContext(AuthContext);

@@ -1,7 +1,4 @@
-import {
-  useEffect,
-  useState
-} from "react";
+import { useState } from "react";
 
 import type {
   FormEvent
@@ -57,13 +54,31 @@ const emptyForm: SupplierFormData = {
   address: EMPTY_ADDRESS
 };
 
+/** Dados do formulário para editar um fornecedor (ou vazio para um novo). */
+function formFromSupplier(supplier: Supplier | null): SupplierFormData {
+  if (!supplier) return emptyForm;
+
+  return {
+    name: supplier.name,
+    document: supplier.document ?? "",
+    tradeName: supplier.trade_name ?? "",
+    stateRegistration: supplier.state_registration ?? "",
+    taxRegime: supplier.tax_regime ?? "",
+    type: supplier.type ?? null,
+    phone: supplier.phone ?? "",
+    email: supplier.email ?? "",
+    notes: supplier.notes ?? "",
+    address: addressFromDb(supplier)
+  };
+}
+
 function SupplierForm({
   supplier,
   onCancel,
   onSaved
 }: SupplierFormProps) {
   const [formData, setFormData] =
-    useState<SupplierFormData>(emptyForm);
+    useState<SupplierFormData>(() => formFromSupplier(supplier));
 
   const [submitting, setSubmitting] =
     useState(false);
@@ -71,26 +86,14 @@ function SupplierForm({
   const [errorMessage, setErrorMessage] =
     useState("");
 
-  useEffect(() => {
-    if (supplier) {
-      setFormData({
-        name: supplier.name,
-        document: supplier.document ?? "",
-        tradeName: supplier.trade_name ?? "",
-        stateRegistration: supplier.state_registration ?? "",
-        taxRegime: supplier.tax_regime ?? "",
-        type: supplier.type ?? null,
-        phone: supplier.phone ?? "",
-        email: supplier.email ?? "",
-        notes: supplier.notes ?? "",
-        address: addressFromDb(supplier)
-      });
-    } else {
-      setFormData(emptyForm);
-    }
+  // Outro fornecedor (ou novo) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(supplier?.id ?? null);
 
+  if (formFor !== (supplier?.id ?? null)) {
+    setFormFor(supplier?.id ?? null);
+    setFormData(formFromSupplier(supplier));
     setErrorMessage("");
-  }, [supplier]);
+  }
 
   function updateField<K extends keyof SupplierFormData>(
     field: K,

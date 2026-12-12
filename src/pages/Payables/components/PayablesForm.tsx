@@ -35,8 +35,10 @@ type PayableFormProps = {
   onSaved: () => Promise<void> | void;
 };
 
+/** Hoje no horário do aparelho (não em UTC: depois das 21h viraria amanhã) */
 function getToday() {
-  return new Date()
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
     .split("T")[0];
 }
@@ -57,13 +59,36 @@ const emptyForm: PayableFormData = {
   contractMonths: 0
 };
 
+/** Dados do formulário para editar uma conta (ou vazio para uma nova). */
+function formFromPayable(payable: Payable | null): PayableFormData {
+  if (!payable) {
+    return { ...emptyForm, issueDate: getToday(), dueDate: getToday() };
+  }
+
+  return {
+    supplierId: payable.supplier_id,
+    description: payable.description,
+    category: payable.category ?? "",
+    managementAccountId: payable.management_account_id ?? "",
+    value: Number(payable.original_value || 0),
+    interest: Number(payable.interest || 0),
+    penalty: Number(payable.penalty || 0),
+    issueDate: payable.issue_date,
+    dueDate: payable.due_date,
+    notes: payable.notes ?? "",
+    installmentCount: 1,
+    isContract: false,
+    contractMonths: 0
+  };
+}
+
 function PayableForm({
   payable,
   onCancel,
   onSaved
 }: PayableFormProps) {
   const [formData, setFormData] =
-    useState<PayableFormData>(emptyForm);
+    useState<PayableFormData>(() => formFromPayable(payable));
 
   const [suppliers, setSuppliers] =
     useState<Supplier[]>([]);
@@ -101,59 +126,14 @@ function PayableForm({
     loadSupplierOptions();
   }, []);
 
-  useEffect(() => {
-    if (payable) {
-      setFormData({
-        supplierId:
-          payable.supplier_id,
+  // Outra conta (ou nova) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(payable?.id ?? null);
 
-        description:
-          payable.description,
-
-        category:
-          payable.category ?? "",
-
-        managementAccountId:
-          payable.management_account_id ?? "",
-
-        value:
-          Number(
-            payable.original_value || 0
-          ),
-
-        interest:
-          Number(
-            payable.interest || 0
-          ),
-
-        penalty:
-          Number(
-            payable.penalty || 0
-          ),
-
-        issueDate:
-          payable.issue_date,
-
-        dueDate:
-          payable.due_date,
-
-        notes:
-          payable.notes ?? "",
-
-        installmentCount: 1,
-        isContract: false,
-        contractMonths: 0
-      });
-    } else {
-      setFormData({
-        ...emptyForm,
-        issueDate: getToday(),
-        dueDate: getToday()
-      });
-    }
-
+  if (formFor !== (payable?.id ?? null)) {
+    setFormFor(payable?.id ?? null);
+    setFormData(formFromPayable(payable));
     setErrorMessage("");
-  }, [payable]);
+  }
 
   function updateField<
     K extends keyof PayableFormData
@@ -166,7 +146,6 @@ function PayableForm({
       [field]: value
     }));
   }
-
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {

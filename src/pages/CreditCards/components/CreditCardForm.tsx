@@ -63,15 +63,31 @@ const emptyForm: CreditCardFormData = {
   notes: ""
 };
 
+/** Dados do formulário para editar um cartão (ou vazio para um novo). */
+function formFromCard(card: CreditCardFormProps["card"]): CreditCardFormData {
+  if (!card) return emptyForm;
+
+  return {
+    name: card.name,
+    bankAccountId: card.bank_account_id ?? "",
+    brand: card.brand ?? "",
+    finalDigits: card.final_digits ?? "",
+    holderName: card.holder_name ?? "",
+    limitTotal: Number(card.limit_total || 0),
+    closingDay: Number(card.closing_day || 1),
+    dueDay: Number(card.due_day || 1),
+    color: card.color || "#1a7cff",
+    notes: card.notes ?? ""
+  };
+}
+
 function CreditCardForm({
   card,
   onCancel,
   onSaved
 }: CreditCardFormProps) {
   const [formData, setFormData] =
-    useState<CreditCardFormData>(
-      emptyForm
-    );
+    useState<CreditCardFormData>(() => formFromCard(card));
 
   const [submitting, setSubmitting] =
     useState(false);
@@ -109,34 +125,14 @@ function CreditCardForm({
     loadAccounts();
   }, []);
 
-  useEffect(() => {
-    if (card) {
-      setFormData({
-        name: card.name,
-        bankAccountId:
-          card.bank_account_id ?? "",
-        brand: card.brand ?? "",
-        finalDigits:
-          card.final_digits ?? "",
-        holderName:
-          card.holder_name ?? "",
-        limitTotal:
-          Number(card.limit_total || 0),
-        closingDay:
-          Number(card.closing_day || 1),
-        dueDay:
-          Number(card.due_day || 1),
-        color:
-          card.color || "#1a7cff",
-        notes:
-          card.notes ?? ""
-      });
-    } else {
-      setFormData(emptyForm);
-    }
+  // Outro cartão (ou novo) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(card?.id ?? null);
 
+  if (formFor !== (card?.id ?? null)) {
+    setFormFor(card?.id ?? null);
+    setFormData(formFromCard(card));
     setErrorMessage("");
-  }, [card]);
+  }
 
   function updateField<
     K extends keyof CreditCardFormData

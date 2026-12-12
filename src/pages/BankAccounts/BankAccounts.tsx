@@ -70,8 +70,10 @@ function BankAccounts() {
     }
   }
 
+  // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
-    loadAccounts();
+    const timer = window.setTimeout(() => void loadAccounts(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredAccounts = useMemo(() => {

@@ -1,7 +1,4 @@
-import {
-  useEffect,
-  useState
-} from "react";
+import { useState } from "react";
 
 import type {
   FormEvent
@@ -58,13 +55,32 @@ const emptyForm: ClientFormData = {
   address: EMPTY_ADDRESS
 };
 
+/** Dados do formulário para editar um cliente (ou vazio para um novo). */
+function formFromClient(client: Client | null): ClientFormData {
+  if (!client) return emptyForm;
+
+  return {
+    name: client.name,
+    type: client.type,
+    document: client.document ?? "",
+    tradeName: client.trade_name ?? "",
+    stateRegistration: client.state_registration ?? "",
+    municipalRegistration: client.municipal_registration ?? "",
+    taxRegime: client.tax_regime ?? "",
+    phone: client.phone ?? "",
+    email: client.email ?? "",
+    notes: client.notes ?? "",
+    address: addressFromDb(client)
+  };
+}
+
 function ClientForm({
   client,
   onCancel,
   onSaved
 }: ClientFormProps) {
   const [formData, setFormData] =
-    useState<ClientFormData>(emptyForm);
+    useState<ClientFormData>(() => formFromClient(client));
 
   const [submitting, setSubmitting] =
     useState(false);
@@ -72,27 +88,14 @@ function ClientForm({
   const [errorMessage, setErrorMessage] =
     useState("");
 
-  useEffect(() => {
-    if (client) {
-      setFormData({
-        name: client.name,
-        type: client.type,
-        document: client.document ?? "",
-        tradeName: client.trade_name ?? "",
-        stateRegistration: client.state_registration ?? "",
-        municipalRegistration: client.municipal_registration ?? "",
-        taxRegime: client.tax_regime ?? "",
-        phone: client.phone ?? "",
-        email: client.email ?? "",
-        notes: client.notes ?? "",
-        address: addressFromDb(client)
-      });
-    } else {
-      setFormData(emptyForm);
-    }
+  // Outro cliente (ou novo) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(client?.id ?? null);
 
+  if (formFor !== (client?.id ?? null)) {
+    setFormFor(client?.id ?? null);
+    setFormData(formFromClient(client));
     setErrorMessage("");
-  }, [client]);
+  }
 
   function updateField<K extends keyof ClientFormData>(
     field: K,

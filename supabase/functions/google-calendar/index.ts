@@ -29,7 +29,7 @@ const CALENDAR_API = "https://www.googleapis.com/calendar/v3";
 const UUID_RULE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_COLOR = "#1a5cff";
 /** Muda a cada correção: a resposta da sincronização mostra qual versão está publicada */
-const FUNCTION_VERSION = "2026-11-18.2";
+const FUNCTION_VERSION = "2026-12-12.1";
 
 /** Cores de evento do Google (colorId) — as mesmas sugestões da Agenda do Razão */
 const GOOGLE_COLORS: Record<string, string> = {
@@ -237,11 +237,15 @@ function colorIdFor(color: string | null) {
 
 function eventBody(appointment: Appointment) {
   const prefix = STATUS_PREFIX[appointment.status] ?? "";
-  const client = appointment.clients?.name ? ` · ${appointment.clients.name}` : "";
+  const clientName = appointment.clients?.name ?? "";
   const colorId = colorIdFor(appointment.color);
+  // Sem assunto: só o nome do cliente (assim a volta do Google não inventa um título)
+  const main = appointment.title
+    ? `${appointment.title}${clientName ? ` · ${clientName}` : ""}`
+    : clientName || "Agendamento";
 
   return {
-    summary: `${prefix}${appointment.title || "Agendamento"}${client}`.slice(0, 1000),
+    summary: `${prefix}${main}`.slice(0, 1000),
     description: appointment.notes ?? "",
     // Dia inteiro: no Google o fim é o dia seguinte (exclusivo)
     ...(appointment.all_day
@@ -283,7 +287,9 @@ function titleFromSummary(summary: string, clientName: string | null) {
     if (title.startsWith(prefix.trim())) title = title.slice(prefix.trim().length).trim();
   }
   if (clientName && title.endsWith(` · ${clientName}`)) title = title.slice(0, -(` · ${clientName}`).length).trim();
-  return title.slice(0, 200) || "Agendamento";
+  // Agendamento com cliente e sem assunto: o evento leva só o nome do cliente
+  if (clientName && title === clientName) return "";
+  return title.slice(0, 200) || (clientName ? "" : "Agendamento");
 }
 
 // ---------------------------------------------------------------- sincronização
@@ -443,6 +449,7 @@ async function pullConnection(ctx: Context, connection: Connection) {
   let changed = 0;
   // Quantos eventos o Google mandou e o que aconteceu com cada um (diagnóstico)
   const details: Record<string, number> = {};
+  let lastEventError: string | null = null;
 
   for (let guard = 0; guard < 40; guard++) {
     const params = new URLSearchParams({ maxResults: "250", showDeleted: "true", singleEvents: "true" });
@@ -468,7 +475,15 @@ async function pullConnection(ctx: Context, connection: Connection) {
     if (!page.items) details[`resposta sem itens: ${Object.keys(page ?? {}).join("/").slice(0, 80)}`] = 1;
 
     for (const event of page.items ?? []) {
-      const outcome = await applyEvent(ctx, connection, event);
+      // Um evento com problema não trava os outros (nem a próxima sincronização)
+      let outcome: string;
+      try {
+        outcome = await applyEvent(ctx, connection, event);
+      } catch (err) {
+        console.error("applyEvent", connection.id, event.id, err);
+        outcome = "erro";
+        lastEventError = `Evento "${(event.summary ?? "").slice(0, 60)}": ${String((err as Error).message).slice(0, 200)}`;
+      }
       if (outcome === "ok") changed++;
       details[outcome] = (details[outcome] ?? 0) + 1;
     }
@@ -481,7 +496,7 @@ async function pullConnection(ctx: Context, connection: Connection) {
   await ctx.admin.from("google_calendar_connections").update({
     sync_token: nextSyncToken ?? syncToken,
     last_sync_at: new Date().toISOString(),
-    last_error: null,
+    last_error: lastEventError,
     updated_at: new Date().toISOString()
   }).eq("id", connection.id);
 
@@ -510,8 +525,15 @@ async function applyEvent(ctx: Context, connection: Connection, event: GoogleEve
       .eq("connection_id", connection.id).eq("google_event_id", event.id);
     if (appointment && !["concluido", "cancelado"].includes(appointment.status)) {
       const now = new Date().toISOString();
-      await ctx.admin.from("appointments").update({ status: "cancelado", canceled_at: now, updated_at: now }).eq("id", appointment.id);
+      const { error } = await ctx.admin.from("appointments")
+        .update({ status: "cancelado", canceled_at: now, updated_at: now }).eq("id", appointment.id);
+      if (error) throw new Error(error.message);
       return "ok";
+    }
+    // Concluído é travado no Razão: o evento volta para o Google na próxima sincronização
+    if (appointment?.status === "concluido") {
+      await ctx.admin.from("google_calendar_queue").insert({ company_id: appointment.company_id, appointment_id: appointment.id });
+      return "concluído (travado)";
     }
     return "excluído (já cancelado)";
   }
@@ -545,14 +567,16 @@ async function applyEvent(ctx: Context, connection: Connection, event: GoogleEve
   }
 
   const color = event.colorId && GOOGLE_COLORS[event.colorId] ? GOOGLE_COLORS[event.colorId] : null;
-  const markSynced = (appointmentId: string) =>
-    ctx.admin.from("appointment_google_events").upsert({
+  const markSynced = async (appointmentId: string) => {
+    const { error } = await ctx.admin.from("appointment_google_events").upsert({
       appointment_id: appointmentId,
       connection_id: connection.id,
       google_event_id: event.id,
       google_updated: event.updated ?? new Date().toISOString(),
       synced_at: new Date().toISOString()
     });
+    if (error) throw new Error(error.message);
+  };
 
   if (link && appointment) {
     // Concluído é travado no Razão: a próxima sincronização devolve o que está no Razão
@@ -604,8 +628,36 @@ async function applyEvent(ctx: Context, connection: Connection, event: GoogleEve
   return "ok";
 }
 
-/** Envia a fila, traz do Google e envia de novo o que veio (para as outras agendas) */
+/**
+ * Envia a fila, traz do Google e envia de novo o que veio (para as outras agendas).
+ * Uma sincronização por empresa de cada vez (a automática e a da tela não se
+ * cruzam, senão os dois criariam o mesmo evento no Google).
+ */
 async function syncCompany(admin: SupabaseClient, aesKey: CryptoKey, companyId: string, doPull: boolean, full: boolean) {
+  const empty = { sent: 0, received: 0, failed: 0, connections: 0, details: {} as Record<string, number>, pullErrors: [] as string[] };
+
+  // Espera a vez por até ~12 segundos
+  let token: string | null = null;
+  for (let attempt = 0; attempt < 8 && !token; attempt++) {
+    const { data, error } = await admin.rpc("google_calendar_claim", { p_company_id: companyId, p_seconds: 150 });
+    if (error) throw new Error(error.message);
+    token = (data as string | null) ?? null;
+    if (!token) await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+
+  if (!token) {
+    // Outra sincronização da empresa está rodando; o que está na fila vai nela ou na próxima
+    return { ...empty, busy: true };
+  }
+
+  try {
+    return await syncCompanyLocked(admin, aesKey, companyId, doPull, full);
+  } finally {
+    await admin.rpc("google_calendar_release", { p_company_id: companyId, p_token: token });
+  }
+}
+
+async function syncCompanyLocked(admin: SupabaseClient, aesKey: CryptoKey, companyId: string, doPull: boolean, full: boolean) {
   const connections = await loadConnections(admin, companyId);
   const details: Record<string, number> = {};
   const pullErrors: string[] = [];
@@ -843,9 +895,8 @@ Deno.serve(async request => {
       const connection = connections.find(item => item.id === connectionId)!;
       if (isNewCalendar) await enqueueExisting(admin, connection);
 
-      const ctx: Context = { admin, aesKey, tokens: new Map([[connection.id, accessToken]]) };
-      const pushed = await pushQueue(ctx, state.c, connections);
-      await pullConnection(ctx, { ...connection, sync_token: isNewCalendar ? null : connection.sync_token });
+      // Envia e traz pela mesma via travada da sincronização normal
+      const pushed = await syncCompany(admin, aesKey, state.c, true, false);
 
       return reply({ ok: true, email, calendarName, sent: pushed.sent, companyId: state.c });
     }

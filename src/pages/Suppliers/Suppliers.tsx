@@ -78,8 +78,10 @@ function Suppliers() {
     }
   }
 
+  // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
-    loadSuppliers();
+    const timer = window.setTimeout(() => void loadSuppliers(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredSuppliers = useMemo(() => {

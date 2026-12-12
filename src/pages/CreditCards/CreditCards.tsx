@@ -70,8 +70,10 @@ function CreditCards() {
     }
   }
 
+  // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
-    loadCards();
+    const timer = window.setTimeout(() => void loadCards(), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredCards = useMemo(() => {

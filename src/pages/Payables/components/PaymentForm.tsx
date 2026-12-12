@@ -39,8 +39,10 @@ type PaymentFormProps = {
   onSaved: () => Promise<void> | void;
 };
 
+/** Hoje no horário do aparelho (não em UTC: depois das 21h viraria amanhã) */
 function getToday() {
-  return new Date()
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
     .split("T")[0];
 }
@@ -111,7 +113,12 @@ function PaymentForm({
     loadAccounts();
   }, []);
 
-  useEffect(() => {
+  // Outra conta no formulário: começa de novo. Só a troca de conta reinicia
+  // (a lista recarregar não apaga o que a pessoa já digitou).
+  const [formFor, setFormFor] = useState(payable.id);
+
+  if (formFor !== payable.id) {
+    setFormFor(payable.id);
     setFormData({
       bankAccountId: "",
       paymentDate: getToday(),
@@ -119,9 +126,8 @@ function PaymentForm({
       paymentNotes: "",
       keepRestOpen: true
     });
-
     setErrorMessage("");
-  }, [payable, payableTotal]);
+  }
 
   function updateField<
     K extends keyof PayablePaymentData
@@ -159,6 +165,17 @@ function PaymentForm({
     ) {
       setErrorMessage(
         "Informe um valor pago maior que zero."
+      );
+      return;
+    }
+
+    // Não paga mais que o total da conta (o banco de dados também recusa)
+    if (
+      Math.round(Number(formData.paidValue) * 100) >
+      Math.round(payableTotal * 100)
+    ) {
+      setErrorMessage(
+        "O valor pago é maior que o total da conta. Se houve juros ou multa, lance na conta antes de baixar."
       );
       return;
     }

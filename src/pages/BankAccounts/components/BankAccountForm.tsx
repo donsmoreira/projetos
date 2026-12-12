@@ -1,7 +1,4 @@
-import {
-  useEffect,
-  useState
-} from "react";
+import { useState } from "react";
 
 import type {
   FormEvent
@@ -49,13 +46,40 @@ const emptyForm: BankAccountFormData = {
   overdraftLimit: 0
 };
 
+/** Dados do formulário para editar uma conta (ou vazio para uma nova). */
+function formFromAccount(account: BankAccount | null): { data: BankAccountFormData; isOther: boolean } {
+  if (!account) {
+    return { data: emptyForm, isOther: false };
+  }
+
+  // Contas antigas podem ter o código junto ("748 - Sicredi")
+  const savedBank = cleanBankName(account.bank);
+  const listedBank = findBank(savedBank);
+
+  return {
+    isOther: Boolean(savedBank) && !listedBank,
+    data: {
+      name: account.name,
+      bank: listedBank ?? savedBank,
+      agency: account.agency ?? "",
+      accountNumber: account.account_number ?? "",
+      // Mostra o saldo atual (inicial + movimentações)
+      initialBalance:
+        "balance" in account
+          ? Number((account as BankAccount & { balance?: number }).balance || 0)
+          : Number(account.initial_balance || 0),
+      overdraftLimit: Number(account.overdraft_limit || 0)
+    }
+  };
+}
+
 function BankAccountForm({
   account,
   onCancel,
   onSaved
 }: BankAccountFormProps) {
   const [formData, setFormData] =
-    useState<BankAccountFormData>(emptyForm);
+    useState<BankAccountFormData>(() => formFromAccount(account).data);
 
   const [submitting, setSubmitting] =
     useState(false);
@@ -65,7 +89,18 @@ function BankAccountForm({
 
   // true quando o banco não está na lista e é digitado em "Outro banco"
   const [isOtherBank, setIsOtherBank] =
-    useState(false);
+    useState(() => formFromAccount(account).isOther);
+
+  // Outra conta (ou nova) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(account?.id ?? null);
+
+  if (formFor !== (account?.id ?? null)) {
+    const next = formFromAccount(account);
+    setFormFor(account?.id ?? null);
+    setFormData(next.data);
+    setIsOtherBank(next.isOther);
+    setErrorMessage("");
+  }
 
   // Soma das movimentações já lançadas na conta (saldo atual − saldo inicial).
   // O campo mostra o SALDO ATUAL; ao salvar, o saldo inicial é recalculado
@@ -74,41 +109,6 @@ function BankAccountForm({
     account && "balance" in account
       ? roundCents(Number(account.balance || 0) - Number(account.initial_balance || 0))
       : 0;
-
-  useEffect(() => {
-    if (account) {
-      // Contas antigas podem ter o código junto ("748 - Sicredi")
-      const savedBank =
-        cleanBankName(account.bank);
-
-      const listedBank =
-        findBank(savedBank);
-
-      setIsOtherBank(
-        Boolean(savedBank) && !listedBank
-      );
-
-      setFormData({
-        name: account.name,
-        bank: listedBank ?? savedBank,
-        agency: account.agency ?? "",
-        accountNumber:
-          account.account_number ?? "",
-        // Mostra o saldo atual (inicial + movimentações)
-        initialBalance:
-          "balance" in account
-            ? Number(account.balance || 0)
-            : Number(account.initial_balance || 0),
-        overdraftLimit:
-          Number(account.overdraft_limit || 0)
-      });
-    } else {
-      setIsOtherBank(false);
-      setFormData(emptyForm);
-    }
-
-    setErrorMessage("");
-  }, [account]);
 
   function updateField<
     K extends keyof BankAccountFormData

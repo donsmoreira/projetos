@@ -61,8 +61,12 @@ function ofxDate(value: string): string {
   return match ? `${match[1]}-${match[2]}-${match[3]}` : "";
 }
 
-/** "-1.234,56" ou "-1234.56" → -1234.56 */
-export function parseMoney(value: string): number {
+/**
+ * "-1.234,56" ou "-1234.56" → -1234.56.
+ * brazilian = valor de planilha brasileira: "1.234" é mil duzentos e trinta e quatro
+ * (no OFX o ponto é sempre a vírgula decimal).
+ */
+export function parseMoney(value: string, brazilian = false): number {
   let text = value.trim().replace(/[R$\s]/g, "");
 
   if (!text) {
@@ -99,6 +103,9 @@ export function parseMoney(value: string): number {
     text = text.replace(/,/g, "");
   } else if (lastComma >= 0 && lastDot < 0) {
     text = text.replace(",", ".");
+  } else if (lastComma < 0 && /^\d{1,3}(\.\d{3})+$/.test(text) && (brazilian || text.split(".").length > 2)) {
+    // Só pontos de milhar: "1.234.567" sempre; "1.234" no CSV brasileiro (= mil duzentos e trinta e quatro)
+    text = text.replace(/\./g, "");
   }
 
   const number = Number(text);
@@ -240,7 +247,10 @@ export function parseDateBR(value: string): string {
     year += 2000;
   }
 
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
+  // Dia que não existe no mês (ex.: 31/02) é recusado
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  if (month < 1 || month > 12 || day < 1 || day > lastDay) {
     return "";
   }
 
@@ -320,10 +330,10 @@ export function parseCsv(rows: string[][], mapping: CsvMapping): CsvParseResult 
     let amount: number;
 
     if (mapping.amount >= 0) {
-      amount = parseMoney(row[mapping.amount] ?? "");
+      amount = parseMoney(row[mapping.amount] ?? "", true);
     } else {
-      const credit = parseMoney(row[mapping.credit] ?? "");
-      const debit = parseMoney(row[mapping.debit] ?? "");
+      const credit = parseMoney(row[mapping.credit] ?? "", true);
+      const debit = parseMoney(row[mapping.debit] ?? "", true);
       amount =
         (Number.isFinite(credit) ? Math.abs(credit) : 0) -
         (Number.isFinite(debit) ? Math.abs(debit) : 0);

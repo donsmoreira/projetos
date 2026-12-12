@@ -6,6 +6,15 @@ O esquema de versões e o que entra em cada uma estão em [docs/ESCOPO.md](docs/
 ## [Não lançado]
 
 ### Corrigido
+- **Revisão geral do código (12/12/2026)**:
+  - **Baixa com valor maior que o total da conta** agora é recusada (pagar, receber, em lote, entrada de renegociação, conciliação e NFS-e), no banco e na tela. Antes, um zero a mais era aceito sem aviso.
+  - **Data de "hoje" errada à noite**: os formulários de conta a pagar/receber e de baixa calculavam o dia em UTC; depois das 21h (Brasília) vinha a data de amanhã. O horário da última sincronização do Open Finance tinha o mesmo problema.
+  - **Formulários não apagam mais o que foi digitado** quando a lista recarrega (pagar, receber, baixas, clientes, fornecedores, contas bancárias e cartões); só reiniciam ao trocar de registro. Com isso o lint ficou sem nenhum erro.
+  - **Extrato CSV**: "1.500" passa a ser lido como R$ 1.500 (antes R$ 1,50) e uma data que não existe (ex.: 31/02) pula só aquela linha, em vez de travar a importação inteira.
+  - **Caixa**: o tipo da conta (banco/caixa) não pode mais ser trocado depois de cadastrado (era um jeito de contornar a trava do saldo).
+  - **Google Agenda**: duas sincronizações (automática e tela) não rodam mais ao mesmo tempo na mesma empresa, o que podia criar eventos repetidos; um evento com problema não trava mais as próximas sincronizações; agendamento só com cliente não volta do Google com o título "Agendamento"; atendimento concluído apagado no Google volta para lá.
+  - **NFS-e**: não deixa parcelas de R$ 0,00 nem lançar nota de valor líquido zero.
+  - SQL `supabase/migrations/20261212_revisao_correcoes.sql`; função `google-calendar` atualizada (republicar).
 - **Baixa com valor menor que o total quitava a conta inteira** (Contas a Pagar e Contas a Receber). Agora, quando o valor pago/recebido é menor, a janela da baixa mostra quanto falta e pergunta: **Baixa parcial** (padrão: a conta fica paga/recebida só com o valor informado e o restante vira uma nova conta pendente, com o mesmo vencimento e "(restante)" na descrição) ou **Quitar com desconto** (quita pelo valor informado). O estorno de uma baixa parcial devolve o restante para a conta original (se o restante já foi baixado, é preciso estorná-lo primeiro). Regra no banco, numa operação só. SQL `supabase/migrations/20261114_baixa_parcial.sql`.
 
 ### Adicionado

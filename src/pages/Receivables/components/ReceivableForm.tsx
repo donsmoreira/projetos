@@ -35,8 +35,10 @@ type ReceivableFormProps = {
   onSaved: () => Promise<void> | void;
 };
 
+/** Hoje no horário do aparelho (não em UTC: depois das 21h viraria amanhã) */
 function getToday() {
-  return new Date()
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000)
     .toISOString()
     .split("T")[0];
 }
@@ -57,15 +59,36 @@ const emptyForm: ReceivableFormData = {
   contractMonths: 0
 };
 
+/** Dados do formulário para editar uma conta (ou vazio para uma nova). */
+function formFromReceivable(receivable: Receivable | null): ReceivableFormData {
+  if (!receivable) {
+    return { ...emptyForm, issueDate: getToday(), dueDate: getToday() };
+  }
+
+  return {
+    clientId: receivable.client_id,
+    description: receivable.description,
+    category: receivable.category ?? "",
+    managementAccountId: receivable.management_account_id ?? "",
+    value: Number(receivable.original_value || 0),
+    interest: Number(receivable.interest || 0),
+    penalty: Number(receivable.penalty || 0),
+    issueDate: receivable.issue_date,
+    dueDate: receivable.due_date,
+    notes: receivable.notes ?? "",
+    installmentCount: 1,
+    isContract: false,
+    contractMonths: 0
+  };
+}
+
 function ReceivableForm({
   receivable,
   onCancel,
   onSaved
 }: ReceivableFormProps) {
   const [formData, setFormData] =
-    useState<ReceivableFormData>(
-      emptyForm
-    );
+    useState<ReceivableFormData>(() => formFromReceivable(receivable));
 
   const [clients, setClients] =
     useState<Client[]>([]);
@@ -103,59 +126,14 @@ function ReceivableForm({
     loadClientOptions();
   }, []);
 
-  useEffect(() => {
-    if (receivable) {
-      setFormData({
-        clientId:
-          receivable.client_id,
+  // Outra conta (ou nova) no formulário: começa de novo
+  const [formFor, setFormFor] = useState(receivable?.id ?? null);
 
-        description:
-          receivable.description,
-
-        category:
-          receivable.category ?? "",
-
-        managementAccountId:
-          receivable.management_account_id ?? "",
-
-        value:
-          Number(
-            receivable.original_value || 0
-          ),
-
-        interest:
-          Number(
-            receivable.interest || 0
-          ),
-
-        penalty:
-          Number(
-            receivable.penalty || 0
-          ),
-
-        issueDate:
-          receivable.issue_date,
-
-        dueDate:
-          receivable.due_date,
-
-        notes:
-          receivable.notes ?? "",
-
-        installmentCount: 1,
-        isContract: false,
-        contractMonths: 0
-      });
-    } else {
-      setFormData({
-        ...emptyForm,
-        issueDate: getToday(),
-        dueDate: getToday()
-      });
-    }
-
+  if (formFor !== (receivable?.id ?? null)) {
+    setFormFor(receivable?.id ?? null);
+    setFormData(formFromReceivable(receivable));
     setErrorMessage("");
-  }, [receivable]);
+  }
 
   function updateField<
     K extends keyof ReceivableFormData

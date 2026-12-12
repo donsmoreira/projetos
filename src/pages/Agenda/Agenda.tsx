@@ -133,9 +133,19 @@ function Agenda() {
 
     try {
       let pullNow = pull;
+      let busyTries = 0;
       do {
         googleAgain.current = false;
         const result = await syncGoogleCalendar(companyId, pullNow);
+
+        // A sincronização automática estava rodando: tenta de novo daqui a pouco
+        if (result.busy && busyTries < 3) {
+          busyTries++;
+          googleAgain.current = true;
+          await new Promise(resolve => setTimeout(resolve, 4000));
+          continue;
+        }
+
         setGoogleProblem(result.failed > 0 ? "Alguns agendamentos não foram para o Google. Veja em Configurações → Integrações." : "");
         if (result.received > 0) await load();
         pullNow = false;
