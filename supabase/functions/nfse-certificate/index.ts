@@ -2,7 +2,9 @@
 // Recebe o certificado digital A1 (.pfx/.p12) da empresa e a senha, confere a
 // senha, lê titular, CPF/CNPJ e validade, e guarda o arquivo e a senha
 // CRIPTOGRAFADOS (AES-GCM) na tabela company_certificates. Só administradores
-// da empresa podem importar ou remover. O site nunca recebe o arquivo de volta.
+// da empresa — ou a conta master (ID 1), pelo Painel Master — podem importar ou
+// remover. Cada importação/remoção vai para o registro de atividades da empresa.
+// O site nunca recebe o arquivo de volta.
 //
 // Como publicar: Supabase > Edge Functions > Deploy a new function > Via Editor,
 // nome "nfse-certificate", colar este arquivo inteiro e clicar em Deploy.
@@ -179,16 +181,55 @@ Deno.serve(async request => {
 
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-    // Só administrador da empresa
+    const userId = callerData.user.id;
+
+    // Só administrador da empresa — ou a conta master (suporte pelo Painel Master)
     const { data: member } = await admin
       .from("company_members")
       .select("is_admin")
       .eq("company_id", companyId)
-      .eq("user_id", callerData.user.id)
+      .eq("user_id", userId)
       .maybeSingle();
 
+    let viaMaster = false;
+
     if (!member?.is_admin) {
-      throw new Refusal("Só administradores da empresa podem mexer no certificado digital.", 403);
+      // Conta master: administrador de empresa do ID 1 e entrou com o ID 1
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("active_group_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (profile?.active_group_id === 1) {
+        const { data: masterRows } = await admin
+          .from("company_members")
+          .select("company_id, companies!inner(group_id)")
+          .eq("user_id", userId)
+          .eq("is_admin", true)
+          .eq("companies.group_id", 1)
+          .limit(1);
+
+        viaMaster = (masterRows?.length ?? 0) > 0;
+      }
+
+      if (!viaMaster) {
+        throw new Refusal("Só administradores da empresa podem mexer no certificado digital.", 403);
+      }
+    }
+
+    // Registro de atividades (quem fez e o quê)
+    async function writeLog(action: string, message: string) {
+      const { data: profile } = await admin.from("profiles").select("full_name").eq("user_id", userId).maybeSingle();
+      const name = (profile?.full_name ?? "").trim() || callerData.user?.email || "Usuário";
+      await admin.from("audit_logs").insert({
+        company_id: companyId,
+        user_id: userId,
+        user_name: name,
+        module: viaMaster ? "Conta master" : "Empresa",
+        action,
+        message: (viaMaster ? "Conta master " : "") + message
+      });
     }
 
     const action = String(body.action ?? "");
@@ -198,6 +239,7 @@ Deno.serve(async request => {
 
       if (error) throw new Error(error.message);
 
+      await writeLog("removeu certificado", viaMaster ? "removeu o certificado digital da empresa" : "Removeu o certificado digital da empresa");
       return reply({ ok: true });
     }
 
@@ -258,11 +300,16 @@ Deno.serve(async request => {
       file_name: fileName,
       encrypted_pfx: await encrypt(key, fileBase64),
       encrypted_password: await encrypt(key, password),
-      uploaded_by: callerData.user.id,
+      uploaded_by: userId,
       uploaded_at: new Date().toISOString()
     });
 
     if (error) throw new Error(error.message);
+
+    await writeLog(
+      "importou certificado",
+      `${viaMaster ? "importou" : "Importou"} o certificado digital A1 "${info.subject.slice(0, 120)}", válido até ${info.validUntil.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`
+    );
 
     return reply({
       subject: info.subject,

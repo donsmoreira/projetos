@@ -239,13 +239,15 @@ function MasterClientDetail() {
           <section className="settings-header">
             <div>
               <h2><Building2 size={18} /> {editing.trade_name || editing.name}</h2>
-              <p>Editando como conta master. A alteração fica no registro de atividades do cliente.</p>
+              <p>
+                Editando como conta master. Dá para importar ou trocar o certificado digital A1 do cliente aqui (seção da NFS-e);
+                ele só precisa atualizar a página. Tudo fica no registro de atividades do cliente.
+              </p>
             </div>
           </section>
           <CompanyForm
             key={editing.id}
             companyId={editing.id}
-            hideCertificate
             initial={formFromCompany(editing)}
             canEdit
             submitLabel="Salvar cadastro da empresa"
