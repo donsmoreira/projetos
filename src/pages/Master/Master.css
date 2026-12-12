@@ -1,0 +1,254 @@
+/* Painel Master (conta ID 1) */
+.master-page {
+  max-width: 1200px;
+}
+
+.master-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 2px 9px;
+
+  border-radius: 999px;
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.master-tag.is-ativo { background: var(--success-soft); color: var(--success); }
+.master-tag.is-suspenso { background: var(--danger-soft); color: var(--danger); }
+.master-tag.is-plan { background: var(--primary-soft); color: var(--primary); }
+
+.master-search {
+  height: 42px;
+  max-width: 420px;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 11px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.master-search input {
+  flex: 1;
+  height: 100%;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: var(--text);
+}
+
+.master-table td {
+  vertical-align: top;
+}
+
+.master-table td small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.master-link {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.master-link:hover {
+  text-decoration: underline;
+}
+
+/* Telas do plano: lista de liga/desliga */
+.master-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+
+.master-module {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  padding: 8px 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+
+  font-size: 13px;
+}
+
+.master-module.is-off {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+}
+
+.master-module.is-override {
+  border-color: var(--warning);
+}
+
+.master-module select {
+  height: 30px;
+
+  padding: 0 6px;
+
+  border: 1px solid var(--border);
+  border-radius: 5px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 12px;
+}
+
+.master-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  cursor: pointer;
+
+  font-size: 13px;
+}
+
+.master-check input {
+  width: 16px;
+  height: 16px;
+
+  accent-color: var(--primary);
+}
+
+.master-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.master-status label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 8px 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.master-status label.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.master-companies {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.master-company {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  padding: 10px 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  background: var(--surface-alt);
+}
+
+.master-company strong {
+  display: block;
+  color: var(--text);
+}
+
+.master-company small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.master-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  padding: 14px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  background: var(--surface);
+}
+
+.master-plan-card.is-inactive {
+  opacity: 0.6;
+}
+
+.master-plan-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.master-plan-head h4 {
+  margin: 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.master-plan-price {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.master-plan-meta {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.master-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.master-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.master-chip {
+  padding: 2px 7px;
+
+  border: 1px solid var(--border);
+  border-radius: 999px;
+
+  color: var(--text-light);
+
+  font-size: 11px;
+}

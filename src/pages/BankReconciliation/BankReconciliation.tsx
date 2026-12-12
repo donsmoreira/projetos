@@ -15,7 +15,7 @@ import {
   undoStatementReconciliation
 } from "../../services/statementService";
 
-import { usePermissions } from "../../hooks/useCompany";
+import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
@@ -61,6 +61,8 @@ const cents = (value: number) => Math.round(Number(value || 0) * 100);
 /** Conciliação bancária: extrato do banco × movimentações do sistema. */
 function BankReconciliation() {
   const bankPermissions = usePermissions("contas_bancarias");
+  // Open Finance faz parte do plano do cliente
+  const openFinanceOn = useCompany().hasFeature("open_finance");
   const payPermissions = usePermissions("contas_pagar");
   const receivePermissions = usePermissions("contas_receber");
 
@@ -442,7 +444,7 @@ function BankReconciliation() {
 
         {account && (
           <>
-            <OpenFinancePanel
+            {openFinanceOn && <OpenFinancePanel
               key={account.id}
               account={account}
               connection={connections.find(item => item.bank_account_id === account.id)}
@@ -461,7 +463,7 @@ function BankReconciliation() {
 
                 await load();
               }}
-            />
+            />}
 
             <div className="reconcile-cards">
               <div className="reconcile-card">

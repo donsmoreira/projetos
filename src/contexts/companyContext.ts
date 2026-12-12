@@ -4,6 +4,7 @@ import type {
   CompanyMembership,
   CompanyPermissions
 } from "../types/company";
+import type { CompanyFeatures } from "../types/plan";
 
 export type CompanyContextValue = {
   loading: boolean;
@@ -18,6 +19,10 @@ export type CompanyContextValue = {
   active: CompanyMembership | null;
   /** Permissões na empresa aberta */
   permissions: CompanyPermissions;
+  /** Plano do cliente: telas/recursos desligados, situação e se é a conta master */
+  features: CompanyFeatures;
+  /** Recurso extra (conciliacao, open_finance, google_agenda) ligado no plano? */
+  hasFeature: (key: string) => boolean;
   /** Pode criar empresas: é administrador de alguma (ou ainda não tem nenhuma) */
   canCreateCompany: boolean;
   /** Abre outra empresa (recarrega o sistema com os dados dela) */

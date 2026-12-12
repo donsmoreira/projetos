@@ -82,7 +82,7 @@ function today() {
 /** Agenda: horários por cliente e responsável, em mês, semana, dia ou lista. */
 function Agenda() {
   const { user } = useAuth();
-  const { active } = useCompany();
+  const { active, hasFeature } = useCompany();
   const permissions = usePermissions("agenda");
   const receivablePermissions = usePermissions("contas_receber");
   const payablePermissions = usePermissions("contas_pagar");
@@ -159,9 +159,10 @@ function Agenda() {
   }, [companyId, load]);
 
   // Ao abrir a agenda: se a empresa ou o usuário tem Google conectado, sincroniza
+  const googleInPlan = hasFeature("google_agenda");
   useEffect(() => {
     let alive = true;
-    if (!companyId) return;
+    if (!companyId || !googleInPlan) return;
 
     getGoogleConnections(companyId)
       .then(list => {
@@ -178,7 +179,7 @@ function Agenda() {
     };
     // só na abertura (e ao trocar de empresa)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId]);
+  }, [companyId, googleInPlan]);
 
   /** Depois de salvar algo na agenda: manda para o Google (sem esperar) */
   const pushToGoogle = useCallback(() => {

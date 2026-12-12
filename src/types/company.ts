@@ -98,6 +98,8 @@ export interface CompanyPermissions {
   isAdmin: boolean;
   /** Permissões por tela */
   modules: ModulePermissions;
+  /** Telas desligadas no plano do cliente (vale até para o administrador) */
+  disabled?: string[];
 }
 
 /** O que o usuário pode fazer numa tela (já considerando o administrador) */
@@ -117,6 +119,11 @@ export function screenPermissions(
 ): ScreenPermissions {
   const own = permissions.modules[module];
   const admin = permissions.isAdmin;
+
+  // Tela fora do plano do cliente: ninguém usa (o banco também recusa)
+  if (permissions.disabled?.includes(module)) {
+    return { isAdmin: admin, canView: false, canCreate: false, canUpdate: false, canDelete: false, canSettle: false };
+  }
 
   return {
     isAdmin: admin,

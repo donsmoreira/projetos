@@ -32,6 +32,8 @@ type CompanyFormProps = {
   onSubmit: (form: CompanyFormData) => Promise<string>;
   /** Empresa já cadastrada (para o certificado digital); vazio ao criar */
   companyId?: string;
+  /** Esconde o certificado digital (a conta master não mexe no certificado do cliente) */
+  hideCertificate?: boolean;
 };
 
 /** Cadastro completo da empresa: usado para criar uma nova e para alterar. */
@@ -41,7 +43,8 @@ function CompanyForm({
   submitLabel,
   savingLabel,
   onSubmit,
-  companyId
+  companyId,
+  hideCertificate
 }: CompanyFormProps) {
   const [form, setForm] = useState<CompanyFormData>(initial);
   const [saving, setSaving] = useState(false);
@@ -378,7 +381,9 @@ function CompanyForm({
               </div>
 
               <div className="settings-field settings-field-full">
-                <CertificateBox companyId={companyId ?? null} canEdit={canEdit} />
+                {hideCertificate
+                  ? <small className="cert-muted">O certificado digital é importado pelo próprio cliente, no cadastro da empresa dele.</small>
+                  : <CertificateBox companyId={companyId ?? null} canEdit={canEdit} />}
               </div>
             </div>
             )}

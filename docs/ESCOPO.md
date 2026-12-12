@@ -483,9 +483,9 @@ Objetivo: emitir NFS-e (padrão nacional) pelo sistema, por meio de uma API de e
 4. **Agenda (`appointments`):** é do Razão.
 5. **Login:** ID EMPRESA + e-mail + senha; usuários criados pelo administrador.
 6. **Google Agenda:** nos dois sentidos, com agenda da empresa e agenda de cada usuário.
+7. **ID 1 = conta master do sistema:** planos por ID EMPRESA, telas definidas pelo plano com exceções por cliente; o master vê cadastro, plano, usuários e logs dos clientes, não o financeiro.
 
 **Em aberto**
-1. **ID 1:** reservado para um uso específico, a definir.
 3. **Cadastro público:** quando reabrir o "Criar conta" (depende do SMTP)?
 4. **Assessor WhatsApp:** tecnologia (API oficial da Meta, Z-API, Evolution API) e se usa o mesmo Supabase.
 5. **Login único ARC:** todos os produtos ARC vão compartilhar a mesma conta?

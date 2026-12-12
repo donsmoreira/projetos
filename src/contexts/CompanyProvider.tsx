@@ -20,6 +20,9 @@ import {
 import {
   NO_PERMISSIONS
 } from "../types/company";
+import { DEFAULT_FEATURES } from "../types/plan";
+import type { CompanyFeatures } from "../types/plan";
+import { getMyFeatures } from "../services/masterService";
 
 import type {
   CompanyMembership
@@ -30,23 +33,26 @@ type LoadedState = {
   allCompanies: CompanyMembership[];
   activeId: string | null;
   groupId: number | null;
+  features: CompanyFeatures;
   error: string;
 };
 
 async function fetchCompanies(): Promise<LoadedState> {
   try {
-    const [allCompanies, activeId, groupId] = await Promise.all([
+    const [allCompanies, activeId, groupId, features] = await Promise.all([
       listMyCompanies(),
       getActiveCompanyId(),
-      getActiveGroupId()
+      getActiveGroupId(),
+      getMyFeatures()
     ]);
 
-    return { allCompanies, activeId, groupId, error: "" };
+    return { allCompanies, activeId, groupId, features, error: "" };
   } catch (error) {
     return {
       allCompanies: [],
       activeId: null,
       groupId: null,
+      features: DEFAULT_FEATURES,
       error: error instanceof Error ? error.message : "Não foi possível carregar as empresas."
     };
   }
@@ -64,6 +70,7 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     allCompanies: [],
     activeId: null,
     groupId: null,
+    features: DEFAULT_FEATURES,
     error: "",
     loadedFor: null
   });
@@ -109,14 +116,21 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
     const active =
       companies.find(item => item.company.id === state.activeId) ?? null;
 
+    // Telas fora do plano do cliente ficam desligadas para todos
+    const permissions = active
+      ? { ...active.permissions, disabled: state.features.disabled }
+      : NO_PERMISSIONS;
+
     return {
       loading: Boolean(userId) && state.loadedFor !== userId,
       error: state.error,
       groupId: state.groupId,
       hasAnyCompany: state.allCompanies.length > 0,
       companies,
-      active,
-      permissions: active?.permissions ?? NO_PERMISSIONS,
+      active: active ? { ...active, permissions } : null,
+      permissions,
+      features: state.features,
+      hasFeature: (key: string) => !state.features.disabled.includes(key),
       canCreateCompany:
         state.allCompanies.length === 0 ||
         companies.some(item => item.permissions.isAdmin),

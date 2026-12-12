@@ -30,11 +30,13 @@ function Sidebar({
   const [openGroups, setOpenGroups] =
     useState<Record<string, boolean>>({});
 
-  const { permissions } = useCompany();
+  const { permissions, features, hasFeature } = useCompany();
 
-  // Telas sem "Ver" somem do menu; grupo sem nenhuma tela some também
+  // Telas sem "Ver" (ou fora do plano) somem do menu; grupo sem nenhuma tela some também
   const canSee = (item: MenuLink) =>
-    !item.module || screenPermissions(permissions, item.module).canView;
+    (!item.masterOnly || features.isMaster) &&
+    (!item.feature || hasFeature(item.feature)) &&
+    (!item.module || screenPermissions(permissions, item.module).canView);
 
   const visibleMenu = MENU
     .map(entry =>

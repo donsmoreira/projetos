@@ -35,6 +35,10 @@ import CompaniesSettings from "../pages/Settings/CompaniesSettings";
 import NewCompanySettings from "../pages/Settings/NewCompanySettings";
 import IntegrationsSettings from "../pages/Settings/IntegrationsSettings";
 import ActivityLogSettings from "../pages/Settings/ActivityLogSettings";
+import MasterClients from "../pages/Master/MasterClients";
+import MasterClientDetail from "../pages/Master/MasterClientDetail";
+import MasterPlans from "../pages/Master/MasterPlans";
+import MasterLogs from "../pages/Master/MasterLogs";
 import GoogleReturn from "../pages/Settings/GoogleReturn";
 
 function AppRoutes() {
@@ -96,7 +100,7 @@ function AppRoutes() {
 
             <Route
               path="conciliacao"
-              element={<ModuleRoute module="contas_bancarias"><BankReconciliation /></ModuleRoute>}
+              element={<ModuleRoute module="contas_bancarias" feature="conciliacao"><BankReconciliation /></ModuleRoute>}
             />
 
             <Route
@@ -177,6 +181,26 @@ function AppRoutes() {
             <Route
               path="configuracoes/atividades"
               element={<ActivityLogSettings />}
+            />
+
+            <Route
+              path="master/clientes"
+              element={<ModuleRoute master><MasterClients /></ModuleRoute>}
+            />
+
+            <Route
+              path="master/clientes/:groupId"
+              element={<ModuleRoute master><MasterClientDetail /></ModuleRoute>}
+            />
+
+            <Route
+              path="master/planos"
+              element={<ModuleRoute master><MasterPlans /></ModuleRoute>}
+            />
+
+            <Route
+              path="master/registro"
+              element={<ModuleRoute master><MasterLogs /></ModuleRoute>}
             />
 
             <Route

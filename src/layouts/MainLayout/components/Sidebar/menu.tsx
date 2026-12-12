@@ -15,6 +15,8 @@ import {
   FolderTree,
   HandCoins,
   History,
+  Layers,
+  ShieldCheck,
   House,
   Landmark,
   LineChart,
@@ -37,6 +39,10 @@ export type MenuLink = {
   end?: boolean;
   /** Tela com permissão própria: some do menu sem "Ver" */
   module?: ModuleKey;
+  /** Recurso extra do plano (conciliacao, open_finance, google_agenda) */
+  feature?: string;
+  /** Só aparece para a conta master (ID 1) */
+  masterOnly?: boolean;
 };
 
 export type MenuGroup = {
@@ -52,6 +58,17 @@ export type MenuEntry =
 
 /** Menu lateral: telas soltas e grupos com submenus. */
 export const MENU: MenuEntry[] = [
+  {
+    kind: "group",
+    id: "master",
+    title: "Painel Master",
+    icon: <ShieldCheck size={18} />,
+    items: [
+      { title: "Clientes", to: "/master/clientes", icon: <Building2 size={17} />, masterOnly: true },
+      { title: "Planos", to: "/master/planos", icon: <Layers size={17} />, masterOnly: true },
+      { title: "Registro dos clientes", to: "/master/registro", icon: <History size={17} />, masterOnly: true }
+    ]
+  },
   { kind: "link", title: "Dashboard", to: "/", icon: <House size={18} />, end: true, module: "painel" },
   { kind: "link", title: "Agenda", to: "/agenda", icon: <CalendarDays size={18} />, module: "agenda" },
   {
@@ -74,7 +91,7 @@ export const MENU: MenuEntry[] = [
       { title: "Contas a Receber", to: "/contas-receber", icon: <HandCoins size={17} />, module: "contas_receber" },
       { title: "Caixa", to: "/caixa", icon: <Banknote size={17} />, module: "caixa" },
       { title: "Controle Bancário", to: "/bancos", icon: <Landmark size={17} />, module: "contas_bancarias" },
-      { title: "Conciliação Bancária", to: "/conciliacao", icon: <ListChecks size={17} />, module: "contas_bancarias" },
+      { title: "Conciliação Bancária", to: "/conciliacao", icon: <ListChecks size={17} />, module: "contas_bancarias", feature: "conciliacao" },
       { title: "Cartões de Crédito", to: "/cartoes", icon: <CreditCard size={17} />, module: "cartoes" },
       { title: "Contas Gerenciais", to: "/contas-gerenciais", icon: <FolderTree size={17} />, module: "contas_gerenciais" }
     ]
@@ -136,6 +153,10 @@ export function pageTitleFor(pathname: string): string | undefined {
 
   if (pathname === "/configuracoes/empresas/nova") {
     return "Nova empresa";
+  }
+
+  if (pathname.startsWith("/master/clientes/")) {
+    return "Cliente (Painel Master)";
   }
 
   if (pathname.startsWith("/configuracoes/empresas/")) {

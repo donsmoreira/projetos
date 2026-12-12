@@ -85,7 +85,8 @@ function ConnectionCard({ scope, connection, canConnect, busy, onConnect, onDisc
 
 /** Configurações → Integrações: Google Agenda (empresa e minha) */
 function IntegrationsSettings() {
-  const { active } = useCompany();
+  const { active, hasFeature, features } = useCompany();
+  const googleInPlan = hasFeature("google_agenda");
   const { user } = useAuth();
   const companyId = active?.company.id ?? null;
   const isAdmin = active?.permissions.isAdmin === true;
@@ -194,7 +195,14 @@ function IntegrationsSettings() {
         </div>
       </header>
 
-      <section className="settings-card">
+      {!googleInPlan && (
+        <section className="settings-card">
+          <h3>Google Agenda</h3>
+          <p>O Google Agenda não faz parte do seu plano ({features.plan ?? "—"}). Para liberar, fale com a ARC.</p>
+        </section>
+      )}
+
+      {googleInPlan && <section className="settings-card">
         <h3>Google Agenda</h3>
         <p>
           Os agendamentos vão para o Google Agenda (e o celular) e o que for criado, movido ou excluído na agenda
@@ -241,7 +249,7 @@ function IntegrationsSettings() {
 
         {errorMessage && <div className="settings-message settings-message-error">{errorMessage}</div>}
         {savedMessage && <div className="settings-message settings-message-ok">{savedMessage}</div>}
-      </section>
+      </section>}
     </div>
   );
 }

@@ -31,6 +31,8 @@ function formatWhen(value: string) {
 function ActivityLogSettings() {
   const { active } = useCompany();
   const isAdmin = active?.permissions.isAdmin === true;
+  // Só a empresa aberta (a conta master enxerga todas, mas aqui é o registro desta empresa)
+  const companyId = active?.company.id ?? "";
 
   const [filters, setFilters] = useState<AuditLogFilters>(() => ({
     from: isoDaysAgo(30),
@@ -51,7 +53,7 @@ function ActivityLogSettings() {
       setLoading(true);
       setErrorMessage("");
       const [data, names] = await Promise.all([
-        listAuditLogs(current, 0),
+        listAuditLogs({ ...current, companyIds: companyId ? [companyId] : undefined }, 0),
         // quem aparece no filtro de usuário (atualiza junto)
         listAuditUsers().catch(() => null)
       ]);
@@ -63,7 +65,7 @@ function ActivityLogSettings() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [companyId]);
 
   // Ao abrir e a cada filtro (a busca por texto espera a pessoa parar de digitar)
   useEffect(() => {
@@ -75,7 +77,7 @@ function ActivityLogSettings() {
   async function loadMore() {
     try {
       setLoadingMore(true);
-      const data = await listAuditLogs(filters, logs.length);
+      const data = await listAuditLogs({ ...filters, companyIds: companyId ? [companyId] : undefined }, logs.length);
       setLogs(current => [...current, ...data]);
       setHasMore(data.length === AUDIT_PAGE_SIZE);
     } catch (error) {

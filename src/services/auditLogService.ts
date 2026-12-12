@@ -4,6 +4,7 @@ import { translateCompanyError } from "./companyService";
 /** Uma linha do registro de atividades (já em frase, gravada pelo banco) */
 export interface AuditLog {
   id: number;
+  company_id: string;
   user_id: string | null;
   user_name: string;
   module: string;
@@ -20,6 +21,8 @@ export type AuditLogFilters = {
   userName: string;
   module: string;
   search: string;
+  /** Painel Master: só estas empresas (vazio = todas que a pessoa pode ver) */
+  companyIds?: string[];
 };
 
 export const AUDIT_PAGE_SIZE = 100;
@@ -37,13 +40,14 @@ function endOfDay(date: string) {
 export async function listAuditLogs(filters: AuditLogFilters, offset = 0): Promise<AuditLog[]> {
   let query = supabase
     .from("audit_logs")
-    .select("id, user_id, user_name, module, action, message, entity_id, created_at")
+    .select("id, company_id, user_id, user_name, module, action, message, entity_id, created_at")
     .gte("created_at", startOfDay(filters.from))
     .lte("created_at", endOfDay(filters.to))
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(offset, offset + AUDIT_PAGE_SIZE - 1);
 
+  if (filters.companyIds?.length) query = query.in("company_id", filters.companyIds);
   if (filters.userName) query = query.eq("user_name", filters.userName);
   if (filters.module) query = query.eq("module", filters.module);
 
@@ -86,5 +90,7 @@ export const AUDIT_MODULES = [
   "Agenda",
   "Serviços",
   "Notas de serviço",
-  "Usuários"
+  "Usuários",
+  "Empresa",
+  "Conta master"
 ];
