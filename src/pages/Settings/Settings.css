@@ -777,10 +777,20 @@ a.settings-button {
   max-width: 1200px;
 }
 
+/* Os filtros quebram de linha quando não cabem (menu lateral aberto, celular) */
 .activity-filters {
-  display: grid;
-  grid-template-columns: 150px 150px minmax(160px, 1fr) minmax(160px, 1fr) minmax(220px, 2fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
+}
+
+.activity-filters > .settings-field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.activity-filters > .activity-search {
+  flex: 3 1 240px;
 }
 
 .activity-search-box {
@@ -864,16 +874,6 @@ a.settings-button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-@media (max-width: 900px) {
-  .activity-filters {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .activity-search {
-    grid-column: 1 / -1;
-  }
 }
 
 /* Integrações: Google Agenda */

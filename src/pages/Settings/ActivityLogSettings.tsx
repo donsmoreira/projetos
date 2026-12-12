@@ -50,9 +50,14 @@ function ActivityLogSettings() {
     try {
       setLoading(true);
       setErrorMessage("");
-      const data = await listAuditLogs(current, 0);
+      const [data, names] = await Promise.all([
+        listAuditLogs(current, 0),
+        // quem aparece no filtro de usuário (atualiza junto)
+        listAuditUsers().catch(() => null)
+      ]);
       setLogs(data);
       setHasMore(data.length === AUDIT_PAGE_SIZE);
+      if (names) setUsers(names);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível carregar o registro.");
     } finally {
@@ -66,21 +71,6 @@ function ActivityLogSettings() {
     const timer = window.setTimeout(() => void load(filters), filters.search ? 400 : 0);
     return () => window.clearTimeout(timer);
   }, [filters, isAdmin, load]);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    let alive = true;
-    listAuditUsers()
-      .then(names => {
-        if (alive) setUsers(names);
-      })
-      .catch(() => {
-        // sem a lista, o filtro por usuário só fica vazio
-      });
-    return () => {
-      alive = false;
-    };
-  }, [isAdmin]);
 
   async function loadMore() {
     try {
