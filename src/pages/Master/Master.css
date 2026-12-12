@@ -153,6 +153,17 @@
   font-weight: 600;
 }
 
+.settings-field .master-status input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+
+  flex: none;
+
+  accent-color: var(--primary);
+}
+
 .master-status label.is-active {
   border-color: var(--primary);
   background: var(--primary-soft);
