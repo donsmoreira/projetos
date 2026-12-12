@@ -34,6 +34,7 @@ import ProfileSettings from "../pages/Settings/ProfileSettings";
 import CompaniesSettings from "../pages/Settings/CompaniesSettings";
 import NewCompanySettings from "../pages/Settings/NewCompanySettings";
 import IntegrationsSettings from "../pages/Settings/IntegrationsSettings";
+import ActivityLogSettings from "../pages/Settings/ActivityLogSettings";
 import GoogleReturn from "../pages/Settings/GoogleReturn";
 
 function AppRoutes() {
@@ -171,6 +172,11 @@ function AppRoutes() {
             <Route
               path="configuracoes/integracoes"
               element={<IntegrationsSettings />}
+            />
+
+            <Route
+              path="configuracoes/atividades"
+              element={<ActivityLogSettings />}
             />
 
             <Route

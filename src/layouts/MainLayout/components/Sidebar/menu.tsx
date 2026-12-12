@@ -14,6 +14,7 @@ import {
   CreditCard,
   FolderTree,
   HandCoins,
+  History,
   House,
   Landmark,
   LineChart,
@@ -107,7 +108,8 @@ export const MENU: MenuEntry[] = [
       { title: "Empresas", to: "/configuracoes/empresas", icon: <Building2 size={17} /> },
       { title: "Usuários e permissões", to: "/configuracoes/usuarios", icon: <UserCog size={17} /> },
       { title: "Meu perfil", to: "/configuracoes/perfil", icon: <UserRound size={17} /> },
-      { title: "Integrações", to: "/configuracoes/integracoes", icon: <Plug size={17} /> }
+      { title: "Integrações", to: "/configuracoes/integracoes", icon: <Plug size={17} /> },
+      { title: "Registro de atividades", to: "/configuracoes/atividades", icon: <History size={17} /> }
     ]
   }
 ];

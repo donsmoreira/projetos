@@ -84,6 +84,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 | Multiempresa | ✅ | todos os dados são da empresa aberta; empresa no centro do topo, com seletor (só entre as empresas do ID) |
 | Empresas | ✅ | lista com **Cadastro** e **Abrir**; **Nova empresa** abre o cadastro completo; todos os administradores do ID entram nas empresas novas |
 | Cadastro da empresa | ✅ | CPF/CNPJ pelo número de dígitos; CNPJ **busca os dados na Receita** (razão social, nome fantasia, enquadramento Simples/MEI, inscrição estadual ativa, contato, endereço, situação cadastral); PF/PJ, regime tributário, inscrições |
+| Registro de atividades | ✅ | Configurações → Registro de atividades (só administradores): cada ação vira uma frase com usuário, tela, data e hora; gravado pelo banco, não pode ser alterado nem apagado; filtros por período, usuário, tela e texto |
 | Permissões por tela | ✅ | Administrador; em cada tela **Ver, Cadastrar, Alterar, Excluir** e **Baixar** (contas a pagar/receber). Grade por grupo: Geral (Painel, Agenda, Relatórios), Cadastros, Financeiro (Lançamentos / Contas e caixa). Sem "Ver" a tela some do menu |
 | Cadastrar usuário | ✅ | nome, e-mail, senha, empresas do ID (caixinhas) e grade de permissões; se o e-mail já tiver conta, só entra nas empresas. Pelo botão no topo; roda na Edge Function `admin-users` |
 | Editar usuário | ✅ | nome, permissões, empresas em que opera e troca de senha (só de quem opera apenas em empresas suas) |
