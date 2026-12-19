@@ -336,7 +336,11 @@ function BusinessDimensions({ kind }: { kind: BusinessDimensionKind }) {
 
         {!loading && !errorMessage && items.length === 0 && (
           <div className="accounts-state">
-            <h3>Nenhum {labels.singular} cadastrado</h3>
+            <h3>
+              {labels.article === "a"
+                ? `Nenhuma ${labels.singular} cadastrada`
+                : `Nenhum ${labels.singular} cadastrado`}
+            </h3>
             <p>
               Comece por um item principal e depois crie os subitens dentro dele. {labels.example}
             </p>
