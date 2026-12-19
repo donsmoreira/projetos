@@ -19,7 +19,8 @@ O esquema de versões e o que entra em cada uma estão em [docs/ESCOPO.md](docs/
 
 ### Adicionado
 - **Conta master do sistema (ID 1) — fase 1**: quem é administrador de uma empresa do **ID 1** e entra com o ID 1 vê o **Painel Master**:
-  - **Clientes**: todos os IDs EMPRESA com empresas, CNPJ, plano, situação, usuários, última atividade; abrir um cliente para trocar o **plano**, **suspender/reativar**, ligar ou desligar **telas para aquele cliente** (exceções ao plano), anotações internas e **editar o cadastro das empresas** dele (CNPJ, endereço etc.; o certificado digital continua com o cliente).
+  - **Clientes**: todos os IDs EMPRESA com empresas, CNPJ, plano, situação, usuários, última atividade; abrir um cliente para trocar o **plano**, **suspender/reativar**, ligar ou desligar **telas para aquele cliente** (exceções ao plano), anotações internas e **editar o cadastro das empresas** dele (CNPJ, endereço etc.). O master também **importa e remove o certificado digital A1** de qualquer empresa e vê os dados públicos dele; isso vai para o registro de atividades do cliente (SQL `supabase/migrations/20261213_certificado_pelo_master.sql`; função `nfse-certificate` atualizada, republicar).
+- **Servidor sem resposta**: o sistema desiste depois de um tempo e avisa, em vez de ficar carregando para sempre.
   - **Planos**: criar, editar e excluir (plano em uso não se exclui), com preço, limites de empresas e usuários (anotados; aplicação na fase 2) e as telas/recursos incluídos (as 13 telas + Conciliação, Open Finance e Google Agenda).
   - **Registro dos clientes**: atividades de todos os clientes, só leitura, com filtro por cliente.
   - **Trava no banco**: tela fora do plano (ou cliente suspenso) não funciona nem por fora — vale até para o administrador do cliente; o menu esconde e a tela mostra "não faz parte do seu plano". Conciliação, Open Finance e Google Agenda são escondidos na tela.

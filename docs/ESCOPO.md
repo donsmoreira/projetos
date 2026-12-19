@@ -1,7 +1,7 @@
 # Razão Finance ARC — Escopo do Projeto
 
 > Documento vivo. Atualize os checkboxes conforme as entregas forem concluídas.
-> Última revisão: 12/11/2026 · **Versão atual: v0.1.0+ (alpha; a v0.2.0 sai ao fechar a Fase 0)** · histórico em [CHANGELOG.md](../CHANGELOG.md)
+> Última revisão: 19/12/2026 · **Versão atual: v0.1.0+ (alpha; a v0.2.0 sai ao fechar a Fase 0)** · histórico em [CHANGELOG.md](../CHANGELOG.md)
 > A página visual deste documento é o **Scopo** (`docs/escopo.html`, publicado como artifact). Os dois devem dizer a mesma coisa.
 
 ---
@@ -208,6 +208,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 | App instalável (PWA) | ✅ | ícone ARC em fundo branco, tela cheia, barra do celular na cor do sistema, página "Sem conexão" |
 | Páginas em telas menores | 🟡 | há ajustes; tabelas ainda precisam virar cartões no celular |
 | Formulários em tela cheia no celular | ❌ | |
+| Servidor sem resposta | ✅ | o sistema desiste depois de um tempo e avisa, em vez de ficar carregando para sempre |
 
 ### 3.13 Segurança — situação em 12/11/2026
 | Ponto | Situação |
@@ -226,6 +227,24 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 | Security Advisor do Supabase | ❓ revisar os avisos |
 | LGPD | 🟡 falta termo de consentimento simples para testadores |
 
+### 3.14 Conta master (ID 1) e Painel Master (`/master/clientes`, `/master/planos`, `/master/registro`) — fase 1
+Quem é **administrador** de uma empresa do **ID 1** e entra com o ID 1 vê o **Painel Master** no lugar das telas financeiras.
+
+| Item | Status | Observação |
+|---|---|---|
+| Clientes | ✅ | todos os IDs EMPRESA com empresas, CNPJ, plano, situação, usuários e última atividade |
+| Abrir um cliente | ✅ | trocar o **plano**, **suspender/reativar**, ligar ou desligar **telas só para aquele cliente** (exceções ao plano), anotações internas e editar o cadastro das empresas dele |
+| Certificado digital A1 do cliente | ✅ | o master importa e remove o certificado de qualquer empresa e vê os dados públicos (titular, validade); vai para o registro de atividades (`20261213_certificado_pelo_master.sql`, função `nfse-certificate`) |
+| Planos | ✅ | criar, editar e excluir (plano em uso não se exclui), com preço, limites de empresas e usuários e as telas/recursos incluídos (13 telas + Conciliação, Open Finance e Google Agenda) |
+| Limites de empresas e usuários do plano | 🟡 | anotados no plano; a aplicação (barrar acima do limite) fica para a fase 2 |
+| Registro dos clientes | ✅ | atividades de todos os clientes, só leitura, com filtro por cliente |
+| Trava no banco | ✅ | tela fora do plano (ou cliente suspenso) não funciona nem por fora, nem para o administrador do cliente; o menu esconde e a tela avisa "não faz parte do seu plano" |
+| Privacidade dos clientes | ✅ | o master **não** vê contas, extratos e caixa dos clientes; tudo o que ele altera aparece no registro do cliente ("Conta master alterou...") |
+| Quem já usava o sistema | ✅ | ficou no plano **Completo** (tudo liberado) |
+| Cobrança automática dos planos | ❌ | o preço só fica anotado |
+
+SQL `supabase/migrations/20261213_conta_master.sql`.
+
 ---
 
 ## 4. Modelo de dados (Supabase)
@@ -234,7 +253,8 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 
 | Tabela | Campos principais | Relações |
 |---|---|---|
-| `company_groups` (ID EMPRESA) | id (a partir do 2), name | created_by |
+| `company_groups` (ID EMPRESA) | id (a partir do 2; o 1 é a conta master), name, **plan_id**, status (ativo/suspenso), module_overrides (telas ligadas/desligadas só para o cliente), master_notes | created_by, plan_id |
+| `plans` (planos) | name, description, price, max_companies, max_users, modules (telas e recursos incluídos), active | — |
 | `companies` | name, trade_name, document, person_type, tax_regime, inscrições, contato, endereço, **group_id**, **code** (1, 2, 3...) | group_id |
 | `company_members` | is_admin (+ permissões gerais antigas, usadas como resumo) | company_id, user_id |
 | `company_member_permissions` | module (tela), can_view, can_create, can_update, can_delete, can_settle | company_id, user_id |
@@ -252,7 +272,7 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 | `credit_cards` | name, brand, credit_limit, closing_day, due_day, active | bank_account_id |
 | `card_transactions` / `card_settlements` | compras e pagamentos de fatura | card_id |
 
-**Funções principais:** `current_company_id()`, `current_group_id()`, `enter_group(id)`, `set_active_company`, `has_module_permission(tela, ação)`, `pay_payable` / `receive_receivable` e estornos, `transfer_between_accounts`, `open_cash_session` / `close_cash_session` / `reopen_cash_session`, `create_company`, `set_member_permissions`, `create_invite` / `accept_invite`, `update_member_name`.
+**Funções principais:** `current_company_id()`, `current_group_id()`, `enter_group(id)`, `set_active_company`, `has_module_permission(tela, ação)`, `pay_payable` / `receive_receivable` e estornos, `transfer_between_accounts`, `open_cash_session` / `close_cash_session` / `reopen_cash_session`, `create_company`, `set_member_permissions`, `create_invite` / `accept_invite`, `update_member_name`, `is_platform_admin()` (é a conta master?), `company_module_enabled(empresa, tela)` (tela liberada pelo plano?), `my_company_features()`, `master_overview()`, `master_save_group(...)`.
 
 **Princípio central:** `bank_transactions` é o **razão** do sistema. Todo dinheiro que entra ou sai de uma conta ou caixa vira uma linha nessa tabela, e saldos e relatórios saem dela.
 
@@ -268,6 +288,8 @@ Legenda: ✅ pronto · 🟡 parcial · ❌ não existe
 7. Caixa de operação só movimenta com o turno **aberto**. Fechamento exige o valor contado; diferença confirmada vira "Quebra de caixa". Turno fechado fica travado; só o administrador reabre o último.
 8. O saldo do caixa nunca fica negativo.
 9. Atendimento **concluído** na agenda não pode ser movido nem alterado; só excluído.
+10. Cada ID EMPRESA tem um **plano**, que define as telas liberadas (com exceções por cliente). Tela fora do plano ou cliente **suspenso** é barrado no banco, até para o administrador do cliente.
+11. A **conta master** (ID 1) vê cadastro, plano, usuários e registro de atividades dos clientes, mas **não** o financeiro deles.
 
 ---
 
@@ -418,6 +440,9 @@ Usamos **SemVer**: `MAIOR.MENOR.CORREÇÃO`, por exemplo `1.4.2`.
 - [x] Cadastro da empresa com busca do CNPJ na Receita
 - [x] Permissões por tela
 - [x] Cadastrar e editar usuário (nome, empresas, permissões, senha); convite por código
+- [x] Registro de atividades (auditoria) em Configurações — `20261212_registro_atividades.sql`
+- [x] Conta master (ID 1), fase 1: Painel Master com clientes, planos, telas por cliente, suspender/reativar, registro dos clientes e certificado A1 do cliente — `20261213_conta_master.sql`
+- [ ] Conta master, fase 2: aplicar os limites de empresas e usuários de cada plano
 - [ ] Convite por e-mail (depende do SMTP)
 - [ ] Logo da empresa
 

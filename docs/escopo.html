@@ -1,4 +1,5 @@
 <title>Razão Finance ARC</title>
+<meta name="claude:search" content="Página do escopo do Razão Finance ARC, um gestor financeiro web. Mostra o que já está pronto em cada módulo com barras de progresso, o roteiro em fases com tarefas marcadas, a integração prevista com um assistente no WhatsApp, os pontos de atenção e as decisões. Visual escuro com azul elétrico, no estilo de um painel de projeto ou roadmap.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -332,7 +333,7 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
       <div class="sec-head">
         <span class="eyebrow">Pontos de atenção</span>
         <h2>O que precisa ser arrumado no caminho</h2>
-        <p>O que ainda falta acertar, por prioridade (revisado em 12/11/2026).</p>
+        <p>O que ainda falta acertar, por prioridade (revisado em 19/12/2026).</p>
       </div>
       <div class="debts" id="debts"></div>
     </section>
@@ -347,12 +348,12 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
         <div class="q"><h3>✓ Para quem é</h3><p>Decidido: empresas e pessoas (PF/PJ), organizadas por ID EMPRESA, com várias empresas, usuários e permissões por tela.</p></div>
         <div class="q"><h3>✓ “Desktop”</h3><p>Decidido: o app no navegador, instalável como app (PWA) no celular e no computador.</p></div>
         <div class="q"><h3>✓ Agenda no banco</h3><p>Decidido: a tabela de agendamentos é do Razão.</p></div>
-        <div class="q"><h3>ID 1</h3><p>Reservado para um uso específico. Qual vai ser?</p></div>
+        <div class="q"><h3>✓ ID 1</h3><p>Decidido: é a conta master do sistema. Cuida dos planos e dos clientes, mas não vê o financeiro deles.</p></div>
         <div class="q"><h3>✓ Google Agenda</h3><p>Decidido: nos dois sentidos, com a agenda da empresa e a agenda de cada usuário (os agendamentos em que ele é o responsável).</p></div>
         <div class="q"><h3>Cadastro público</h3><p>Quando reabrir o “Criar conta” para qualquer pessoa? Depende do e-mail próprio (SMTP).</p></div>
         <div class="q"><h3>Assessor no WhatsApp</h3><p>Usa qual tecnologia (API oficial da Meta, Z-API, Evolution API)? Usa o mesmo Supabase?</p></div>
         <div class="q"><h3>Login único ARC</h3><p>Todos os produtos ARC vão compartilhar a mesma conta de usuário?</p></div>
-        <div class="q"><h3>Planos e cobrança</h3><p>Vai ter limites por plano? O ID EMPRESA seria a unidade natural de cobrança.</p></div>
+        <div class="q"><h3>Planos e cobrança</h3><p>Os planos já existem, com preço e limites anotados, um por ID EMPRESA. Falta decidir os limites de cada plano e como cobrar.</p></div>
       </div>    </section>
 
   </div>
@@ -361,7 +362,7 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
 <footer>
   <div class="wrap">
     <span>Razão Finance ARC · documento vivo</span>
-    <span>Última revisão: 12/11/2026</span>
+    <span>Última revisão: 19/12/2026</span>
   </div>
 </footer>
 
@@ -379,7 +380,13 @@ const modules = [
     ["Cadastro da empresa com busca do CNPJ na Receita", 1], ["Nova empresa com cadastro completo", 1],
     ["Permissões por tela (Ver, Cadastrar, Alterar, Excluir, Baixar)", 1],
     ["Cadastrar usuário (e-mail, senha, empresas, permissões)", 1], ["Editar usuário (nome, empresas, permissões, senha)", 1],
-    ["Convite por código", 1], ["Convite por e-mail", 0, "depende do SMTP"], ["Logo da empresa", 0] ] },
+    ["Convite por código", 1], ["Registro de atividades (auditoria), que ninguém altera nem apaga", 1], ["Convite por e-mail", 0, "depende do SMTP"], ["Logo da empresa", 0] ] },
+  { name: "Conta master (ID 1)", route: "/master/clientes", items: [
+    ["Painel Master: todos os clientes com plano, situação, usuários e última atividade", 1], ["Trocar plano, suspender e reativar cliente", 1],
+    ["Ligar ou desligar telas só para um cliente", 1], ["Editar o cadastro das empresas do cliente", 1], ["Importar o certificado digital A1 do cliente", 1],
+    ["Planos com preço, telas e recursos incluídos", 1], ["Registro de atividades de todos os clientes (só leitura)", 1],
+    ["Trava no banco: tela fora do plano ou cliente suspenso não funciona", 1], ["Master não vê o financeiro dos clientes", 1, "tudo o que ele altera fica no registro do cliente"],
+    ["Aplicar os limites de empresas e usuários do plano", 0.5, "anotados no plano; aplicação na fase 2"], ["Cobrança automática dos planos", 0] ] },
   { name: "Dashboard", route: "/", items: [
     ["Total a pagar e a receber", 1], ["Saldo em contas e no caixa", 1], ["Próximos vencimentos", 1], ["Saldo por conta bancária", 1],
     ["Limite usado nos cartões", 1], ["Quadro de avisos da semana (agenda e vencimentos)", 1], ["Contas vencidas em destaque", 0, "na Agenda já aparecem"], ["Gráficos no painel", 0, "já existem em Relatórios"] ] },
@@ -430,7 +437,7 @@ const modules = [
     ["Identidade visual ARC", 1], ["Modo claro (padrão) e escuro, chave no topo", 1], ["Menu agrupado; telas sem permissão somem", 1],
     ["Pílula animada no menu", 1], ["Menu recolhível no computador e gaveta no celular", 1],
     ["Instalar como app (PWA)", 1, "ícone ARC, tela cheia, página Sem conexão"], ["Páginas se ajustam em telas menores", 0.5],
-    ["Tabelas no celular", 0.5, "precisam virar cartões"], ["Formulários em tela cheia no celular", 0] ] }
+    ["Tabelas no celular", 0.5, "precisam virar cartões"], ["Formulários em tela cheia no celular", 0], ["Aviso quando o servidor não responde", 1] ] }
 ];
 
 const phases = [
@@ -452,7 +459,7 @@ const phases = [
     ["Painel", ["Contas vencidas e de hoje em destaque", "Gráficos no painel inicial"]],
     ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "Fluxo de caixa projetado", "Exportar PDF e Excel"]] ] },
   { n: 4, v: "v0.9.0", title: "Conta, empresas e usuários", desc: "Quem usa, em qual empresa e com que permissão", groups: [
-    ["Itens", ["✓ Criar conta e recuperar senha com código no e-mail (telas)", "✓ Meu perfil com telefone/WhatsApp", "✓ Multiempresa e multiusuário", "✓ ID EMPRESA, login com ID, escolha da empresa e primeiro acesso", "✓ Cadastro da empresa com busca do CNPJ na Receita", "✓ Permissões por tela", "✓ Cadastrar e editar usuário; convite por código", "Convite por e-mail (depois do SMTP)", "Logo da empresa"]] ] },
+    ["Itens", ["✓ Criar conta e recuperar senha com código no e-mail (telas)", "✓ Meu perfil com telefone/WhatsApp", "✓ Multiempresa e multiusuário", "✓ ID EMPRESA, login com ID, escolha da empresa e primeiro acesso", "✓ Cadastro da empresa com busca do CNPJ na Receita", "✓ Permissões por tela", "✓ Cadastrar e editar usuário; convite por código", "✓ Registro de atividades (auditoria)", "✓ Conta master (ID 1): Painel Master com clientes, planos, telas por cliente e certificado A1", "Conta master: aplicar os limites de empresas e usuários do plano", "Convite por e-mail (depois do SMTP)", "Logo da empresa"]] ] },
   { n: 5, v: "v1.0.0", title: "Qualidade e publicação", desc: "Beta com convidados e lançamento da 1.0", groups: [
     ["Itens", ["Testes automáticos (Vitest e Playwright)", "Checagem automática a cada mudança (CI)", "Ambientes de teste e de produção", "Monitorar erros"]],
     ["Lançamento", ["Beta com usuários convidados (1.0.0-beta.N)", "Versão candidata (1.0.0-rc)", "Lançamento da v1.0.0"]] ] },
@@ -469,7 +476,6 @@ const debts = [
   ["alta", "E-mail próprio (SMTP) não configurado: códigos de recuperação de senha só chegam a quem é da equipe do Supabase", "Supabase · Authentication"],
   ["media", "Usuário com acesso limitado ainda não foi testado com uma segunda conta de verdade", "permissões por tela"],
   ["media", "Painel baixa todas as movimentações para calcular o saldo, e vai ficar lento com o tempo", "dashboardService.ts"],
-  ["media", "Excluir conta bancária que tem lançamentos: comportamento depende do banco (o Caixa já bloqueia)", "bankAccountsService.ts"],
   ["media", "Testes automáticos só nas regras de cálculo, rodados à parte; nenhum teste de tela", "—"],
   ["baixa", "A função admin-users é publicada à mão no painel do Supabase: cada mudança precisa ser republicada", "supabase/functions/admin-users"],
   ["baixa", "\"Ver\" controla a tela; pela API a leitura dos dados continua liberada a quem é da empresa", "RLS"],
