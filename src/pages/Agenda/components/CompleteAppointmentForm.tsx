@@ -62,6 +62,7 @@ function CompleteAppointmentForm({
           clientId: appointment.client_id ?? "",
           description: description.trim() || "Atendimento",
           documentNumber: "",
+          isBoleto: false,
           category: accountPath,
           managementAccountId: accountId,
           value: amount,

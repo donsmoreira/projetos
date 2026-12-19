@@ -19,7 +19,9 @@ import type {
 
 import type { BatchEntry } from "../../types/entryBatch";
 
-import SearchBar from "./components/SearchBar";
+import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
+import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
+import type { EntryFiltersState } from "../../utils/entryFilters";
 import ReceivableTable from "./components/ReceivableTable";
 import ReceivableModal from "./components/ReceivableModal";
 import ReceiptModal from "./components/ReceiptModal";
@@ -55,13 +57,8 @@ function Receivables() {
   const [receivables, setReceivables] =
     useState<Receivable[]>([]);
 
-  const [searchTerm, setSearchTerm] =
-    useState("");
-
-  const [statusFilter, setStatusFilter] =
-    useState<
-      "todos" | "pendente" | "recebido" | "renegociada"
-    >("todos");
+  const [filters, setFilters] =
+    useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
 
   const [selectedIds, setSelectedIds] =
     useState<Set<string>>(new Set());
@@ -128,44 +125,26 @@ function Receivables() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const filteredReceivables = useMemo(() => {
-    const normalizedSearch =
-      searchTerm
-        .trim()
-        .toLowerCase();
+  const filteredReceivables = useMemo(
+    () => filterEntries(
+      receivables,
+      filters,
+      receivable => receivable.client_id,
+      receivable => receivable.clients?.name ?? ""
+    ),
+    [receivables, filters]
+  );
 
-    return receivables.filter(receivable => {
-      const matchesStatus =
-        statusFilter === "todos" ||
-        receivable.status === statusFilter;
+  // Opções dos filtros: só clientes e contas gerenciais que aparecem nas contas
+  const clientOptions = useMemo(
+    () => uniqueOptions(receivables.map(receivable => [receivable.client_id, receivable.clients?.name ?? "Cliente não informado"])),
+    [receivables]
+  );
 
-      if (!matchesStatus) {
-        return false;
-      }
-
-      if (!normalizedSearch) {
-        return true;
-      }
-
-      const fields = [
-        receivable.clients?.name,
-        receivable.description,
-        receivable.category,
-        receivable.status,
-        receivable.due_date
-      ];
-
-      return fields.some(field =>
-        String(field ?? "")
-          .toLowerCase()
-          .includes(normalizedSearch)
-      );
-    });
-  }, [
-    receivables,
-    searchTerm,
-    statusFilter
-  ]);
+  const accountOptions = useMemo(
+    () => uniqueOptions(receivables.map(receivable => [receivable.management_account_id, receivable.category || receivable.management_accounts?.name || ""])),
+    [receivables]
+  );
 
   const selectedReceivables = useMemo(
     () => receivables.filter(
@@ -410,43 +389,15 @@ function Receivables() {
       </section>
 
       <section className="receivables-content">
-        <div className="receivables-filters">
-          <SearchBar
-            value={searchTerm}
-            onChange={setSearchTerm}
-          />
-
-          <select
-            className="receivables-status-filter"
-            value={statusFilter}
-            onChange={event =>
-              setStatusFilter(
-                event.target.value as
-                  | "todos"
-                  | "pendente"
-                  | "recebido"
-                  | "renegociada"
-              )
-            }
-            aria-label="Filtrar por status"
-          >
-            <option value="todos">
-              Todos os status
-            </option>
-
-            <option value="pendente">
-              Pendentes
-            </option>
-
-            <option value="recebido">
-              Recebidos
-            </option>
-
-            <option value="renegociada">
-              Renegociadas
-            </option>
-          </select>
-        </div>
+        <EntryFiltersBar
+          filters={filters}
+          onChange={setFilters}
+          partyLabel="Cliente"
+          parties={clientOptions}
+          managementAccounts={accountOptions}
+          settledLabel="Recebidas"
+          settledDateLabel="Recebimento"
+        />
 
         <SelectionBar
           count={selectedEntries.length}

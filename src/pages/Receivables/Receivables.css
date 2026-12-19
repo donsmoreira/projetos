@@ -336,6 +336,12 @@
   color: var(--warning);
 }
 
+/* Em aberto e com o vencimento já passado */
+.receivables-status-vencida {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .receivables-status-recebido {
   background: var(--success-soft);
   color: var(--success);

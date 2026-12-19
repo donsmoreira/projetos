@@ -6,6 +6,9 @@ import {
   Undo2
 } from "lucide-react";
 
+import { isOverdue } from "../../../utils/entryFilters";
+import "../../../components/EntryFilters/EntryFiltersBar.css";
+
 import type {
   Payable
 } from "../../../types/payable";
@@ -110,6 +113,7 @@ function PayableTable({
             )}
             <th>Fornecedor</th>
             <th>Descrição</th>
+            <th>Nº doc.</th>
             <th>Conta gerencial</th>
             <th>Vencimento</th>
             <th>Parcela</th>
@@ -154,6 +158,11 @@ function PayableTable({
 
                 <td>{payable.description}</td>
 
+                <td className="entry-document">
+                  {payable.document_number || "—"}
+                  {payable.is_boleto && <span className="entry-boleto-tag">boleto</span>}
+                </td>
+
                 <td>
                   {payable.category || "—"}
                 </td>
@@ -180,9 +189,9 @@ function PayableTable({
 
                 <td>
                   <span
-                    className={`payables-status payables-status-${payable.status}`}
+                    className={`payables-status payables-status-${isOverdue(payable) ? "vencida" : payable.status}`}
                   >
-                    {STATUS_LABEL[payable.status] ?? payable.status}
+                    {isOverdue(payable) ? "Vencida" : STATUS_LABEL[payable.status] ?? payable.status}
                   </span>
                 </td>
 

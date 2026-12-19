@@ -332,6 +332,12 @@
   color: var(--warning);
 }
 
+/* Em aberto e com o vencimento já passado */
+.payables-status-vencida {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .payables-status-pago {
   background: var(--success-soft);
   color: var(--success);

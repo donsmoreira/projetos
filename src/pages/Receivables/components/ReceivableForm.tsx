@@ -47,6 +47,7 @@ const emptyForm: ReceivableFormData = {
   clientId: "",
   description: "",
   documentNumber: "",
+  isBoleto: false,
   category: "",
   managementAccountId: "",
   value: 0,
@@ -70,6 +71,7 @@ function formFromReceivable(receivable: Receivable | null): ReceivableFormData {
     clientId: receivable.client_id,
     description: receivable.description,
     documentNumber: receivable.document_number ?? "",
+    isBoleto: Boolean(receivable.is_boleto),
     category: receivable.category ?? "",
     managementAccountId: receivable.management_account_id ?? "",
     value: Number(receivable.original_value || 0),
@@ -215,6 +217,9 @@ function ReceivableForm({
 
         documentNumber:
           formData.documentNumber.trim(),
+
+        isBoleto:
+          formData.isBoleto,
 
         category:
           formData.category.trim(),
@@ -364,6 +369,19 @@ function ReceivableForm({
             placeholder="Boleto, nota fiscal, recibo"
             maxLength={60}
           />
+          <label className="contract-check entry-boleto-check">
+            <input
+              type="checkbox"
+              checked={formData.isBoleto}
+              onChange={event =>
+                updateField(
+                  "isBoleto",
+                  event.target.checked
+                )
+              }
+            />
+            É boleto?
+          </label>
         </div>
 
         <div className="receivable-field receivable-field-full">

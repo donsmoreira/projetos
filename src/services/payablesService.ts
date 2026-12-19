@@ -118,6 +118,9 @@ export async function createPayables(
         document_number:
           payable.documentNumber?.trim() || null,
 
+        is_boleto:
+          Boolean(payable.isBoleto),
+
         contract:
           Boolean(payable.isContract),
 
@@ -215,6 +218,9 @@ export async function updatePayable(
 
       document_number:
         payable.documentNumber?.trim() || null,
+
+      is_boleto:
+        Boolean(payable.isBoleto),
 
       category:
         payable.category || null,

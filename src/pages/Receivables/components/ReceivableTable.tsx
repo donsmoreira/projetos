@@ -6,6 +6,9 @@ import {
   Undo2
 } from "lucide-react";
 
+import { isOverdue } from "../../../utils/entryFilters";
+import "../../../components/EntryFilters/EntryFiltersBar.css";
+
 import type {
   Receivable
 } from "../../../types/receivable";
@@ -110,6 +113,7 @@ function ReceivableTable({
             )}
             <th>Cliente</th>
             <th>Descrição</th>
+            <th>Nº doc.</th>
             <th>Conta gerencial</th>
             <th>Vencimento</th>
             <th>Parcela</th>
@@ -156,6 +160,11 @@ function ReceivableTable({
                   {receivable.description}
                 </td>
 
+                <td className="entry-document">
+                  {receivable.document_number || "—"}
+                  {receivable.is_boleto && <span className="entry-boleto-tag">boleto</span>}
+                </td>
+
                 <td>
                   {receivable.category || "—"}
                 </td>
@@ -184,9 +193,9 @@ function ReceivableTable({
 
                 <td>
                   <span
-                    className={`receivables-status receivables-status-${receivable.status}`}
+                    className={`receivables-status receivables-status-${isOverdue(receivable) ? "vencida" : receivable.status}`}
                   >
-                    {STATUS_LABEL[receivable.status] ?? receivable.status}
+                    {isOverdue(receivable) ? "Vencida" : STATUS_LABEL[receivable.status] ?? receivable.status}
                   </span>
                 </td>
 

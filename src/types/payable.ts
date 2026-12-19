@@ -36,6 +36,8 @@ export interface Payable {
   description: string;
   /** Nº do documento (boleto, nota fiscal, recibo) */
   document_number?: string | null;
+  /** A dívida é paga por boleto */
+  is_boleto?: boolean;
   category: string | null;
   management_account_id: string | null;
 
@@ -90,6 +92,7 @@ export interface PayableFormData {
   supplierId: string;
   description: string;
   documentNumber: string;
+  isBoleto: boolean;
   /** Caminho da conta gerencial, guardado como texto (ex.: "DESPESAS › INTERNET") */
   category: string;
   managementAccountId: string;

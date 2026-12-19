@@ -19,7 +19,9 @@ import type {
 
 import type { BatchEntry } from "../../types/entryBatch";
 
-import SearchBar from "./components/SearchBar";
+import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
+import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
+import type { EntryFiltersState } from "../../utils/entryFilters";
 import PayableTable from "./components/PayablesTable";
 import PayableModal from "./components/PayablesModal";
 import PaymentModal from "./components/PaymentModal";
@@ -55,13 +57,8 @@ function Payables() {
   const [payables, setPayables] =
     useState<Payable[]>([]);
 
-  const [searchTerm, setSearchTerm] =
-    useState("");
-
-  const [statusFilter, setStatusFilter] =
-    useState<
-      "todos" | "pendente" | "pago" | "renegociada"
-    >("todos");
+  const [filters, setFilters] =
+    useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
 
   const [selectedIds, setSelectedIds] =
     useState<Set<string>>(new Set());
@@ -122,44 +119,26 @@ function Payables() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  const filteredPayables = useMemo(() => {
-    const normalizedSearch =
-      searchTerm
-        .trim()
-        .toLowerCase();
+  const filteredPayables = useMemo(
+    () => filterEntries(
+      payables,
+      filters,
+      payable => payable.supplier_id,
+      payable => payable.suppliers?.name ?? ""
+    ),
+    [payables, filters]
+  );
 
-    return payables.filter(payable => {
-      const matchesStatus =
-        statusFilter === "todos" ||
-        payable.status === statusFilter;
+  // Opções dos filtros: só fornecedores e contas gerenciais que aparecem nas contas
+  const supplierOptions = useMemo(
+    () => uniqueOptions(payables.map(payable => [payable.supplier_id, payable.suppliers?.name ?? "Fornecedor não informado"])),
+    [payables]
+  );
 
-      if (!matchesStatus) {
-        return false;
-      }
-
-      if (!normalizedSearch) {
-        return true;
-      }
-
-      const fields = [
-        payable.suppliers?.name,
-        payable.description,
-        payable.category,
-        payable.status,
-        payable.due_date
-      ];
-
-      return fields.some(field =>
-        String(field ?? "")
-          .toLowerCase()
-          .includes(normalizedSearch)
-      );
-    });
-  }, [
-    payables,
-    searchTerm,
-    statusFilter
-  ]);
+  const accountOptions = useMemo(
+    () => uniqueOptions(payables.map(payable => [payable.management_account_id, payable.category || payable.management_accounts?.name || ""])),
+    [payables]
+  );
 
   const selectedPayables = useMemo(
     () => payables.filter(
@@ -401,43 +380,15 @@ function Payables() {
       </section>
 
       <section className="payables-content">
-        <div className="payables-filters">
-          <SearchBar
-            value={searchTerm}
-            onChange={setSearchTerm}
-          />
-
-          <select
-            className="payables-status-filter"
-            value={statusFilter}
-            onChange={event =>
-              setStatusFilter(
-                event.target.value as
-                  | "todos"
-                  | "pendente"
-                  | "pago"
-                  | "renegociada"
-              )
-            }
-            aria-label="Filtrar por status"
-          >
-            <option value="todos">
-              Todos os status
-            </option>
-
-            <option value="pendente">
-              Pendentes
-            </option>
-
-            <option value="pago">
-              Pagos
-            </option>
-
-            <option value="renegociada">
-              Renegociadas
-            </option>
-          </select>
-        </div>
+        <EntryFiltersBar
+          filters={filters}
+          onChange={setFilters}
+          partyLabel="Fornecedor"
+          parties={supplierOptions}
+          managementAccounts={accountOptions}
+          settledLabel="Pagas"
+          settledDateLabel="Pagamento"
+        />
 
         <SelectionBar
           count={selectedEntries.length}

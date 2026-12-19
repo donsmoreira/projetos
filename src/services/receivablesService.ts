@@ -128,6 +128,9 @@ export async function createReceivables(
         document_number:
           receivable.documentNumber?.trim() || null,
 
+        is_boleto:
+          Boolean(receivable.isBoleto),
+
         contract:
           Boolean(receivable.isContract),
 
@@ -238,6 +241,9 @@ export async function updateReceivable(
 
       document_number:
         receivable.documentNumber?.trim() || null,
+
+      is_boleto:
+        Boolean(receivable.isBoleto),
 
       category:
         receivable.category || null,

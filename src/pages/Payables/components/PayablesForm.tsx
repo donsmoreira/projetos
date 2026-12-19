@@ -47,6 +47,7 @@ const emptyForm: PayableFormData = {
   supplierId: "",
   description: "",
   documentNumber: "",
+  isBoleto: false,
   category: "",
   managementAccountId: "",
   value: 0,
@@ -70,6 +71,7 @@ function formFromPayable(payable: Payable | null): PayableFormData {
     supplierId: payable.supplier_id,
     description: payable.description,
     documentNumber: payable.document_number ?? "",
+    isBoleto: Boolean(payable.is_boleto),
     category: payable.category ?? "",
     managementAccountId: payable.management_account_id ?? "",
     value: Number(payable.original_value || 0),
@@ -214,6 +216,9 @@ function PayableForm({
 
         documentNumber:
           formData.documentNumber.trim(),
+
+        isBoleto:
+          formData.isBoleto,
 
         category:
           formData.category.trim(),
@@ -363,6 +368,19 @@ function PayableForm({
             placeholder="Boleto, nota fiscal, recibo"
             maxLength={60}
           />
+          <label className="contract-check entry-boleto-check">
+            <input
+              type="checkbox"
+              checked={formData.isBoleto}
+              onChange={event =>
+                updateField(
+                  "isBoleto",
+                  event.target.checked
+                )
+              }
+            />
+            É boleto?
+          </label>
         </div>
 
         <div className="payable-field payable-field-full">
