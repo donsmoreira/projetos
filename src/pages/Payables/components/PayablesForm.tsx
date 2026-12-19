@@ -46,6 +46,7 @@ function getToday() {
 const emptyForm: PayableFormData = {
   supplierId: "",
   description: "",
+  documentNumber: "",
   category: "",
   managementAccountId: "",
   value: 0,
@@ -68,6 +69,7 @@ function formFromPayable(payable: Payable | null): PayableFormData {
   return {
     supplierId: payable.supplier_id,
     description: payable.description,
+    documentNumber: payable.document_number ?? "",
     category: payable.category ?? "",
     managementAccountId: payable.management_account_id ?? "",
     value: Number(payable.original_value || 0),
@@ -210,6 +212,9 @@ function PayableForm({
         description:
           formData.description.trim(),
 
+        documentNumber:
+          formData.documentNumber.trim(),
+
         category:
           formData.category.trim(),
 
@@ -320,7 +325,7 @@ function PayableForm({
           </select>
         </div>
 
-        <div className="payable-field payable-field-full">
+        <div className="payable-field">
           <label htmlFor="payable-description">
             Descrição
           </label>
@@ -337,6 +342,26 @@ function PayableForm({
             }
             autoFocus
             required
+          />
+        </div>
+
+        <div className="payable-field">
+          <label htmlFor="payable-document">
+            Nº do documento <small>· opcional</small>
+          </label>
+
+          <input
+            id="payable-document"
+            type="text"
+            value={formData.documentNumber}
+            onChange={event =>
+              updateField(
+                "documentNumber",
+                event.target.value
+              )
+            }
+            placeholder="Boleto, nota fiscal, recibo"
+            maxLength={60}
           />
         </div>
 

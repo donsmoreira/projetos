@@ -10,6 +10,7 @@ import type { MovementFilters } from "../../services/bankAccountsService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
 
+import CurrencyInput from "../../components/CurrencyInput/CurrencyInput";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 import { usePermissions } from "../../hooks/useCompany";
 import { formatAccountLabel } from "../../utils/bank";
@@ -27,8 +28,25 @@ type DraftFilters = {
   /** "" = todas · "bancos" · "caixas" · ou o id da conta */
   account: string;
   type: string;
-  search: string;
+  /** Descrição aproximada: as palavras em qualquer ordem, sem ligar para acento */
+  description: string;
+  document: string;
+  /** Valor exato (0 = qualquer valor) */
+  value: number;
 };
+
+/** Minúsculas e sem acento, para comparar textos */
+function normalize(text: string | null | undefined) {
+  return String(text ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+}
+
+/** Só letras e números (NF-0123 e nf 0123 viram "nf0123") */
+function compact(text: string | null | undefined) {
+  return normalize(text).replace(/[^a-z0-9]/g, "");
+}
 
 const TYPES = ["transfer", "manual", "payable_payment", "receivable_receipt", "card_settlement", "cash_adjustment"];
 
@@ -44,7 +62,9 @@ function defaultFilters(): DraftFilters {
     endDate: toISO(today),
     account: "",
     type: "",
-    search: ""
+    description: "",
+    document: "",
+    value: 0
   };
 }
 
@@ -125,22 +145,29 @@ function FinancialMovements() {
   const banks = accounts.filter(account => account.account_type === "banco");
   const cashes = accounts.filter(account => account.account_type === "caixa");
 
-  // A busca por texto filtra o que já veio (descrição, conta e valor)
+  // Descrição, Nº do documento e valor filtram o que já veio do período
   const rows = useMemo(() => {
-    const term = applied.search.trim().toLowerCase();
-    if (!term) return movements;
+    const words = normalize(applied.description).split(/\s+/).filter(Boolean);
+    const document = compact(applied.document);
+    const value = round(applied.value);
 
     return movements.filter(row => {
-      const account = accountById.get(row.bank_account_id);
-      return [
-        row.description,
-        formatAccountLabel(account),
-        account?.name,
-        formatCurrency(Math.abs(row.value)),
-        getOriginLabel(row.transaction_type)
-      ].some(text => String(text ?? "").toLowerCase().includes(term));
+      if (words.length > 0) {
+        const text = normalize(row.description);
+        if (!words.every(word => text.includes(word))) return false;
+      }
+
+      if (document && !compact(row.document_number).includes(document)) {
+        return false;
+      }
+
+      if (value > 0 && round(Math.abs(row.value)) !== value) {
+        return false;
+      }
+
+      return true;
     });
-  }, [movements, applied.search, accountById]);
+  }, [movements, applied.description, applied.document, applied.value]);
 
   const totals = useMemo(() => {
     let income = 0;
@@ -298,14 +325,35 @@ function FinancialMovements() {
           </div>
 
           <div className="bank-account-field movement-filter-search">
-            <label htmlFor="mv-search">Buscar</label>
+            <label htmlFor="mv-description">Descrição aproximada</label>
             <input
-              id="mv-search"
+              id="mv-description"
               type="search"
-              value={draft.search}
-              placeholder="Descrição, conta ou valor"
-              onChange={event => setDraft({ ...draft, search: event.target.value })}
+              value={draft.description}
+              placeholder="Ex.: aluguel janeiro"
+              onChange={event => setDraft({ ...draft, description: event.target.value })}
               onKeyDown={event => { if (event.key === "Enter") applyFilters(); }}
+            />
+          </div>
+
+          <div className="bank-account-field">
+            <label htmlFor="mv-document">Nº do documento</label>
+            <input
+              id="mv-document"
+              type="search"
+              value={draft.document}
+              placeholder="Ex.: 12345"
+              onChange={event => setDraft({ ...draft, document: event.target.value })}
+              onKeyDown={event => { if (event.key === "Enter") applyFilters(); }}
+            />
+          </div>
+
+          <div className="bank-account-field">
+            <label htmlFor="mv-value">Valor (R$)</label>
+            <CurrencyInput
+              id="mv-value"
+              value={draft.value}
+              onChange={newValue => setDraft({ ...draft, value: newValue })}
             />
           </div>
 
@@ -392,6 +440,9 @@ function FinancialMovements() {
                           </td>
                           <td className="movement-description">
                             {row.description}
+                            {row.document_number && (
+                              <span className="movement-document">Doc. {row.document_number}</span>
+                            )}
                             <span className={`movement-origin movement-origin-${row.transaction_type}`}>
                               {getOriginLabel(row.transaction_type)}
                             </span>

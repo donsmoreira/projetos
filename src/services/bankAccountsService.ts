@@ -259,8 +259,12 @@ export async function transferBetweenAccounts(
     date: string;
     value: number;
     description: string;
+    /** Nº do documento (opcional) */
+    documentNumber?: string;
   }
 ): Promise<void> {
+  const document = transfer.documentNumber?.trim();
+
   const { error } = await supabase.rpc(
     "transfer_between_accounts",
     {
@@ -268,7 +272,9 @@ export async function transferBetweenAccounts(
       p_to_account: transfer.toAccountId,
       p_date: transfer.date,
       p_value: transfer.value,
-      p_description: transfer.description
+      p_description: transfer.description,
+      // Só manda quando tem número: a tela do Caixa continua igual
+      ...(document ? { p_document: document } : {})
     }
   );
 

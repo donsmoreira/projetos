@@ -125,6 +125,9 @@ export async function createReceivables(
               : `${receivable.description} (${index + 1}/${installmentCount})`
             : receivable.description,
 
+        document_number:
+          receivable.documentNumber?.trim() || null,
+
         contract:
           Boolean(receivable.isContract),
 
@@ -232,6 +235,9 @@ export async function updateReceivable(
 
       description:
         receivable.description,
+
+      document_number:
+        receivable.documentNumber?.trim() || null,
 
       category:
         receivable.category || null,

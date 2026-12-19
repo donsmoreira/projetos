@@ -28,6 +28,8 @@ export interface Receivable {
 
   client_id: string;
   description: string;
+  /** Nº do documento (boleto, nota fiscal, recibo) */
+  document_number?: string | null;
   category: string | null;
   management_account_id: string | null;
 
@@ -79,6 +81,7 @@ export interface Receivable {
 export interface ReceivableFormData {
   clientId: string;
   description: string;
+  documentNumber: string;
   /** Caminho da conta gerencial, guardado como texto (ex.: "RECEITAS › TRABALHO CLT") */
   category: string;
   managementAccountId: string;

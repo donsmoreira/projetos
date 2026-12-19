@@ -59,6 +59,9 @@ export interface BankTransaction {
   reference_type: string | null;
   reference_id: string | null;
 
+  /** Nº do documento (boleto, nota, recibo) */
+  document_number?: string | null;
+
   /** Turno do caixa em que entrou (caixa de operação) */
   cash_session_id?: string | null;
 

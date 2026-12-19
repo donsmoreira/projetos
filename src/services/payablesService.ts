@@ -115,6 +115,9 @@ export async function createPayables(
               : `${payable.description} (${index + 1}/${installmentCount})`
             : payable.description,
 
+        document_number:
+          payable.documentNumber?.trim() || null,
+
         contract:
           Boolean(payable.isContract),
 
@@ -209,6 +212,9 @@ export async function updatePayable(
 
       description:
         payable.description,
+
+      document_number:
+        payable.documentNumber?.trim() || null,
 
       category:
         payable.category || null,

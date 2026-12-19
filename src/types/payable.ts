@@ -34,6 +34,8 @@ export interface Payable {
 
   supplier_id: string;
   description: string;
+  /** Nº do documento (boleto, nota fiscal, recibo) */
+  document_number?: string | null;
   category: string | null;
   management_account_id: string | null;
 
@@ -87,6 +89,7 @@ export interface Payable {
 export interface PayableFormData {
   supplierId: string;
   description: string;
+  documentNumber: string;
   /** Caminho da conta gerencial, guardado como texto (ex.: "DESPESAS › INTERNET") */
   category: string;
   managementAccountId: string;

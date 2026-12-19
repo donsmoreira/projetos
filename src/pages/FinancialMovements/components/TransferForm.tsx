@@ -46,6 +46,7 @@ function TransferForm({ accounts, openCashIds, onCancel, onSaved }: TransferForm
   const [date, setDate] = useState(getToday());
   const [value, setValue] = useState(0);
   const [description, setDescription] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -137,7 +138,8 @@ function TransferForm({ accounts, openCashIds, onCancel, onSaved }: TransferForm
         toAccountId: to.id,
         date,
         value: round(value),
-        description: description.trim() || defaultDescription
+        description: description.trim() || defaultDescription,
+        documentNumber
       });
 
       await onSaved(`Transferido ${formatCurrency(value)} de ${formatAccountLabel(from)} para ${formatAccountLabel(to)}.`);
@@ -257,7 +259,19 @@ function TransferForm({ accounts, openCashIds, onCancel, onSaved }: TransferForm
               />
             </div>
 
-            <div className="bank-account-field bank-account-field-full">
+            <div className="bank-account-field">
+              <label htmlFor="transfer-document">Nº do documento (opcional)</label>
+              <input
+                id="transfer-document"
+                type="text"
+                value={documentNumber}
+                onChange={event => { setDocumentNumber(event.target.value); setErrorMessage(""); }}
+                placeholder="Comprovante, recibo"
+                maxLength={60}
+              />
+            </div>
+
+            <div className="bank-account-field">
               <label htmlFor="transfer-description">Descrição (opcional)</label>
               <input
                 id="transfer-description"

@@ -94,6 +94,15 @@
   color: var(--text-light) !important;
 }
 
+.movement-document {
+  display: block;
+  margin-top: 2px;
+
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .movement-description .movement-origin {
   display: table;
   margin-top: 4px;

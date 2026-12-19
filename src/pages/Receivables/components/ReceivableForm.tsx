@@ -46,6 +46,7 @@ function getToday() {
 const emptyForm: ReceivableFormData = {
   clientId: "",
   description: "",
+  documentNumber: "",
   category: "",
   managementAccountId: "",
   value: 0,
@@ -68,6 +69,7 @@ function formFromReceivable(receivable: Receivable | null): ReceivableFormData {
   return {
     clientId: receivable.client_id,
     description: receivable.description,
+    documentNumber: receivable.document_number ?? "",
     category: receivable.category ?? "",
     managementAccountId: receivable.management_account_id ?? "",
     value: Number(receivable.original_value || 0),
@@ -211,6 +213,9 @@ function ReceivableForm({
         description:
           formData.description.trim(),
 
+        documentNumber:
+          formData.documentNumber.trim(),
+
         category:
           formData.category.trim(),
 
@@ -321,7 +326,7 @@ function ReceivableForm({
           </select>
         </div>
 
-        <div className="receivable-field receivable-field-full">
+        <div className="receivable-field">
           <label htmlFor="receivable-description">
             Descrição
           </label>
@@ -338,6 +343,26 @@ function ReceivableForm({
             }
             autoFocus
             required
+          />
+        </div>
+
+        <div className="receivable-field">
+          <label htmlFor="receivable-document">
+            Nº do documento <small>· opcional</small>
+          </label>
+
+          <input
+            id="receivable-document"
+            type="text"
+            value={formData.documentNumber}
+            onChange={event =>
+              updateField(
+                "documentNumber",
+                event.target.value
+              )
+            }
+            placeholder="Boleto, nota fiscal, recibo"
+            maxLength={60}
           />
         </div>
 

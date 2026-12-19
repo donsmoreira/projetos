@@ -61,6 +61,7 @@ function CompleteAppointmentForm({
         const created = await createReceivables({
           clientId: appointment.client_id ?? "",
           description: description.trim() || "Atendimento",
+          documentNumber: "",
           category: accountPath,
           managementAccountId: accountId,
           value: amount,
