@@ -57,6 +57,9 @@ create index if not exists business_dimensions_company_kind_idx
 ---------------------------------------------------------------------------
 alter table public.business_dimensions enable row level security;
 
+-- Libera a tabela para quem está logado (as regras abaixo dizem o que cada um pode)
+grant select, insert, update, delete on public.business_dimensions to authenticated;
+
 drop policy if exists business_dimensions_select on public.business_dimensions;
 create policy business_dimensions_select on public.business_dimensions
   for select to authenticated
