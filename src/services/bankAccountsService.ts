@@ -277,6 +277,61 @@ export async function transferBetweenAccounts(
   }
 }
 
+export interface TransferRecord {
+  id: string;
+  date: string;
+  value: number;
+  description: string;
+  fromAccountId: string;
+  toAccountId: string;
+  createdAt?: string;
+}
+
+/**
+ * Transferências já feitas (as duas pernas juntadas pelo código da transferência).
+ */
+export async function listTransfers(): Promise<TransferRecord[]> {
+  const { data, error } = await supabase
+    .from("bank_transactions")
+    .select("id, bank_account_id, transaction_date, description, value, reference_id, created_at")
+    .eq("transaction_type", "transfer")
+    .not("reference_id", "is", null)
+    .order("transaction_date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(translateCompanyError(error.message));
+  }
+
+  const byTransfer = new Map<string, TransferRecord>();
+
+  for (const row of data ?? []) {
+    const id = String(row.reference_id);
+    const value = Number(row.value || 0);
+    const current = byTransfer.get(id) ?? {
+      id,
+      date: row.transaction_date,
+      value: Math.abs(value),
+      description: "",
+      fromAccountId: "",
+      toAccountId: "",
+      createdAt: row.created_at
+    };
+
+    if (value < 0) {
+      current.fromAccountId = row.bank_account_id;
+      current.description = row.description;
+    } else {
+      current.toAccountId = row.bank_account_id;
+      current.description ||= row.description;
+    }
+
+    byTransfer.set(id, current);
+  }
+
+  return [...byTransfer.values()];
+}
+
 /**
  * Desfaz uma transferência apagando as duas pernas dela.
  */

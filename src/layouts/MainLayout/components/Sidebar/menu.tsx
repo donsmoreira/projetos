@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ModuleKey } from "../../../../types/permissions";
 
 import {
+  ArrowLeftRight,
   Banknote,
   BarChart3,
   Briefcase,
@@ -91,6 +92,7 @@ export const MENU: MenuEntry[] = [
       { title: "Contas a Receber", to: "/contas-receber", icon: <HandCoins size={17} />, module: "contas_receber" },
       { title: "Caixa", to: "/caixa", icon: <Banknote size={17} />, module: "caixa" },
       { title: "Controle Bancário", to: "/bancos", icon: <Landmark size={17} />, module: "contas_bancarias" },
+      { title: "Transferências", to: "/transferencias", icon: <ArrowLeftRight size={17} />, module: "contas_bancarias" },
       { title: "Conciliação Bancária", to: "/conciliacao", icon: <ListChecks size={17} />, module: "contas_bancarias", feature: "conciliacao" },
       { title: "Cartões de Crédito", to: "/cartoes", icon: <CreditCard size={17} />, module: "cartoes" },
       { title: "Contas Gerenciais", to: "/contas-gerenciais", icon: <FolderTree size={17} />, module: "contas_gerenciais" }
