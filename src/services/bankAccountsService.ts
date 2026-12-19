@@ -277,59 +277,48 @@ export async function transferBetweenAccounts(
   }
 }
 
-export interface TransferRecord {
-  id: string;
-  date: string;
-  value: number;
-  description: string;
-  fromAccountId: string;
-  toAccountId: string;
-  createdAt?: string;
+export interface MovementFilters {
+  startDate: string;
+  endDate: string;
+  /** Contas a buscar (vazio = todas) */
+  accountIds: string[];
+  /** Origem: manual, transfer, payable_payment... (vazio = todas) */
+  type: string;
 }
 
 /**
- * Transferências já feitas (as duas pernas juntadas pelo código da transferência).
+ * Movimento financeiro: entradas e saídas de bancos e caixas no período.
  */
-export async function listTransfers(): Promise<TransferRecord[]> {
-  const { data, error } = await supabase
+export async function listMovements(
+  filters: MovementFilters
+): Promise<BankTransaction[]> {
+  let query = supabase
     .from("bank_transactions")
-    .select("id, bank_account_id, transaction_date, description, value, reference_id, created_at")
-    .eq("transaction_type", "transfer")
-    .not("reference_id", "is", null)
+    .select("*")
+    .gte("transaction_date", filters.startDate)
+    .lte("transaction_date", filters.endDate)
     .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(5000);
+
+  if (filters.accountIds.length > 0) {
+    query = query.in("bank_account_id", filters.accountIds);
+  }
+
+  if (filters.type) {
+    query = query.eq("transaction_type", filters.type);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     throw new Error(translateCompanyError(error.message));
   }
 
-  const byTransfer = new Map<string, TransferRecord>();
-
-  for (const row of data ?? []) {
-    const id = String(row.reference_id);
-    const value = Number(row.value || 0);
-    const current = byTransfer.get(id) ?? {
-      id,
-      date: row.transaction_date,
-      value: Math.abs(value),
-      description: "",
-      fromAccountId: "",
-      toAccountId: "",
-      createdAt: row.created_at
-    };
-
-    if (value < 0) {
-      current.fromAccountId = row.bank_account_id;
-      current.description = row.description;
-    } else {
-      current.toAccountId = row.bank_account_id;
-      current.description ||= row.description;
-    }
-
-    byTransfer.set(id, current);
-  }
-
-  return [...byTransfer.values()];
+  return (data ?? []).map(row => ({
+    ...row,
+    value: Number(row.value || 0)
+  })) as BankTransaction[];
 }
 
 /**

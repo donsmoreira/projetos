@@ -19,7 +19,7 @@ import Agenda from "../pages/Agenda/Agenda";
 import Suppliers from "../pages/Suppliers/Suppliers";
 import BankAccounts from "../pages/BankAccounts/BankAccounts";
 import BankReconciliation from "../pages/BankReconciliation/BankReconciliation";
-import Transfers from "../pages/Transfers/Transfers";
+import FinancialMovements from "../pages/FinancialMovements/FinancialMovements";
 import Services from "../pages/Services/Services";
 import ServiceInvoices from "../pages/ServiceInvoices/ServiceInvoices";
 import Payables from "../pages/Payables/Payables";
@@ -100,8 +100,8 @@ function AppRoutes() {
             />
 
             <Route
-              path="transferencias"
-              element={<ModuleRoute module="contas_bancarias"><Transfers /></ModuleRoute>}
+              path="movimento-financeiro"
+              element={<ModuleRoute module="contas_bancarias"><FinancialMovements /></ModuleRoute>}
             />
 
             <Route

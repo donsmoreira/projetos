@@ -1,0 +1,258 @@
+.movement-new-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* FILTROS */
+
+.movement-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.movement-filters .bank-account-field {
+  width: 150px;
+}
+
+.movement-filters .movement-filter-account {
+  width: 260px;
+}
+
+.movement-filters .movement-filter-search {
+  flex: 1;
+  min-width: 200px;
+}
+
+.movement-filter-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.movement-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* TOTAIS */
+
+.movement-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.movement-totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 12px 14px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.movement-totals span {
+  color: var(--text-light);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.movement-totals strong {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.movement-income {
+  color: var(--success) !important;
+}
+
+.movement-expense {
+  color: var(--danger) !important;
+}
+
+/* TABELA */
+
+.bank-accounts-table.movement-table {
+  min-width: 0;
+}
+
+.movement-table td:nth-child(2),
+.movement-table td:nth-child(3) {
+  white-space: normal;
+}
+
+.movement-description {
+  min-width: 120px;
+
+  color: var(--text-light) !important;
+}
+
+.movement-description .movement-origin {
+  display: table;
+  margin-top: 4px;
+}
+
+.movement-value {
+  font-weight: 700;
+}
+
+.movement-table th,
+.movement-table td {
+  padding: 10px 10px;
+}
+
+.movement-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+
+  border: 1px solid var(--border);
+  border-radius: 10px;
+
+  color: var(--text-light);
+
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.movement-origin {
+  padding: 2px 8px;
+
+  background: var(--surface-alt);
+  border-radius: 10px;
+
+  color: var(--text-light);
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.movement-origin-transfer {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.movement-success {
+  padding: 10px 12px;
+
+  background: var(--success-soft, var(--primary-soft));
+  border: 1px solid var(--success, var(--primary));
+  border-radius: 6px;
+
+  color: var(--success, var(--primary));
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* JANELA DE TRANSFERÊNCIA */
+
+.movement-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.movement-kind {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  padding: 10px 12px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  cursor: pointer;
+
+  font-weight: 400 !important;
+}
+
+.movement-kind.is-selected {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.bank-account-field .movement-kind input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+
+  flex: none;
+
+  accent-color: var(--primary);
+}
+
+.movement-kind span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.movement-kind strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.movement-kind small {
+  color: var(--text-light);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.movement-accounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.movement-arrow {
+  margin-top: 34px;
+  color: var(--text-light);
+}
+
+.movement-after {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.movement-after-negative {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .movement-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .movement-kinds {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .movement-filters .bank-account-field,
+  .movement-filters .movement-filter-account {
+    width: 100%;
+  }
+
+  .movement-accounts {
+    grid-template-columns: 1fr;
+  }
+
+  .movement-arrow {
+    margin: 0 auto;
+    transform: rotate(90deg);
+  }
+}
