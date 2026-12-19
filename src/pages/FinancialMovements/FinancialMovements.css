@@ -94,13 +94,21 @@
   color: var(--text-light) !important;
 }
 
-.movement-document {
+.movement-description strong {
+  display: block;
+  color: var(--text);
+}
+
+/* Descrição embaixo do cliente/fornecedor */
+.movement-subtext {
   display: block;
   margin-top: 2px;
 
-  color: var(--text);
   font-size: 12px;
-  font-weight: 700;
+}
+
+.movement-document-cell {
+  white-space: nowrap;
 }
 
 .movement-description .movement-origin {

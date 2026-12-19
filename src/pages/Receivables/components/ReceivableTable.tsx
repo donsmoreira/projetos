@@ -111,17 +111,18 @@ function ReceivableTable({
                 />
               </th>
             )}
-            <th>Cliente</th>
-            <th>Descrição</th>
-            <th>Nº doc.</th>
-            <th>Conta gerencial</th>
+            {/* Ordem combinada: datas, Nº doc., cliente, valor, parcela, conta gerencial, status */}
+            <th>Emissão</th>
             <th>Vencimento</th>
-            <th>Parcela</th>
+            <th>Nº doc.</th>
+            <th>Cliente e descrição</th>
 
             <th className="receivables-value-column">
               Total
             </th>
 
+            <th>Parcela</th>
+            <th>Conta gerencial</th>
             <th>Status</th>
 
             <th className="receivables-actions-column">
@@ -149,29 +150,28 @@ function ReceivableTable({
                     )}
                   </td>
                 )}
-                <td>
-                  <strong>
-                    {receivable.clients?.name ||
-                      "Cliente não informado"}
-                  </strong>
-                </td>
+                <td>{formatDate(receivable.issue_date)}</td>
 
-                <td>
-                  {receivable.description}
-                </td>
+                <td>{formatDate(receivable.due_date)}</td>
 
                 <td className="entry-document">
                   {receivable.document_number || "—"}
                   {receivable.is_boleto && <span className="entry-boleto-tag">boleto</span>}
                 </td>
 
-                <td>
-                  {receivable.category || "—"}
+                <td className="entry-party">
+                  <strong>
+                    {receivable.clients?.name ||
+                      "Cliente não informado"}
+                  </strong>
+                  <small>{receivable.description}</small>
                 </td>
 
-                <td>
-                  {formatDate(
-                    receivable.due_date
+                <td className="receivables-value">
+                  {formatCurrency(
+                    getReceivableTotal(
+                      receivable
+                    )
                   )}
                 </td>
 
@@ -183,12 +183,8 @@ function ReceivableTable({
                     : "Única"}
                 </td>
 
-                <td className="receivables-value">
-                  {formatCurrency(
-                    getReceivableTotal(
-                      receivable
-                    )
-                  )}
+                <td>
+                  {receivable.category || "—"}
                 </td>
 
                 <td>

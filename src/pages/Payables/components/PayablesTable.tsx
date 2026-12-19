@@ -111,17 +111,18 @@ function PayableTable({
                 />
               </th>
             )}
-            <th>Fornecedor</th>
-            <th>Descrição</th>
-            <th>Nº doc.</th>
-            <th>Conta gerencial</th>
+            {/* Ordem combinada: datas, Nº doc., fornecedor, valor, parcela, conta gerencial, status */}
+            <th>Emissão</th>
             <th>Vencimento</th>
-            <th>Parcela</th>
+            <th>Nº doc.</th>
+            <th>Fornecedor e descrição</th>
 
             <th className="payables-value-column">
               Total
             </th>
 
+            <th>Parcela</th>
+            <th>Conta gerencial</th>
             <th>Status</th>
 
             <th className="payables-actions-column">
@@ -149,27 +150,26 @@ function PayableTable({
                     )}
                   </td>
                 )}
-                <td>
-                  <strong>
-                    {payable.suppliers?.name ||
-                      "Fornecedor não informado"}
-                  </strong>
-                </td>
+                <td>{formatDate(payable.issue_date)}</td>
 
-                <td>{payable.description}</td>
+                <td>{formatDate(payable.due_date)}</td>
 
                 <td className="entry-document">
                   {payable.document_number || "—"}
                   {payable.is_boleto && <span className="entry-boleto-tag">boleto</span>}
                 </td>
 
-                <td>
-                  {payable.category || "—"}
+                <td className="entry-party">
+                  <strong>
+                    {payable.suppliers?.name ||
+                      "Fornecedor não informado"}
+                  </strong>
+                  <small>{payable.description}</small>
                 </td>
 
-                <td>
-                  {formatDate(
-                    payable.due_date
+                <td className="payables-value">
+                  {formatCurrency(
+                    getPayableTotal(payable)
                   )}
                 </td>
 
@@ -181,10 +181,8 @@ function PayableTable({
                     : "Única"}
                 </td>
 
-                <td className="payables-value">
-                  {formatCurrency(
-                    getPayableTotal(payable)
-                  )}
+                <td>
+                  {payable.category || "—"}
                 </td>
 
                 <td>

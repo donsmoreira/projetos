@@ -327,6 +327,63 @@ export async function listMovements(
   })) as BankTransaction[];
 }
 
+export interface MovementOrigin {
+  /** Fornecedor ou cliente da conta paga/recebida */
+  party: string;
+  /** Conta gerencial (caminho em texto) */
+  category: string;
+}
+
+/**
+ * Para cada pagamento/recebimento da lista: o fornecedor/cliente e a conta
+ * gerencial da conta a pagar/receber de origem (chave = reference_id).
+ */
+export async function listMovementOrigins(
+  movements: BankTransaction[]
+): Promise<Map<string, MovementOrigin>> {
+  const result = new Map<string, MovementOrigin>();
+
+  const idsOf = (type: string) => [
+    ...new Set(
+      movements
+        .filter(row => row.reference_type === type && row.reference_id)
+        .map(row => row.reference_id as string)
+    )
+  ];
+
+  // Em pedaços, para o endereço da consulta não ficar grande demais
+  async function fetchIn(table: "payables" | "receivables", ids: string[]) {
+    const partyTable = table === "payables" ? "suppliers" : "clients";
+
+    for (let start = 0; start < ids.length; start += 150) {
+      const { data, error } = await supabase
+        .from(table)
+        .select(`id, category, ${partyTable} (name)`)
+        .in("id", ids.slice(start, start + 150));
+
+      if (error) {
+        throw new Error(translateCompanyError(error.message));
+      }
+
+      for (const row of (data ?? []) as Record<string, unknown>[]) {
+        const party = row[partyTable] as { name?: string } | null;
+
+        result.set(String(row.id), {
+          party: party?.name ?? "",
+          category: String(row.category ?? "")
+        });
+      }
+    }
+  }
+
+  await Promise.all([
+    fetchIn("payables", idsOf("payable")),
+    fetchIn("receivables", idsOf("receivable"))
+  ]);
+
+  return result;
+}
+
 /**
  * Desfaz uma transferência apagando as duas pernas dela.
  */

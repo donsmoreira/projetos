@@ -134,6 +134,19 @@
   color: var(--danger);
 }
 
+/* Fornecedor/cliente com a descrição embaixo */
+.entry-party strong {
+  display: block;
+}
+
+.entry-party small {
+  display: block;
+  margin-top: 2px;
+
+  color: var(--text-light);
+  font-size: 12px;
+}
+
 /* Coluna Nº do documento e etiqueta de boleto nas tabelas */
 .entry-document {
   white-space: nowrap;

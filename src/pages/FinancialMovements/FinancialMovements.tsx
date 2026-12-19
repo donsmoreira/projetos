@@ -4,9 +4,10 @@ import { Plus, Undo2, X } from "lucide-react";
 import {
   deleteTransfer,
   listAccountsWithBalance,
+  listMovementOrigins,
   listMovements
 } from "../../services/bankAccountsService";
-import type { MovementFilters } from "../../services/bankAccountsService";
+import type { MovementFilters, MovementOrigin } from "../../services/bankAccountsService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
 
@@ -84,6 +85,8 @@ function FinancialMovements() {
   const [accounts, setAccounts] = useState<AccountWithBalance[]>([]);
   const [openCashIds, setOpenCashIds] = useState<Set<string>>(new Set());
   const [movements, setMovements] = useState<BankTransaction[]>([]);
+  // Fornecedor/cliente e conta gerencial de cada pagamento/recebimento
+  const [origins, setOrigins] = useState<Map<string, MovementOrigin>>(new Map());
 
   const [draft, setDraft] = useState<DraftFilters>(defaultFilters);
   const [applied, setApplied] = useState<DraftFilters>(defaultFilters);
@@ -121,10 +124,12 @@ function FinancialMovements() {
 
       // "Todos os bancos/caixas" sem nenhuma conta cadastrada: nada para buscar
       const list = filters.account && accountIds.length === 0 ? [] : await listMovements(query);
+      const originMap = await listMovementOrigins(list);
 
       setAccounts(accountList);
       setOpenCashIds(new Set(openSessions.keys()));
       setMovements(list);
+      setOrigins(originMap);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível carregar as movimentações.");
     } finally {
@@ -419,27 +424,25 @@ function FinancialMovements() {
                   <thead>
                     <tr>
                       <th>Data</th>
-                      <th>Conta</th>
-                      <th>Descrição e origem</th>
+                      <th>Nº doc.</th>
+                      <th>Cliente / fornecedor</th>
                       <th className="bank-accounts-value-column">Valor</th>
+                      <th>Conta gerencial</th>
+                      <th>Conta</th>
                       {permissions.canDelete && <th className="bank-accounts-actions-column">Desfazer</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {rows.map(row => {
                       const account = accountById.get(row.bank_account_id);
+                      const origin = row.reference_id ? origins.get(row.reference_id) : undefined;
                       return (
                         <tr key={row.id}>
                           <td>{formatDate(row.transaction_date)}</td>
-                          <td>
-                            {account?.account_type === "caixa" ? account.name : formatAccountLabel(account)}
-                            {account?.account_type === "caixa" && <span className="movement-tag">caixa</span>}
-                          </td>
+                          <td className="movement-document-cell">{row.document_number || "—"}</td>
                           <td className="movement-description">
-                            {row.description}
-                            {row.document_number && (
-                              <span className="movement-document">Doc. {row.document_number}</span>
-                            )}
+                            <strong>{origin?.party || "—"}</strong>
+                            <span className="movement-subtext">{row.description}</span>
                             <span className={`movement-origin movement-origin-${row.transaction_type}`}>
                               {getOriginLabel(row.transaction_type)}
                             </span>
@@ -449,6 +452,11 @@ function FinancialMovements() {
                             title={row.value < 0 ? "Saída" : "Entrada"}
                           >
                             {row.value < 0 ? `− ${formatCurrency(-row.value)}` : `+ ${formatCurrency(row.value)}`}
+                          </td>
+                          <td>{origin?.category || "—"}</td>
+                          <td>
+                            {account?.account_type === "caixa" ? account.name : formatAccountLabel(account)}
+                            {account?.account_type === "caixa" && <span className="movement-tag">caixa</span>}
                           </td>
                           {permissions.canDelete && (
                             <td>

@@ -919,6 +919,25 @@
   color: var(--text-light);
 }
 
+/* Situação da compra: em aberto ou paga (fatura quitada) */
+.invoice-item-status {
+  display: inline-block;
+  padding: 2px 8px;
+
+  background: var(--warning-soft);
+  border-radius: 999px;
+
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.invoice-item-status.is-paid {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
 .invoice-installment {
   display: inline-block;
 

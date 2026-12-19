@@ -282,11 +282,14 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
               <table className="invoice-table">
                 <thead>
                   <tr>
+                    {/* Ordem combinada: data, descrição, valor, parcela, conta gerencial, situação */}
                     <th>Data</th>
                     <th>Descrição</th>
-                    <th>Parcela</th>
                     <th className="is-number">Valor</th>
                     <th className="is-number">Total da compra</th>
+                    <th>Parcela</th>
+                    <th>Conta gerencial</th>
+                    <th>Situação</th>
                     <th aria-label="Ações" />
                   </tr>
                 </thead>
@@ -297,17 +300,20 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
                     return (
                       <tr key={item.id} className={item.settled ? "is-paid" : ""}>
                         <td>{formatDay(item.transaction_date)}</td>
-                        <td>
-                          {item.description}
-                          {item.management_account_name && <small>{item.management_account_name}</small>}
-                        </td>
+                        <td>{item.description}</td>
+                        <td className="is-number"><strong>{formatCurrency(item.value)}</strong></td>
+                        <td className="is-number">{formatCurrency(item.purchase_total ?? item.value)}</td>
                         <td>
                           <span className="invoice-installment">
                             {item.installment_count === 1 ? "À vista" : `${item.installment_index}/${item.installment_count}`}
                           </span>
                         </td>
-                        <td className="is-number"><strong>{formatCurrency(item.value)}</strong></td>
-                        <td className="is-number">{formatCurrency(item.purchase_total ?? item.value)}</td>
+                        <td>{item.management_account_name || "—"}</td>
+                        <td>
+                          <span className={`invoice-item-status ${item.settled ? "is-paid" : ""}`}>
+                            {item.settled ? "Paga" : "Em aberto"}
+                          </span>
+                        </td>
                         <td className="invoice-actions">
                           {canDelete && !locked && (
                             <button
