@@ -13,15 +13,15 @@ import {
   Landmark,
   Lock,
   LockOpen,
-  Pencil,
   RotateCcw,
   Trash2
 } from "lucide-react";
 
+import { Link } from "react-router-dom";
+
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import {
-  deleteBankAccount,
   deleteBankTransaction,
   deleteTransfer,
   listAccountsWithBalance,
@@ -48,7 +48,6 @@ import {
   getOriginLabel
 } from "../../utils/cashFlow";
 
-import CashForm from "./components/CashForm";
 import CashMovementForm from "./components/CashMovementForm";
 import type { MovementKind } from "./components/CashMovementForm";
 import CloseCashForm from "./components/CloseCashForm";
@@ -58,10 +57,8 @@ import { useCompany, usePermissions } from "../../hooks/useCompany";
 
 import "./Cash.css";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
-import { confirmDelete } from "../../services/deleteGuard";
 
 type ModalState =
-  | { kind: "cash"; cash: AccountWithBalance | null }
   | { kind: "movement"; cash: AccountWithBalance; movement: MovementKind }
   | { kind: "open"; cash: AccountWithBalance }
   | { kind: "close"; cash: AccountWithBalance; session: CashSession }
@@ -351,26 +348,6 @@ function Cash() {
     await refreshAll();
   }
 
-  async function handleDeleteCash(cash: AccountWithBalance) {
-    if (cash.transactionCount > 0) {
-      await appAlert(
-        `O caixa "${cash.name}" já tem ${cash.transactionCount} movimentações e não pode ser excluído. Assim o histórico do fluxo de caixa fica preservado.`
-      );
-      return;
-    }
-
-    if (!await confirmDelete("bank_accounts", cash.id, `Tem certeza que deseja excluir o caixa "${cash.name}"?`)) {
-      return;
-    }
-
-    try {
-      await deleteBankAccount(cash.id);
-      await loadAccounts();
-    } catch (error) {
-      await appAlert(getErrorMessage(error, "Não foi possível excluir o caixa."));
-    }
-  }
-
   async function handleDeleteMovement(transaction: BankTransaction) {
     const isTransfer = transaction.transaction_type === "transfer";
 
@@ -399,22 +376,16 @@ function Cash() {
     <div className="cash-page">
       <section className="cash-header">
         <div>
-          <h2>Caixa</h2>
+          <h2>Controle de caixa</h2>
 
           <p>
-            Dinheiro físico: saldo, entradas, saídas e fluxo de caixa.
+            Dinheiro físico no dia a dia: abrir e fechar, suprimento, sangria e fluxo de caixa.
           </p>
         </div>
 
-        <>{permissions.canCreate && (
-<button
-          type="button"
-          className="cash-new-button"
-          onClick={() => setModal({ kind: "cash", cash: null })}
-        >
-          Novo caixa
-        </button>
-)}</>
+        <Link to="/caixa/cadastro" className="cash-new-button cash-header-link">
+          Cadastro de caixas
+        </Link>
       </section>
 
       {loading && (
@@ -439,15 +410,9 @@ function Cash() {
             Cadastre um caixa (ex.: "Caixa principal" ou "Carteira") para lançar pagamentos e recebimentos em dinheiro.
           </p>
 
-          <>{permissions.canCreate && (
-<button
-            type="button"
-            className="cash-new-button"
-            onClick={() => setModal({ kind: "cash", cash: null })}
-          >
-            Cadastrar primeiro caixa
-          </button>
-)}</>
+          <Link to="/caixa/cadastro" className="cash-new-button cash-header-link">
+            Ir para o Cadastro de caixas
+          </Link>
         </div>
       )}
 
@@ -548,29 +513,6 @@ function Cash() {
                     </button>
                   )}
 
-                  <>{permissions.canUpdate && (
-<button
-                    type="button"
-                    className="cash-icon-button"
-                    onClick={() => setModal({ kind: "cash", cash })}
-                    title="Editar caixa"
-                    aria-label={`Editar ${cash.name}`}
-                  >
-                    <Pencil size={15} />
-                  </button>
-)}</>
-
-                  <>{permissions.canDelete && (
-<button
-                    type="button"
-                    className="cash-icon-button cash-icon-danger"
-                    onClick={() => handleDeleteCash(cash)}
-                    title="Excluir caixa"
-                    aria-label={`Excluir ${cash.name}`}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-)}</>
                 </div>
               </article>
               );
@@ -826,22 +768,6 @@ function Cash() {
             </section>
           )}
         </>
-      )}
-
-      {modal?.kind === "cash" && (
-        <Modal
-          title={modal.cash ? "Editar caixa" : "Novo caixa"}
-          subtitle="Caixa de dinheiro físico."
-          onClose={() => setModal(null)}
-        >
-          <CashForm
-            cash={modal.cash}
-            existingNames={cashAccounts.map(account => account.name)}
-            hasOpenSession={Boolean(modal.cash && openSessions.get(modal.cash.id))}
-            onCancel={() => setModal(null)}
-            onSaved={handleSaved}
-          />
-        </Modal>
       )}
 
       {modal?.kind === "movement" && (

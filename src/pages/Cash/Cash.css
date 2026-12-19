@@ -704,3 +704,81 @@
 .cash-form-balance.is-negative {
   color: var(--danger);
 }
+/* ------------------------------------------------------------------ */
+/* Cadastro de caixas                                                   */
+/* ------------------------------------------------------------------ */
+.cash-header p a {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.cash-register-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cash-register-search {
+  min-width: 240px;
+  height: 40px;
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 0 11px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.cash-register-search input {
+  min-width: 0;
+  flex: 1;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.cash-register-filters select {
+  height: 40px;
+
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.cash-register-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cash-register-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.cash-header-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  text-decoration: none;
+}

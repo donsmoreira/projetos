@@ -60,10 +60,18 @@
   box-shadow: 0 0 10px var(--arc-glow);
 }
 
+/* Nomes longos (ex.: "Gestão de Contas a Pagar/Receber") quebram em até 2 linhas */
 .sidebar-item-label {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  padding: 6px 0;
+
+  line-height: 1.25;
+  text-align: left;
 }
 
 .sidebar-icon {

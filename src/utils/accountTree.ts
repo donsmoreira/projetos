@@ -2,14 +2,21 @@ import type {
   ManagementAccount
 } from "../types/managementAccount";
 
-export type AccountNode = {
-  account: ManagementAccount;
-  children: AccountNode[];
+/** Qualquer cadastro em árvore (conta gerencial, centro de custos...) */
+export type TreeItem = {
+  id: string;
+  name: string;
+  parent_id: string | null;
+};
+
+export type AccountNode<T extends TreeItem = ManagementAccount> = {
+  account: T;
+  children: AccountNode<T>[];
   depth: number;
 };
 
-export type FlatAccountOption = {
-  account: ManagementAccount;
+export type FlatAccountOption<T extends TreeItem = ManagementAccount> = {
+  account: T;
   depth: number;
   path: string;
 };
@@ -17,8 +24,8 @@ export type FlatAccountOption = {
 export const PATH_SEPARATOR = " › ";
 
 function compareByName(
-  a: ManagementAccount,
-  b: ManagementAccount
+  a: TreeItem,
+  b: TreeItem
 ) {
   return a.name.localeCompare(b.name, "pt-BR", {
     sensitivity: "base",
@@ -30,11 +37,11 @@ function compareByName(
  * Monta a árvore pai → filhas, em ordem alfabética em cada nível.
  * Conta cujo pai não está na lista vira conta principal (não some da tela).
  */
-export function buildAccountTree(
-  accounts: ManagementAccount[]
-): AccountNode[] {
+export function buildAccountTree<T extends TreeItem>(
+  accounts: T[]
+): AccountNode<T>[] {
   const ids = new Set(accounts.map(account => account.id));
-  const childrenByParent = new Map<string | null, ManagementAccount[]>();
+  const childrenByParent = new Map<string | null, T[]>();
 
   for (const account of accounts) {
     const parentKey =
@@ -52,7 +59,7 @@ export function buildAccountTree(
   function build(
     parentKey: string | null,
     depth: number
-  ): AccountNode[] {
+  ): AccountNode<T>[] {
     const list = [...(childrenByParent.get(parentKey) ?? [])]
       .sort(compareByName);
 
@@ -76,7 +83,7 @@ export function buildAccountTree(
  * Ids de todas as contas abaixo da conta informada (filhas, netas...).
  */
 export function getDescendantIds(
-  accounts: ManagementAccount[],
+  accounts: TreeItem[],
   id: string
 ): Set<string> {
   const result = new Set<string>();
@@ -104,7 +111,7 @@ export function getDescendantIds(
  * Caminho completo da conta, ex.: "RECEITA TRABALHO › Empresa X".
  */
 export function getAccountPath(
-  accounts: ManagementAccount[],
+  accounts: TreeItem[],
   id: string
 ): string {
   const byId = new Map(accounts.map(account => [account.id, account]));
@@ -127,11 +134,11 @@ export function getAccountPath(
 /**
  * Lista a árvore em ordem (pai seguido das filhas), para usar em <select>.
  */
-export function flattenAccountTree(
-  nodes: AccountNode[],
+export function flattenAccountTree<T extends TreeItem>(
+  nodes: AccountNode<T>[],
   parentPath = ""
-): FlatAccountOption[] {
-  const result: FlatAccountOption[] = [];
+): FlatAccountOption<T>[] {
+  const result: FlatAccountOption<T>[] = [];
 
   for (const node of nodes) {
     const path = parentPath
@@ -164,25 +171,29 @@ function normalize(text: string) {
  * Filtra a árvore pelo texto: mantém as contas que batem e o caminho até elas.
  * Se a conta pai bate, as filhas continuam aparecendo.
  */
-export function filterAccountTree(
-  nodes: AccountNode[],
-  term: string
-): AccountNode[] {
+export function filterAccountTree<T extends TreeItem>(
+  nodes: AccountNode<T>[],
+  term: string,
+  /** Texto extra de cada item que também vale na pesquisa (ex.: código) */
+  extraText?: (item: T) => string
+): AccountNode<T>[] {
   const search = normalize(term);
 
   if (!search) {
     return nodes;
   }
 
-  const result: AccountNode[] = [];
+  const result: AccountNode<T>[] = [];
 
   for (const node of nodes) {
-    if (normalize(node.account.name).includes(search)) {
+    const text = node.account.name + " " + (extraText?.(node.account) ?? "");
+
+    if (normalize(text).includes(search)) {
       result.push(node);
       continue;
     }
 
-    const children = filterAccountTree(node.children, term);
+    const children = filterAccountTree(node.children, term, extraText);
 
     if (children.length > 0) {
       result.push({
@@ -199,7 +210,7 @@ export function filterAccountTree(
  * Já existe outra conta com o mesmo nome no mesmo nível?
  */
 export function hasSiblingWithName(
-  accounts: ManagementAccount[],
+  accounts: TreeItem[],
   name: string,
   parentId: string | null,
   ignoreId?: string
@@ -213,7 +224,7 @@ export function hasSiblingWithName(
   );
 }
 
-export function countDescendants(node: AccountNode): number {
+export function countDescendants<T extends TreeItem>(node: AccountNode<T>): number {
   return node.children.reduce(
     (total, child) => total + 1 + countDescendants(child),
     0

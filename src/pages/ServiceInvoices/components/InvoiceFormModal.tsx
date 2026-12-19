@@ -594,7 +594,7 @@ function InvoiceFormModal({ company, invoice, onClose, onSaved }: InvoiceFormMod
                 {!loading && accountOptions.length === 0 && (
                   <small className="arc-hint">
                     Nenhum {form.paymentMethod === "dinheiro" ? "caixa" : "banco"} cadastrado.{" "}
-                    <Link to={form.paymentMethod === "dinheiro" ? "/caixa" : "/bancos"} onClick={onClose}>Cadastrar</Link>
+                    <Link to={form.paymentMethod === "dinheiro" ? "/caixa/cadastro" : "/bancos"} onClick={onClose}>Cadastrar</Link>
                   </small>
                 )}
               </div>

@@ -22,15 +22,18 @@ import {
   Landmark,
   LineChart,
   ListChecks,
+  PieChart,
   Plug,
+  Receipt,
   Scale,
   Settings,
+  Store,
+  TrendingUp,
   Truck,
   UserCog,
   UserRound,
   Users,
-  Wallet,
-  WalletCards
+  Wallet
 } from "lucide-react";
 
 export type MenuLink = {
@@ -84,18 +87,46 @@ export const MENU: MenuEntry[] = [
   },
   {
     kind: "group",
-    id: "financeiro",
-    title: "Financeiro",
-    icon: <WalletCards size={18} />,
+    id: "cadastros-gerenciais",
+    title: "Cadastros Gerenciais",
+    icon: <FolderTree size={18} />,
+    items: [
+      { title: "Contas Gerenciais", to: "/contas-gerenciais", icon: <FolderTree size={17} />, module: "contas_gerenciais" },
+      { title: "Centro de Custos", to: "/centros-de-custos", icon: <PieChart size={17} />, module: "contas_gerenciais" },
+      { title: "Centro de Lucros", to: "/centros-de-lucros", icon: <TrendingUp size={17} />, module: "contas_gerenciais" },
+      { title: "Unidade de Negócios", to: "/unidades-de-negocios", icon: <Store size={17} />, module: "contas_gerenciais" }
+    ]
+  },
+  {
+    kind: "group",
+    id: "contas-pagar-receber",
+    title: "Gestão de Contas a Pagar/Receber",
+    icon: <Receipt size={18} />,
     items: [
       { title: "Contas a Pagar", to: "/contas-pagar", icon: <Wallet size={17} />, module: "contas_pagar" },
-      { title: "Contas a Receber", to: "/contas-receber", icon: <HandCoins size={17} />, module: "contas_receber" },
-      { title: "Caixa", to: "/caixa", icon: <Banknote size={17} />, module: "caixa" },
+      { title: "Contas a Receber", to: "/contas-receber", icon: <HandCoins size={17} />, module: "contas_receber" }
+    ]
+  },
+  {
+    kind: "group",
+    id: "gestao-bancaria",
+    title: "Gestão Bancária",
+    icon: <Landmark size={18} />,
+    items: [
       { title: "Controle Bancário", to: "/bancos", icon: <Landmark size={17} />, module: "contas_bancarias" },
       { title: "Movimento Financeiro", to: "/movimento-financeiro", icon: <ArrowLeftRight size={17} />, module: "contas_bancarias" },
       { title: "Conciliação Bancária", to: "/conciliacao", icon: <ListChecks size={17} />, module: "contas_bancarias", feature: "conciliacao" },
-      { title: "Cartões de Crédito", to: "/cartoes", icon: <CreditCard size={17} />, module: "cartoes" },
-      { title: "Contas Gerenciais", to: "/contas-gerenciais", icon: <FolderTree size={17} />, module: "contas_gerenciais" }
+      { title: "Cartões de Crédito", to: "/cartoes", icon: <CreditCard size={17} />, module: "cartoes" }
+    ]
+  },
+  {
+    kind: "group",
+    id: "caixa",
+    title: "Caixa",
+    icon: <Banknote size={18} />,
+    items: [
+      { title: "Cadastro de caixas", to: "/caixa/cadastro", icon: <ClipboardList size={17} />, module: "caixa" },
+      { title: "Controle de caixa", to: "/caixa", icon: <Banknote size={17} />, end: true, module: "caixa" }
     ]
   },
   {

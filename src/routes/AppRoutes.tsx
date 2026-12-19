@@ -29,6 +29,8 @@ import Reports from "../pages/Reports/Reports";
 import CashBreaks from "../pages/CashBreaks/CashBreaks";
 import ManagementAccounts from "../pages/ManagementAccounts/ManagementAccounts";
 import Cash from "../pages/Cash/Cash";
+import CashRegisters from "../pages/Cash/CashRegisters";
+import BusinessDimensions from "../pages/BusinessDimensions/BusinessDimensions";
 import CompanySettings from "../pages/Settings/CompanySettings";
 import UsersSettings from "../pages/Settings/UsersSettings";
 import ProfileSettings from "../pages/Settings/ProfileSettings";
@@ -115,6 +117,11 @@ function AppRoutes() {
             />
 
             <Route
+              path="caixa/cadastro"
+              element={<ModuleRoute module="caixa"><CashRegisters /></ModuleRoute>}
+            />
+
+            <Route
               path="contas-pagar"
               element={<ModuleRoute module="contas_pagar"><Payables /></ModuleRoute>}
             />
@@ -132,6 +139,21 @@ function AppRoutes() {
             <Route
               path="contas-gerenciais"
               element={<ModuleRoute module="contas_gerenciais"><ManagementAccounts /></ModuleRoute>}
+            />
+
+            <Route
+              path="centros-de-custos"
+              element={<ModuleRoute module="contas_gerenciais"><BusinessDimensions key="centro_custo" kind="centro_custo" /></ModuleRoute>}
+            />
+
+            <Route
+              path="centros-de-lucros"
+              element={<ModuleRoute module="contas_gerenciais"><BusinessDimensions key="centro_lucro" kind="centro_lucro" /></ModuleRoute>}
+            />
+
+            <Route
+              path="unidades-de-negocios"
+              element={<ModuleRoute module="contas_gerenciais"><BusinessDimensions key="unidade_negocio" kind="unidade_negocio" /></ModuleRoute>}
             />
 
             <Route

@@ -182,9 +182,9 @@ function TransferForm({ accounts, openCashIds, onCancel, onSaved }: TransferForm
 
       {needsBanks || needsCash ? (
         <div className="bank-account-form-error">
-          {needsBanks && kind === "banco_banco" && "Cadastre pelo menos duas contas bancárias (Financeiro → Controle Bancário)."}
-          {needsBanks && kind !== "banco_banco" && "Cadastre uma conta bancária (Financeiro → Controle Bancário)."}
-          {!needsBanks && needsCash && "Cadastre um caixa (Financeiro → Caixa)."}
+          {needsBanks && kind === "banco_banco" && "Cadastre pelo menos duas contas bancárias (Gestão Bancária → Controle Bancário)."}
+          {needsBanks && kind !== "banco_banco" && "Cadastre uma conta bancária (Gestão Bancária → Controle Bancário)."}
+          {!needsBanks && needsCash && "Cadastre um caixa (Caixa → Cadastro de caixas)."}
         </div>
       ) : (
         <>
