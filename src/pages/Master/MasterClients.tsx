@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { RefreshCw, Search } from "lucide-react";
 
 import { listMasterClients } from "../../services/masterService";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import type { MasterClient } from "../../types/plan";
 import { formatDocument } from "../../utils/document";
 
@@ -38,8 +40,11 @@ function MasterClients() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  // A pesquisa só vale depois de clicar em Buscar
+  const searchFilters = useAppliedFilters(search);
+
   const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = searchFilters.applied.trim().toLowerCase();
     const digits = term.replace(/\D/g, "");
     if (!term) return clients;
     return clients.filter(client =>
@@ -51,7 +56,7 @@ function MasterClients() {
         (digits.length >= 3 && (company.document ?? "").includes(digits))
       )
     );
-  }, [clients, search]);
+  }, [clients, searchFilters.applied]);
 
   return (
     <div className="settings-page master-page">
@@ -66,10 +71,20 @@ function MasterClients() {
       </header>
 
       <section className="settings-card">
-        <div className="master-search">
-          <Search size={15} />
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por ID, nome ou CNPJ" />
-        </div>
+        <form
+          className="filter-search-row"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
+          <div className="master-search">
+            <Search size={15} />
+            <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Pesquisar por ID, nome ou CNPJ" />
+          </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {errorMessage && <div className="settings-message settings-message-error">{errorMessage}</div>}
 

@@ -15,16 +15,22 @@ import {
 } from "../../../utils/accountTree";
 
 import { getOriginLabel } from "../../../utils/cashFlow";
-import { EMPTY_DETAIL_FILTERS } from "../../../utils/reportCharts";
 import { matchesLocation } from "../../../utils/address";
 
 import LocationFilter from "../../../components/LocationFilter/LocationFilter";
+import FilterSearchButton from "../../../components/FilterSearchButton/FilterSearchButton";
 
 type ReportDetailFiltersBarProps = {
   filters: ReportDetailFilters;
   transactions: ReportTransaction[];
   managementAccounts: ManagementAccount[];
   onChange: (filters: ReportDetailFilters) => void;
+  /** Botão Buscar (ou Enter): aplica os filtros */
+  onApply: () => void;
+  /** Limpar: tira os filtros e já busca */
+  onClear: () => void;
+  /** Há filtro mudado e ainda não buscado */
+  pending: boolean;
 };
 
 const INDENT = "   ";
@@ -43,7 +49,10 @@ function ReportDetailFiltersBar({
   filters,
   transactions,
   managementAccounts,
-  onChange
+  onChange,
+  onApply,
+  onClear,
+  pending
 }: ReportDetailFiltersBarProps) {
   /** Cada fornecedor/cliente uma vez só, com a cidade e a UF do cadastro */
   const parties = useMemo(() => {
@@ -116,9 +125,13 @@ function ReportDetailFiltersBar({
   }
 
   return (
-    <section
+    <form
       className="report-detail-filters"
       aria-label="Filtrar relatório"
+      onSubmit={event => {
+        event.preventDefault();
+        onApply();
+      }}
     >
       <div className="report-filter-field">
         <label htmlFor="report-filter-account">
@@ -220,16 +233,18 @@ function ReportDetailFiltersBar({
         </select>
       </div>
 
+      <FilterSearchButton pending={pending} />
+
       <button
         type="button"
         className="report-clear-filters"
-        onClick={() => onChange(EMPTY_DETAIL_FILTERS)}
+        onClick={onClear}
         disabled={activeCount === 0}
       >
         <X size={14} />
         Limpar filtros{activeCount > 0 ? ` (${activeCount})` : ""}
       </button>
-    </section>
+    </form>
   );
 }
 

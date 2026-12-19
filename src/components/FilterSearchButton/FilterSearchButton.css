@@ -1,0 +1,63 @@
+.filter-search-button {
+  height: 40px;
+  flex-shrink: 0;
+  align-self: flex-end;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 0 18px;
+
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+
+  color: #fff;
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filter-search-button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.filter-search-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Filtro mudado e ainda não buscado */
+.filter-search-button-pending {
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* Pesquisa + botão Buscar na mesma linha */
+.filter-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.filter-search-row > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.filter-search-row .filter-search-button {
+  align-self: center;
+}
+
+@media (max-width: 760px) {
+  .filter-search-button {
+    width: 100%;
+  }
+
+  .filter-search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -14,6 +14,8 @@ import type {
 } from "../../types/creditCard";
 
 import SearchBar from "./components/SearchBar";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import CreditCardTable from "./components/CreditCardTable";
 import CreditCardModal from "./components/CreditCardModal";
 import CardInvoices from "./components/CardInvoices";
@@ -76,7 +78,13 @@ function CreditCards() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // A pesquisa só vale depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters(searchTerm);
+
   const filteredCards = useMemo(() => {
+    const searchTerm = searchFilters.applied;
+
     const normalizedSearch =
       searchTerm
         .trim()
@@ -102,7 +110,7 @@ function CreditCards() {
           .includes(normalizedSearch)
       );
     });
-  }, [cards, searchTerm]);
+  }, [cards, searchFilters.applied]);
 
   function handleNewCard() {
     setSelectedCard(null);
@@ -176,10 +184,20 @@ function CreditCards() {
       </section>
 
       <section className="credit-cards-content">
-        <SearchBar
-          value={searchTerm}
-          onChange={setSearchTerm}
-        />
+        <form
+          className="filter-search-row"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
+          <SearchBar
+            value={searchTerm}
+            onChange={setSearchTerm}
+          />
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {loading && (
           <div className="credit-cards-state">

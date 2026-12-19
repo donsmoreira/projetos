@@ -18,6 +18,8 @@ import {
   Trash2
 } from "lucide-react";
 
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import {
   deleteBankAccount,
   deleteBankTransaction,
@@ -149,6 +151,10 @@ function Cash() {
 
   const [endDate, setEndDate] =
     useState(toISODate(new Date()));
+
+  // O período só vale depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters({ startDate, endDate });
 
   const [loading, setLoading] =
     useState(true);
@@ -316,6 +322,8 @@ function Cash() {
   }
 
   const flow = useMemo(() => {
+    const { startDate, endDate } = searchFilters.applied;
+
     if (!selectedCash || startDate > endDate) {
       return null;
     }
@@ -326,7 +334,7 @@ function Cash() {
       startDate,
       endDate
     );
-  }, [selectedCash, transactions, startDate, endDate]);
+  }, [selectedCash, transactions, searchFilters.applied]);
 
   const totalCash = cashAccounts.reduce(
     (total, account) => total + account.balance,
@@ -585,7 +593,13 @@ function Cash() {
                   <p>Saldo anterior, entradas, saídas e saldo depois de cada movimentação.</p>
                 </div>
 
-                <div className="cash-flow-period">
+                <form
+                  className="cash-flow-period"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    searchFilters.apply();
+                  }}
+                >
                   <label>
                     De
                     <input
@@ -603,10 +617,12 @@ function Cash() {
                       onChange={event => setEndDate(event.target.value)}
                     />
                   </label>
-                </div>
+
+                  <FilterSearchButton pending={searchFilters.pending} />
+                </form>
               </header>
 
-              {startDate > endDate && (
+              {searchFilters.applied.startDate > searchFilters.applied.endDate && (
                 <div className="cash-state cash-state-error">
                   A data inicial não pode ser maior que a final.
                 </div>

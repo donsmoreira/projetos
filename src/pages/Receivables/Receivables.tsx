@@ -22,6 +22,7 @@ import type { BatchEntry } from "../../types/entryBatch";
 import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
 import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
 import type { EntryFiltersState } from "../../utils/entryFilters";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import ReceivableTable from "./components/ReceivableTable";
 import ReceivableModal from "./components/ReceivableModal";
 import ReceiptModal from "./components/ReceiptModal";
@@ -59,6 +60,10 @@ function Receivables() {
 
   const [filters, setFilters] =
     useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
+
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters(filters);
 
   const [selectedIds, setSelectedIds] =
     useState<Set<string>>(new Set());
@@ -128,11 +133,11 @@ function Receivables() {
   const filteredReceivables = useMemo(
     () => filterEntries(
       receivables,
-      filters,
+      searchFilters.applied,
       receivable => receivable.client_id,
       receivable => receivable.clients?.name ?? ""
     ),
-    [receivables, filters]
+    [receivables, searchFilters.applied]
   );
 
   // Opções dos filtros: só clientes e contas gerenciais que aparecem nas contas
@@ -392,6 +397,12 @@ function Receivables() {
         <EntryFiltersBar
           filters={filters}
           onChange={setFilters}
+          onApply={searchFilters.apply}
+          onClear={() => {
+            setFilters(EMPTY_ENTRY_FILTERS);
+            searchFilters.applyValues(EMPTY_ENTRY_FILTERS);
+          }}
+          pending={searchFilters.pending}
           partyLabel="Cliente"
           parties={clientOptions}
           managementAccounts={accountOptions}

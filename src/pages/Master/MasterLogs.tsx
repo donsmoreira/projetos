@@ -5,6 +5,8 @@ import { History, RefreshCw, Search } from "lucide-react";
 import { AUDIT_MODULES, AUDIT_PAGE_SIZE, listAuditLogs } from "../../services/auditLogService";
 import type { AuditLog, AuditLogFilters } from "../../services/auditLogService";
 import { listMasterClients } from "../../services/masterService";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import type { MasterClient } from "../../types/plan";
 
 import "../Settings/Settings.css";
@@ -27,6 +29,10 @@ function MasterLogs() {
   const [hasMore, setHasMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters = useAppliedFilters({ groupId, filters });
+  const applied = searchFilters.applied;
+
   // Nome da empresa e do cliente de cada registro
   const companyNames = useMemo(() => {
     const map: Record<string, string> = {};
@@ -39,8 +45,8 @@ function MasterLogs() {
   }, [clients]);
 
   const companyIds = useMemo(
-    () => (groupId ? clients.find(item => String(item.group_id) === groupId)?.companies.map(c => c.id) ?? [] : undefined),
-    [clients, groupId]
+    () => (applied.groupId ? clients.find(item => String(item.group_id) === applied.groupId)?.companies.map(c => c.id) ?? [] : undefined),
+    [clients, applied.groupId]
   );
 
   const load = useCallback(async (current: AuditLogFilters, ids: string[] | undefined, offset: number) => {
@@ -72,9 +78,9 @@ function MasterLogs() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(filters, companyIds, 0), filters.search ? 400 : 0);
+    const timer = window.setTimeout(() => void load(applied.filters, companyIds, 0), 0);
     return () => window.clearTimeout(timer);
-  }, [filters, companyIds, load]);
+  }, [applied.filters, companyIds, load]);
 
   function update<K extends keyof AuditLogFilters>(key: K, value: AuditLogFilters[K]) {
     setFilters(current => ({ ...current, [key]: value }));
@@ -87,13 +93,19 @@ function MasterLogs() {
           <h2>Registro dos clientes</h2>
           <p>Atividades de todos os clientes, só para leitura.</p>
         </div>
-        <button type="button" className="settings-button settings-button-secondary" onClick={() => void load(filters, companyIds, 0)} disabled={loading}>
+        <button type="button" className="settings-button settings-button-secondary" onClick={() => void load(applied.filters, companyIds, 0)} disabled={loading}>
           <RefreshCw size={15} /> Atualizar
         </button>
       </header>
 
       <section className="settings-card">
-        <div className="activity-filters">
+        <form
+          className="activity-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <div className="settings-field">
             <label htmlFor="mlog-client">Cliente</label>
             <select id="mlog-client" value={groupId} onChange={event => setGroupId(event.target.value)}>
@@ -119,13 +131,15 @@ function MasterLogs() {
             </select>
           </div>
           <div className="settings-field activity-search">
-            <label htmlFor="mlog-search">Buscar</label>
+            <label htmlFor="mlog-search">Pesquisar</label>
             <div className="activity-search-box">
               <Search size={15} />
               <input id="mlog-search" value={filters.search} onChange={event => update("search", event.target.value)} placeholder="Texto, nome, valor" />
             </div>
           </div>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {errorMessage && <div className="settings-message settings-message-error">{errorMessage}</div>}
 
@@ -168,7 +182,7 @@ function MasterLogs() {
             <div className="activity-footer">
               <small className="cert-muted">{logs.length} atividade(s) mostrada(s)</small>
               {hasMore && (
-                <button type="button" className="settings-button settings-button-secondary" onClick={() => void load(filters, companyIds, logs.length)} disabled={loading}>
+                <button type="button" className="settings-button settings-button-secondary" onClick={() => void load(applied.filters, companyIds, logs.length)} disabled={loading}>
                   {loading ? "Carregando..." : "Carregar mais"}
                 </button>
               )}

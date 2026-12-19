@@ -16,6 +16,8 @@ import {
 } from "../../services/statementService";
 
 import { useCompany, usePermissions } from "../../hooks/useCompany";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
@@ -67,9 +69,21 @@ function BankReconciliation() {
   const receivePermissions = usePermissions("contas_receber");
 
   const [accounts, setAccounts] = useState<AccountWithBalance[]>([]);
-  const [accountId, setAccountId] = useState("");
-  const [from, setFrom] = useState(() => addMonthsClamped(todayISO(), -2));
-  const [to, setTo] = useState(todayISO);
+  // Conta e período só valem depois de clicar em Buscar (o rascunho é o que está nos campos)
+  const [draftAccountId, setDraftAccountId] = useState("");
+  const [draftFrom, setDraftFrom] = useState(() => addMonthsClamped(todayISO(), -2));
+  const [draftTo, setDraftTo] = useState(todayISO);
+  const searchFilters = useAppliedFilters({ accountId: draftAccountId, from: draftFrom, to: draftTo });
+  const { applyValues } = searchFilters;
+  const { accountId, from, to } = searchFilters.applied;
+
+  // Aumenta o período mostrado (ex.: depois de importar um extrato), já aplicando
+  function widenPeriod(start: string, end: string) {
+    const next = { accountId, from: start < from ? start : from, to: end > to ? end : to };
+    setDraftFrom(next.from);
+    setDraftTo(next.to);
+    applyValues(next);
+  }
   const [tab, setTab] = useState<Tab>("conciliacao");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("pendente");
 
@@ -98,7 +112,9 @@ function BankReconciliation() {
       .then(data => {
         if (!active) return;
         setAccounts(data);
-        setAccountId(current => current || data[0]?.id || "");
+        const first = data[0]?.id || "";
+        setDraftAccountId(current => current || first);
+        applyValues(current => ({ ...current, accountId: current.accountId || first }));
         if (data.length === 0) setLoading(false);
       })
       .catch(error => {
@@ -110,7 +126,7 @@ function BankReconciliation() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyValues]);
 
   const load = useCallback(async () => {
     if (!accountId || !from || !to) {
@@ -146,7 +162,7 @@ function BankReconciliation() {
     }
   }, [accountId, from, to, payPermissions.canView, receivePermissions.canView]);
 
-  // Pequena espera: trocar as datas digitando não dispara uma busca por tecla
+  // Busca de novo quando a conta ou o período aplicados mudam
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 250);
     return () => window.clearTimeout(timer);
@@ -411,10 +427,16 @@ function BankReconciliation() {
       </section>
 
       <section className="reconcile-content">
-        <div className="reconcile-filters">
+        <form
+          className="reconcile-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <div className="reconcile-filter">
             <label htmlFor="reconcile-account">Conta bancária</label>
-            <select id="reconcile-account" value={accountId} onChange={event => setAccountId(event.target.value)}>
+            <select id="reconcile-account" value={draftAccountId} onChange={event => setDraftAccountId(event.target.value)}>
               {accounts.length === 0 && <option value="">Nenhuma conta bancária</option>}
               {accounts.map(item => (
                 <option key={item.id} value={item.id}>
@@ -426,14 +448,16 @@ function BankReconciliation() {
 
           <div className="reconcile-filter">
             <label htmlFor="reconcile-from">De</label>
-            <input id="reconcile-from" type="date" value={from} onChange={event => setFrom(event.target.value)} />
+            <input id="reconcile-from" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} />
           </div>
 
           <div className="reconcile-filter">
             <label htmlFor="reconcile-to">Até</label>
-            <input id="reconcile-to" type="date" value={to} onChange={event => setTo(event.target.value)} />
+            <input id="reconcile-to" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} />
           </div>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {accounts.length === 0 && !loading && !errorMessage && (
           <div className="reconcile-state">Cadastre uma conta bancária em Controle Bancário para conciliar.</div>
@@ -457,8 +481,7 @@ function BankReconciliation() {
                 }
 
                 if (range) {
-                  if (range.from < from) setFrom(range.from);
-                  if (range.to > to) setTo(range.to);
+                  widenPeriod(range.from, range.to);
                 }
 
                 await load();
@@ -799,8 +822,7 @@ function BankReconciliation() {
 
             // Mostra o período do arquivo, para as linhas aparecerem
             if (dates.length > 0) {
-              if (dates[0] < from) setFrom(dates[0]);
-              if (dates[dates.length - 1] > to) setTo(dates[dates.length - 1]);
+              widenPeriod(dates[0], dates[dates.length - 1]);
             }
 
             setStatusFilter("pendente");

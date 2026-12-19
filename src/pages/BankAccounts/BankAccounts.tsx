@@ -20,6 +20,8 @@ import {
 } from "../../utils/bank";
 
 import SearchBar from "./components/SearchBar";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import BankAccountTable from "./components/BankAccountTable";
 import BankAccountModal from "./components/BankAccountModal";
 
@@ -76,7 +78,13 @@ function BankAccounts() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  // A pesquisa só vale depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters(searchTerm);
+
   const filteredAccounts = useMemo(() => {
+    const searchTerm = searchFilters.applied;
+
     const normalizedSearch =
       searchTerm
         .trim()
@@ -100,7 +108,7 @@ function BankAccounts() {
           .includes(normalizedSearch)
       );
     });
-  }, [accounts, searchTerm]);
+  }, [accounts, searchFilters.applied]);
 
   function handleNewAccount() {
     setSelectedAccount(null);
@@ -174,10 +182,20 @@ function BankAccounts() {
       </section>
 
       <section className="bank-accounts-content">
-        <SearchBar
-          value={searchTerm}
-          onChange={setSearchTerm}
-        />
+        <form
+          className="filter-search-row"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
+          <SearchBar
+            value={searchTerm}
+            onChange={setSearchTerm}
+          />
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {loading && (
           <div className="bank-accounts-state">

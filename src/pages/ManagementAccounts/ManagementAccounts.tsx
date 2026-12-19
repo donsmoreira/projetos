@@ -26,6 +26,8 @@ import {
 } from "../../utils/accountTree";
 
 import { usePermissions } from "../../hooks/useCompany";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 
 import AccountTree from "./components/AccountTree";
 import AccountModal from "./components/AccountModal";
@@ -112,6 +114,10 @@ function ManagementAccounts() {
     }
   }
 
+  // A pesquisa só vale depois de clicar em Buscar (as abas de tipo trocam na hora)
+  const searchFilters =
+    useAppliedFilters(searchTerm);
+
   const tree = useMemo(() => {
     const visible = typeFilter === "todas"
       ? accounts
@@ -119,9 +125,9 @@ function ManagementAccounts() {
 
     return filterAccountTree(
       buildAccountTree(visible),
-      searchTerm
+      searchFilters.applied
     );
-  }, [accounts, typeFilter, searchTerm]);
+  }, [accounts, typeFilter, searchFilters.applied]);
 
   const totals = useMemo(() => ({
     receita: accounts.filter(account => account.type === "receita").length,
@@ -204,7 +210,7 @@ function ManagementAccounts() {
     setModal(null);
   }
 
-  const searching = searchTerm.trim().length > 0;
+  const searching = searchFilters.applied.trim().length > 0;
 
   return (
     <div className="accounts-page">
@@ -271,6 +277,13 @@ function ManagementAccounts() {
             ))}
           </div>
 
+          <form
+            className="filter-search-row accounts-search-form"
+            onSubmit={event => {
+              event.preventDefault();
+              searchFilters.apply();
+            }}
+          >
           <div className="accounts-search">
             <Search
               size={18}
@@ -297,6 +310,9 @@ function ManagementAccounts() {
               </button>
             )}
           </div>
+
+            <FilterSearchButton pending={searchFilters.pending} />
+          </form>
 
           <div className="accounts-tree-controls">
             <button type="button" onClick={handleExpandAll}>

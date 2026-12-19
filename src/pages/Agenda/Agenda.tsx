@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ArrowDownLeft, ArrowUpRight, CalendarPlus, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { getGoogleConnections, syncGoogleCalendar } from "../../services/googleCalendarService";
 
 import Modal from "../../components/Modal/Modal";
@@ -92,6 +94,9 @@ function Agenda() {
   const [view, setView] = useState<AgendaView>(savedView);
   const [cursor, setCursor] = useState<Date>(today);
   const [responsibleFilter, setResponsibleFilter] = useState("");
+  // O filtro de responsável só vale depois de clicar em Buscar
+  const searchFilters = useAppliedFilters(responsibleFilter);
+  const appliedResponsible = searchFilters.applied;
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -358,8 +363,8 @@ function Agenda() {
     void moveAppointment(appointment, date, start);
   });
 
-  const visible = responsibleFilter
-    ? appointments.filter(item => item.responsible_id === responsibleFilter)
+  const visible = appliedResponsible
+    ? appointments.filter(item => item.responsible_id === appliedResponsible)
     : appointments;
 
   function changeView(next: AgendaView) {
@@ -383,7 +388,7 @@ function Agenda() {
   }
 
   const defaultResponsible =
-    responsibleFilter ||
+    appliedResponsible ||
     (user && members.some(member => member.userId === user.id) ? user.id : "");
 
   const days =
@@ -418,6 +423,8 @@ function Agenda() {
               <option key={member.userId} value={member.userId}>{member.name}</option>
             ))}
           </select>
+
+          <FilterSearchButton onClick={searchFilters.apply} pending={searchFilters.pending} />
 
           {(payablePermissions.canView || receivablePermissions.canView) && (
             <div className="agenda-due-toggles" aria-label="Vencimentos na agenda">
@@ -493,8 +500,12 @@ function Agenda() {
             <button
               key={member.userId}
               type="button"
-              className={responsibleFilter === member.userId ? "is-active" : ""}
-              onClick={() => setResponsibleFilter(current => current === member.userId ? "" : member.userId)}
+              className={appliedResponsible === member.userId ? "is-active" : ""}
+              onClick={() => {
+                const next = appliedResponsible === member.userId ? "" : member.userId;
+                setResponsibleFilter(next);
+                searchFilters.applyValues(next);
+              }}
             >
               {member.name}
             </button>

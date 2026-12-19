@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Filter, Plus, Undo2, X } from "lucide-react";
+import { Plus, Undo2, X } from "lucide-react";
 
 import {
   deleteTransfer,
@@ -11,6 +11,7 @@ import { listOpenSessions } from "../../services/cashSessionService";
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
 
 import CurrencyInput from "../../components/CurrencyInput/CurrencyInput";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 import { usePermissions } from "../../hooks/useCompany";
 import { formatAccountLabel } from "../../utils/bank";
@@ -358,15 +359,11 @@ function FinancialMovements() {
           </div>
 
           <div className="movement-filter-buttons">
-            <button
-              type="button"
-              className="bank-account-button bank-account-button-primary movement-button"
+            <FilterSearchButton
               onClick={applyFilters}
+              pending={JSON.stringify(draft) !== JSON.stringify(applied)}
               disabled={loading}
-            >
-              <Filter size={15} />
-              Aplicar filtro
-            </button>
+            />
 
             <button
               type="button"
@@ -414,7 +411,7 @@ function FinancialMovements() {
             {rows.length === 0 ? (
               <div className="bank-accounts-empty">
                 <h3>Nenhuma movimentação encontrada</h3>
-                <p>Mude o período ou os filtros e clique em "Aplicar filtro".</p>
+                <p>Mude o período ou os filtros e clique em "Buscar".</p>
               </div>
             ) : (
               <div className="bank-accounts-table-wrapper">

@@ -14,6 +14,8 @@ import {
   Trash2
 } from "lucide-react";
 
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { listClients } from "../../services/clientsService";
 import { deleteServiceInvoice, listServiceInvoices } from "../../services/serviceInvoicesService";
 import { useCompany, usePermissions } from "../../hooks/useCompany";
@@ -54,11 +56,16 @@ function ServiceInvoices() {
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
 
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters = useAppliedFilters({ search, from, to, statusFilter });
+  const appliedFrom = searchFilters.applied.from;
+  const appliedTo = searchFilters.applied.to;
+
   const load = useCallback(async () => {
     try {
       setLoading(true);
       setErrorMessage("");
-      const [invoiceData, clientData] = await Promise.all([listServiceInvoices(from, to), listClients()]);
+      const [invoiceData, clientData] = await Promise.all([listServiceInvoices(appliedFrom, appliedTo), listClients()]);
       setInvoices(invoiceData);
       setClients(clientData);
     } catch (error) {
@@ -66,7 +73,7 @@ function ServiceInvoices() {
     } finally {
       setLoading(false);
     }
-  }, [from, to]);
+  }, [appliedFrom, appliedTo]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 250);
@@ -105,6 +112,7 @@ function ServiceInvoices() {
   const menuInvoice = invoices.find(invoice => invoice.id === menuFor) ?? null;
 
   const visible = useMemo(() => {
+    const { search, statusFilter } = searchFilters.applied;
     const term = search.trim().toLowerCase();
 
     return invoices.filter(invoice => {
@@ -117,7 +125,7 @@ function ServiceInvoices() {
           .includes(term)
       );
     });
-  }, [invoices, search, statusFilter]);
+  }, [invoices, searchFilters.applied]);
 
   const totals = useMemo(() => {
     const valid = visible.filter(invoice => invoice.status !== "cancelada");
@@ -206,7 +214,13 @@ function ServiceInvoices() {
       </section>
 
       <section className="svc-content">
-        <div className="svc-filters">
+        <form
+          className="svc-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <label className="svc-search">
             <Search size={16} />
             <input
@@ -231,7 +245,9 @@ function ServiceInvoices() {
               <option key={status} value={status}>{INVOICE_STATUS_LABELS[status]}</option>
             ))}
           </select>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {loading && <div className="svc-state">Carregando notas...</div>}
         {!loading && errorMessage && <div className="svc-state svc-state-error">{errorMessage}</div>}

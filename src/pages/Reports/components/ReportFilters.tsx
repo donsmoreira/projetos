@@ -3,6 +3,7 @@ import type {
 } from "../../../types/report";
 
 import { getPeriodPreset } from "../../../utils/reportCharts";
+import FilterSearchButton from "../../../components/FilterSearchButton/FilterSearchButton";
 
 type PresetKey = Parameters<typeof getPeriodPreset>[0];
 
@@ -170,15 +171,10 @@ function ReportFilters({
           </select>
         </div>
 
-        <button
-          type="submit"
-          className="report-filter-button"
+        <FilterSearchButton
+          label={loading ? "Carregando..." : "Buscar"}
           disabled={loading}
-        >
-          {loading
-            ? "Carregando..."
-            : "Gerar relatório"}
-        </button>
+        />
       </form>
     </div>
   );

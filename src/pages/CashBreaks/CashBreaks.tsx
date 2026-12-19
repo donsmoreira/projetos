@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import { AlertTriangle } from "lucide-react";
 
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { useCompany } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCashBreaks } from "../../services/cashSessionService";
@@ -46,6 +48,10 @@ function CashBreaks() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters = useAppliedFilters({ startDate, endDate, cashId });
+  const applied = searchFilters.applied;
+
   useEffect(() => {
     let active = true;
 
@@ -71,11 +77,11 @@ function CashBreaks() {
   useEffect(() => {
     let active = true;
 
-    if (startDate > endDate) {
+    if (applied.startDate > applied.endDate) {
       return;
     }
 
-    listCashBreaks({ startDate, endDate, cashAccountId: cashId })
+    listCashBreaks({ startDate: applied.startDate, endDate: applied.endDate, cashAccountId: applied.cashId })
       .then(data => {
         if (active) {
           setRows(data);
@@ -96,7 +102,7 @@ function CashBreaks() {
     return () => {
       active = false;
     };
-  }, [startDate, endDate, cashId]);
+  }, [applied]);
 
   const totals = useMemo(() => {
     const surplus = rows.filter(row => row.difference > 0).reduce((sum, row) => sum + row.difference, 0);
@@ -119,7 +125,13 @@ function CashBreaks() {
         </div>
       </section>
 
-      <section className="breaks-filters">
+      <form
+        className="breaks-filters"
+        onSubmit={event => {
+          event.preventDefault();
+          searchFilters.apply();
+        }}
+      >
         <label>
           De
           <input type="date" value={startDate} onChange={event => setStartDate(event.target.value)} />
@@ -139,9 +151,11 @@ function CashBreaks() {
             ))}
           </select>
         </label>
-      </section>
 
-      {startDate > endDate && (
+        <FilterSearchButton pending={searchFilters.pending} />
+      </form>
+
+      {applied.startDate > applied.endDate && (
         <div className="breaks-state breaks-state-error">A data inicial não pode ser maior que a final.</div>
       )}
 

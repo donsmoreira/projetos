@@ -48,6 +48,7 @@ import type { PieKind } from "../../utils/reportCharts";
 
 import ReportFilters from "./components/ReportFilters";
 import ReportDetailFiltersBar from "./components/ReportDetailFiltersBar";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import ReportSummary from "./components/ReportSummary";
 import TransactionsTable from "./components/TransactionsTable";
 import {
@@ -153,6 +154,10 @@ function Reports() {
   const [detailFilters, setDetailFilters] =
     useState<ReportDetailFilters>(EMPTY_DETAIL_FILTERS);
 
+  // Os filtros de detalhe só valem depois de clicar em Buscar
+  const detailSearch =
+    useAppliedFilters(detailFilters);
+
   const [barDimension, setBarDimension] =
     useState<ReportDimension>("periodo");
 
@@ -224,8 +229,8 @@ function Reports() {
 
   // Filtros extras valem para a tabela, o resumo e todos os gráficos
   const transactions = useMemo(
-    () => applyDetailFilters(report.transactions, detailFilters, managementAccounts),
-    [report.transactions, detailFilters, managementAccounts]
+    () => applyDetailFilters(report.transactions, detailSearch.applied, managementAccounts),
+    [report.transactions, detailSearch.applied, managementAccounts]
   );
 
   const summary = useMemo(
@@ -297,7 +302,7 @@ function Reports() {
     transactions.some(transaction => !transaction.isTransfer);
 
   const filtered =
-    Object.values(detailFilters).some(Boolean);
+    Object.values(detailSearch.applied).some(Boolean);
 
   const pieTitle =
     pieKind === "geral"
@@ -360,6 +365,12 @@ function Reports() {
               transactions={report.transactions}
               managementAccounts={managementAccounts}
               onChange={setDetailFilters}
+              onApply={detailSearch.apply}
+              onClear={() => {
+                setDetailFilters(EMPTY_DETAIL_FILTERS);
+                detailSearch.applyValues(EMPTY_DETAIL_FILTERS);
+              }}
+              pending={detailSearch.pending}
             />
 
             {filtered && (

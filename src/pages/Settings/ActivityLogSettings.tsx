@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { History, RefreshCw, Search } from "lucide-react";
 
 import { useCompany } from "../../hooks/useCompany";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import {
   AUDIT_MODULES,
   AUDIT_PAGE_SIZE,
@@ -48,6 +50,10 @@ function ActivityLogSettings() {
   const [hasMore, setHasMore] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters = useAppliedFilters(filters);
+  const applied = searchFilters.applied;
+
   const load = useCallback(async (current: AuditLogFilters) => {
     try {
       setLoading(true);
@@ -67,17 +73,17 @@ function ActivityLogSettings() {
     }
   }, [companyId]);
 
-  // Ao abrir e a cada filtro (a busca por texto espera a pessoa parar de digitar)
+  // Ao abrir e a cada Buscar
   useEffect(() => {
     if (!isAdmin) return;
-    const timer = window.setTimeout(() => void load(filters), filters.search ? 400 : 0);
+    const timer = window.setTimeout(() => void load(applied), 0);
     return () => window.clearTimeout(timer);
-  }, [filters, isAdmin, load]);
+  }, [applied, isAdmin, load]);
 
   async function loadMore() {
     try {
       setLoadingMore(true);
-      const data = await listAuditLogs({ ...filters, companyIds: companyId ? [companyId] : undefined }, logs.length);
+      const data = await listAuditLogs({ ...applied, companyIds: companyId ? [companyId] : undefined }, logs.length);
       setLogs(current => [...current, ...data]);
       setHasMore(data.length === AUDIT_PAGE_SIZE);
     } catch (error) {
@@ -116,7 +122,7 @@ function ActivityLogSettings() {
         <button
           type="button"
           className="settings-button settings-button-secondary"
-          onClick={() => void load(filters)}
+          onClick={() => void load(applied)}
           disabled={loading}
         >
           <RefreshCw size={15} /> Atualizar
@@ -124,7 +130,13 @@ function ActivityLogSettings() {
       </header>
 
       <section className="settings-card">
-        <div className="activity-filters">
+        <form
+          className="activity-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <div className="settings-field">
             <label htmlFor="activity-from">De</label>
             <input id="activity-from" type="date" value={filters.from} onChange={event => update("from", event.target.value)} />
@@ -152,7 +164,7 @@ function ActivityLogSettings() {
             </select>
           </div>
           <div className="settings-field activity-search">
-            <label htmlFor="activity-search">Buscar</label>
+            <label htmlFor="activity-search">Pesquisar</label>
             <div className="activity-search-box">
               <Search size={15} />
               <input
@@ -163,7 +175,9 @@ function ActivityLogSettings() {
               />
             </div>
           </div>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {errorMessage && <div className="settings-message settings-message-error">{errorMessage}</div>}
 
@@ -172,7 +186,7 @@ function ActivityLogSettings() {
         ) : logs.length === 0 ? (
           <div className="activity-empty">
             <History size={22} />
-            Nenhuma atividade neste período{filters.userName || filters.module || filters.search ? " com estes filtros" : ""}.
+            Nenhuma atividade neste período{applied.userName || applied.module || applied.search ? " com estes filtros" : ""}.
           </div>
         ) : (
           <>

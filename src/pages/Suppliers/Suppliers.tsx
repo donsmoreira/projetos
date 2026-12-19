@@ -17,6 +17,8 @@ import type {
 import { matchesLocation } from "../../utils/address";
 
 import LocationFilter from "../../components/LocationFilter/LocationFilter";
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import SearchBar from "./components/SearchBar";
 import SupplierTable from "./components/SupplierTable";
 import SupplierModal from "./components/SupplierModal";
@@ -45,6 +47,10 @@ function Suppliers() {
   // Ativos (padrão), inativos ou todos
   const [statusFilter, setStatusFilter] =
     useState<"ativos" | "inativos" | "todos">("ativos");
+
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters({ searchTerm, stateFilter, cityFilter, statusFilter });
 
   const [loading, setLoading] =
     useState(true);
@@ -85,6 +91,8 @@ function Suppliers() {
   }, []);
 
   const filteredSuppliers = useMemo(() => {
+    const { searchTerm, stateFilter, cityFilter, statusFilter } = searchFilters.applied;
+
     const normalizedSearch =
       searchTerm
         .trim()
@@ -124,9 +132,9 @@ function Suppliers() {
           .includes(normalizedSearch)
       );
     });
-  }, [suppliers, searchTerm, stateFilter, cityFilter, statusFilter]);
+  }, [suppliers, searchFilters.applied]);
 
-  const hasLocationFilter = Boolean(stateFilter || cityFilter);
+  const hasLocationFilter = Boolean(searchFilters.applied.stateFilter || searchFilters.applied.cityFilter);
 
   function handleNewSupplier() {
     setSelectedSupplier(null);
@@ -227,7 +235,13 @@ function Suppliers() {
       </section>
 
       <section className="suppliers-content">
-        <div className="list-filters">
+        <form
+          className="list-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <SearchBar
             value={searchTerm}
             onChange={setSearchTerm}
@@ -258,7 +272,9 @@ function Suppliers() {
             <option value="todos">Todos</option>
           </select>
           </div>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {!loading && hasLocationFilter && (
           <div className="list-filters-note">
@@ -268,6 +284,7 @@ function Suppliers() {
               onClick={() => {
                 setStateFilter("");
                 setCityFilter("");
+                searchFilters.applyValues({ ...searchFilters.applied, stateFilter: "", cityFilter: "" });
               }}
             >
               Limpar estado e cidade

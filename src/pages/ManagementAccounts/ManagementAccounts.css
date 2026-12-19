@@ -162,6 +162,11 @@
   box-shadow: inset 0 0 0 1px rgba(61, 155, 255, 0.35);
 }
 
+.accounts-search-form {
+  min-width: 220px;
+  flex: 1;
+}
+
 .accounts-search {
   min-width: 220px;
   min-height: 42px;

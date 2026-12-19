@@ -1,9 +1,24 @@
 /* Linha de filtros das listas de clientes e fornecedores */
+/* Pesquisa ocupa o que sobra; os campos quebram de linha quando falta espaço */
 .list-filters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px 220px;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 12px;
+}
+
+.list-filters > :first-child {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.list-filters > .location-filter-field {
+  flex: 0 1 180px;
+  min-width: 140px;
+}
+
+.list-filters .filter-search-button {
+  height: 44px;
 }
 
 .list-filters-note {
@@ -66,18 +81,15 @@
 }
 
 @media (max-width: 760px) {
-  .list-filters {
-    grid-template-columns: 1fr 1fr;
-  }
-
   .list-filters > :first-child {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
   }
 }
 
 /* Situação do cadastro (ativos / inativos / todos) */
-.list-filters:has(.list-status-field) {
-  grid-template-columns: minmax(0, 1fr) 150px 200px 130px;
+.list-filters > .list-status-field {
+  flex: 0 1 130px;
+  min-width: 120px;
 }
 
 .list-badge-inactive {
@@ -100,10 +112,4 @@ tr.is-inactive td {
 
 tr.is-inactive strong {
   opacity: 0.7;
-}
-
-@media (max-width: 760px) {
-  .list-filters:has(.list-status-field) {
-    grid-template-columns: 1fr 1fr;
-  }
 }

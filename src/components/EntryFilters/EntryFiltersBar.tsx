@@ -1,9 +1,7 @@
 import { Search, X } from "lucide-react";
 
-import {
-  EMPTY_ENTRY_FILTERS,
-  countActiveFilters
-} from "../../utils/entryFilters";
+import FilterSearchButton from "../FilterSearchButton/FilterSearchButton";
+import { countActiveFilters } from "../../utils/entryFilters";
 import type {
   EntryDateField,
   EntryFiltersState,
@@ -17,6 +15,12 @@ type Option = { id: string; name: string };
 type EntryFiltersBarProps = {
   filters: EntryFiltersState;
   onChange: (filters: EntryFiltersState) => void;
+  /** Botão Buscar (ou Enter): aplica os filtros */
+  onApply: () => void;
+  /** Limpar: tira os filtros e já busca */
+  onClear: () => void;
+  /** Há filtro mudado e ainda não buscado */
+  pending: boolean;
   /** "Fornecedor" ou "Cliente" */
   partyLabel: string;
   parties: Option[];
@@ -30,6 +34,9 @@ type EntryFiltersBarProps = {
 function EntryFiltersBar({
   filters,
   onChange,
+  onApply,
+  onClear,
+  pending,
   partyLabel,
   parties,
   managementAccounts,
@@ -43,7 +50,13 @@ function EntryFiltersBar({
   }
 
   return (
-    <div className="entry-filters">
+    <form
+      className="entry-filters"
+      onSubmit={event => {
+        event.preventDefault();
+        onApply();
+      }}
+    >
       <div className="entry-filters-search">
         <Search size={18} className="entry-filters-search-icon" />
         <input
@@ -155,11 +168,13 @@ function EntryFiltersBar({
           </select>
         </div>
 
+        <FilterSearchButton pending={pending} />
+
         {active > 0 && (
           <button
             type="button"
             className="entry-filters-clear"
-            onClick={() => onChange(EMPTY_ENTRY_FILTERS)}
+            onClick={onClear}
             title="Tirar todos os filtros"
           >
             <X size={15} />
@@ -167,7 +182,7 @@ function EntryFiltersBar({
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 }
 

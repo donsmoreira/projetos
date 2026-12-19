@@ -22,6 +22,7 @@ import type { BatchEntry } from "../../types/entryBatch";
 import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
 import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
 import type { EntryFiltersState } from "../../utils/entryFilters";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import PayableTable from "./components/PayablesTable";
 import PayableModal from "./components/PayablesModal";
 import PaymentModal from "./components/PaymentModal";
@@ -59,6 +60,10 @@ function Payables() {
 
   const [filters, setFilters] =
     useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
+
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters =
+    useAppliedFilters(filters);
 
   const [selectedIds, setSelectedIds] =
     useState<Set<string>>(new Set());
@@ -122,11 +127,11 @@ function Payables() {
   const filteredPayables = useMemo(
     () => filterEntries(
       payables,
-      filters,
+      searchFilters.applied,
       payable => payable.supplier_id,
       payable => payable.suppliers?.name ?? ""
     ),
-    [payables, filters]
+    [payables, searchFilters.applied]
   );
 
   // Opções dos filtros: só fornecedores e contas gerenciais que aparecem nas contas
@@ -383,6 +388,12 @@ function Payables() {
         <EntryFiltersBar
           filters={filters}
           onChange={setFilters}
+          onApply={searchFilters.apply}
+          onClear={() => {
+            setFilters(EMPTY_ENTRY_FILTERS);
+            searchFilters.applyValues(EMPTY_ENTRY_FILTERS);
+          }}
+          pending={searchFilters.pending}
           partyLabel="Fornecedor"
           parties={supplierOptions}
           managementAccounts={accountOptions}

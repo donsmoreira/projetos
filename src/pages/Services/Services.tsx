@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Ban, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 
+import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { deleteService, listServices, setServiceActive } from "../../services/servicesService";
 import { usePermissions } from "../../hooks/useCompany";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
@@ -45,7 +47,11 @@ function Services() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  // Os filtros só valem depois de clicar em Buscar
+  const searchFilters = useAppliedFilters({ search, statusFilter });
+
   const visible = useMemo(() => {
+    const { search, statusFilter } = searchFilters.applied;
     const term = search.trim().toLowerCase();
 
     return services.filter(service => {
@@ -57,7 +63,7 @@ function Services() {
         `${service.code} ${service.description} ${service.national_tax_code}`.toLowerCase().includes(term)
       );
     });
-  }, [services, search, statusFilter]);
+  }, [services, searchFilters.applied]);
 
   async function handleToggle(service: Service) {
     const confirmed = await appConfirm(
@@ -112,7 +118,13 @@ function Services() {
       </section>
 
       <section className="svc-content">
-        <div className="svc-filters">
+        <form
+          className="svc-filters"
+          onSubmit={event => {
+            event.preventDefault();
+            searchFilters.apply();
+          }}
+        >
           <label className="svc-search">
             <Search size={16} />
             <input
@@ -133,7 +145,9 @@ function Services() {
             <option value="inativos">Inativos</option>
             <option value="todos">Todos</option>
           </select>
-        </div>
+
+          <FilterSearchButton pending={searchFilters.pending} />
+        </form>
 
         {loading && <div className="svc-state">Carregando serviços...</div>}
         {!loading && errorMessage && <div className="svc-state svc-state-error">{errorMessage}</div>}
