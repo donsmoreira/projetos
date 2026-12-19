@@ -38,22 +38,44 @@ function InstallmentOrContract({
 
   return (
     <>
-      <div className={field}>
-        <label htmlFor={`${prefix}-installments`}>Quantidade de parcelas</label>
-        <input
-          id={`${prefix}-installments`}
-          type="number"
-          min="1"
-          step="1"
-          value={isContract ? 1 : installmentCount}
-          onChange={event => onInstallmentCountChange(Math.max(Number(event.target.value || 1), 1))}
-          disabled={disabled || isContract}
-          title={isContract ? "Desmarque \"Isso é um contrato?\" para parcelar" : undefined}
-        />
-        {isContract && !disabled && <small className="contract-hint">Bloqueado: a conta é um contrato.</small>}
-      </div>
+      {/* Um campo só no mesmo lugar: parcelas, ou a duração quando é contrato */}
+      {isContract ? (
+        <div className={field}>
+          <label htmlFor={`${prefix}-contract-months`}>
+            Quanto tempo em meses é o contrato?
+          </label>
+          <input
+            id={`${prefix}-contract-months`}
+            type="number"
+            min="2"
+            max={MAX_CONTRACT_MONTHS}
+            step="1"
+            value={contractMonths || ""}
+            onChange={event => onContractMonthsChange(Math.floor(Number(event.target.value || 0)))}
+            disabled={disabled}
+            placeholder="24"
+            required
+          />
+        </div>
+      ) : (
+        <div className={field}>
+          <label htmlFor={`${prefix}-installments`}>Quantidade de parcelas</label>
+          <input
+            id={`${prefix}-installments`}
+            type="number"
+            min="1"
+            step="1"
+            value={installmentCount}
+            onChange={event => onInstallmentCountChange(Math.max(Number(event.target.value || 1), 1))}
+            disabled={disabled}
+          />
+        </div>
+      )}
 
       <div className={`${field} contract-field`}>
+        {/* Espaço do rótulo, para a caixinha ficar na altura do campo ao lado */}
+        <span className="contract-label-space" aria-hidden="true">&nbsp;</span>
+
         <label className="contract-check">
           <input
             type="checkbox"
@@ -64,31 +86,10 @@ function InstallmentOrContract({
           Isso é um contrato?
         </label>
 
-        {isContract ? (
-          <>
-            <label htmlFor={`${prefix}-contract-months`} className="contract-months-label">
-              Quanto tempo em meses?
-            </label>
-            <input
-              id={`${prefix}-contract-months`}
-              type="number"
-              min="2"
-              max={MAX_CONTRACT_MONTHS}
-              step="1"
-              value={contractMonths || ""}
-              onChange={event => onContractMonthsChange(Math.floor(Number(event.target.value || 0)))}
-              disabled={disabled}
-              placeholder="24"
-              required
-            />
-          </>
-        ) : (
-          usingInstallments && !disabled && (
-            <small className="contract-hint">Bloqueado: a conta está parcelada (volte as parcelas para 1).</small>
-          )
+        {usingInstallments && !disabled && (
+          <small className="contract-hint">Bloqueado: a conta está parcelada (volte as parcelas para 1).</small>
         )}
       </div>
-
     </>
   );
 }

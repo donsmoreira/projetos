@@ -29,8 +29,15 @@
   opacity: 0.7;
 }
 
-.contract-months-label {
-  margin-top: 4px;
+.contract-label-space {
+  font-size: 12px;
+  line-height: normal;
+}
+
+@media (max-width: 760px) {
+  .contract-label-space {
+    display: none;
+  }
 }
 
 .contract-hint {
