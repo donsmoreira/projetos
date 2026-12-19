@@ -61,10 +61,21 @@
   font-weight: 700;
 }
 
+/* O histórico cabe na tela: o caminho e a descrição quebram linha */
+.bank-accounts-table.transfer-table {
+  min-width: 0;
+}
+
+.transfer-table td:nth-child(2),
+.transfer-table td:nth-child(3) {
+  white-space: normal;
+}
+
 .transfer-route {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
 }
 
 .transfer-route svg {
@@ -72,11 +83,6 @@
 }
 
 .transfer-description {
-  max-width: 320px;
-
-  overflow: hidden;
-  text-overflow: ellipsis;
-
   color: var(--text-light) !important;
 }
 

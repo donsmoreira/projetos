@@ -136,7 +136,7 @@ function Transfers() {
 
     if (round(from.balance - value) < 0) {
       const ok = await appConfirm(
-        `"${formatAccountLabel(from)}" vai ficar negativa em ${formatCurrency(round(from.balance - value))} (usando o limite). Confirmar a transferência?`
+        `"${formatAccountLabel(from)}" vai ficar com saldo de ${formatCurrency(round(from.balance - value))}, usando o limite. Confirmar a transferência?`
       );
       if (!ok) return;
     }
@@ -333,7 +333,7 @@ function Transfers() {
             </div>
           ) : (
             <div className="bank-accounts-table-wrapper">
-              <table className="bank-accounts-table">
+              <table className="bank-accounts-table transfer-table">
                 <thead>
                   <tr>
                     <th>Data</th>
