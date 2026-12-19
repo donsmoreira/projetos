@@ -65,6 +65,8 @@ function CompleteAppointmentForm({
           isBoleto: false,
           category: accountPath,
           managementAccountId: accountId,
+          profitCenterId: "",
+          businessUnitId: "",
           value: amount,
           interest: 0,
           penalty: 0,

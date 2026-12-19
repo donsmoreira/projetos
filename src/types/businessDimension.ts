@@ -34,6 +34,8 @@ export const DIMENSION_LABELS: Record<BusinessDimensionKind, {
   newLabel: string;
   description: string;
   example: string;
+  /** Tela do cadastro */
+  path: string;
 }> = {
   centro_custo: {
     title: "Centro de Custos",
@@ -42,7 +44,8 @@ export const DIMENSION_LABELS: Record<BusinessDimensionKind, {
     article: "o",
     newLabel: "Novo centro de custos",
     description: "Onde a empresa gasta: setores, departamentos ou projetos que geram despesas.",
-    example: "Ex.: Administrativo, Comercial, Produção..."
+    example: "Ex.: Administrativo, Comercial, Produção...",
+    path: "/centros-de-custos"
   },
   centro_lucro: {
     title: "Centro de Lucros",
@@ -51,7 +54,8 @@ export const DIMENSION_LABELS: Record<BusinessDimensionKind, {
     article: "o",
     newLabel: "Novo centro de lucros",
     description: "Onde a empresa ganha: linhas de produto, serviços ou equipes que geram receita.",
-    example: "Ex.: Consultoria, Vendas online, Loja física..."
+    example: "Ex.: Consultoria, Vendas online, Loja física...",
+    path: "/centros-de-lucros"
   },
   unidade_negocio: {
     title: "Unidade de Negócios",
@@ -60,6 +64,7 @@ export const DIMENSION_LABELS: Record<BusinessDimensionKind, {
     article: "a",
     newLabel: "Nova unidade de negócios",
     description: "Partes da empresa acompanhadas separadas: filiais, lojas, marcas ou regiões.",
-    example: "Ex.: Matriz, Filial Centro, Marca X..."
+    example: "Ex.: Matriz, Filial Centro, Marca X...",
+    path: "/unidades-de-negocios"
   }
 };

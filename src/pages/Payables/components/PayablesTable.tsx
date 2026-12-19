@@ -6,6 +6,8 @@ import {
   Undo2
 } from "lucide-react";
 
+import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
+import type { BusinessDimension } from "../../../types/businessDimension";
 import { isOverdue } from "../../../utils/entryFilters";
 import "../../../components/EntryFilters/EntryFiltersBar.css";
 
@@ -15,6 +17,8 @@ import type {
 
 type PayableTableProps = {
   payables: Payable[];
+  /** Para mostrar os nomes do centro e da unidade */
+  dimensions: BusinessDimension[];
   onEdit?: (payable: Payable) => void;
   onDelete?: (payable: Payable) => void;
   onPay?: (payable: Payable) => void;
@@ -69,6 +73,7 @@ function getPayableTotal(
 
 function PayableTable({
   payables,
+  dimensions,
   onEdit,
   onDelete,
   onPay,
@@ -183,6 +188,10 @@ function PayableTable({
 
                 <td>
                   {payable.category || "—"}
+                  <EntryDimensions
+                    dimensions={dimensions}
+                    ids={[payable.cost_center_id, payable.business_unit_id]}
+                  />
                 </td>
 
                 <td>

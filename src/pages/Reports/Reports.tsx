@@ -17,6 +17,9 @@ import {
 
 import { listManagementAccounts } from "../../services/managementAccountsService";
 
+import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
+import type { BusinessDimension } from "../../types/businessDimension";
+
 import type {
   FinancialReportData,
   ReportDetailFilters,
@@ -72,6 +75,9 @@ const BAR_DIMENSIONS: ReportDimension[] = [
   "periodo",
   "conta_principal",
   "subconta",
+  "centro_custo",
+  "centro_lucro",
+  "unidade_negocio",
   "contraparte",
   "estado",
   "cidade",
@@ -84,6 +90,9 @@ const BAR_DIMENSIONS: ReportDimension[] = [
 const PIE_DIMENSIONS: ReportDimension[] = [
   "conta_principal",
   "subconta",
+  "centro_custo",
+  "centro_lucro",
+  "unidade_negocio",
   "contraparte",
   "estado",
   "cidade",
@@ -170,17 +179,28 @@ function Reports() {
   const [managementAccounts, setManagementAccounts] =
     useState<ManagementAccount[]>([]);
 
+  const [dimensions, setDimensions] =
+    useState<BusinessDimension[]>([]);
+
+  // Contas gerenciais, centros e unidades juntos: filtros e grupos acham pelo id
+  const groupItems = useMemo(
+    () => [...managementAccounts, ...dimensions],
+    [managementAccounts, dimensions]
+  );
+
   useEffect(() => {
     let active = true;
 
     Promise.all([
       getFinancialReport(initialFilters),
-      listManagementAccounts().catch(() => [] as ManagementAccount[])
+      listManagementAccounts().catch(() => [] as ManagementAccount[]),
+      listAllBusinessDimensions().catch(() => [] as BusinessDimension[])
     ])
-      .then(([data, accounts]) => {
+      .then(([data, accounts, dimensionRows]) => {
         if (active) {
           setReport(data);
           setManagementAccounts(accounts);
+          setDimensions(dimensionRows);
         }
       })
       .catch(error => {
@@ -229,8 +249,8 @@ function Reports() {
 
   // Filtros extras valem para a tabela, o resumo e todos os gráficos
   const transactions = useMemo(
-    () => applyDetailFilters(report.transactions, detailSearch.applied, managementAccounts),
-    [report.transactions, detailSearch.applied, managementAccounts]
+    () => applyDetailFilters(report.transactions, detailSearch.applied, groupItems),
+    [report.transactions, detailSearch.applied, groupItems]
   );
 
   const summary = useMemo(
@@ -247,21 +267,21 @@ function Reports() {
   );
 
   const groupedBars = useMemo(
-    () => buildGroupedBars(transactions, barDimension, managementAccounts),
-    [transactions, barDimension, managementAccounts]
+    () => buildGroupedBars(transactions, barDimension, groupItems),
+    [transactions, barDimension, groupItems]
   );
 
   const slices = useMemo(
-    () => buildPieSlices(transactions, managementAccounts, pieKind, pieDimension),
-    [transactions, managementAccounts, pieKind, pieDimension]
+    () => buildPieSlices(transactions, groupItems, pieKind, pieDimension),
+    [transactions, groupItems, pieKind, pieDimension]
   );
 
   // Cores da pizza presas a cada item: calculadas sobre o período sem filtros,
   // para um filtro não trocar a cor das fatias que continuam na tela
   const baseSliceKeys = useMemo(
-    () => buildPieSlices(report.transactions, managementAccounts, pieKind, pieDimension, 999)
+    () => buildPieSlices(report.transactions, groupItems, pieKind, pieDimension, 999)
       .map(slice => slice.key),
-    [report.transactions, managementAccounts, pieKind, pieDimension]
+    [report.transactions, groupItems, pieKind, pieDimension]
   );
 
   const sliceColors = useMemo(() => {
@@ -364,6 +384,7 @@ function Reports() {
               filters={detailFilters}
               transactions={report.transactions}
               managementAccounts={managementAccounts}
+              dimensions={dimensions}
               onChange={setDetailFilters}
               onApply={detailSearch.apply}
               onClear={() => {
@@ -481,6 +502,7 @@ function Reports() {
                 </div>
               ) : view === "descritivo" ? (
                 <TransactionsTable
+                  dimensions={dimensions}
                   transactions={transactions}
                 />
               ) : !hasCountedTransactions ? (

@@ -48,6 +48,9 @@ export const DIMENSION_LABELS: Record<ReportDimension, string> = {
   tipo: "Entradas x saídas",
   conta_principal: "Conta gerencial principal",
   subconta: "Conta gerencial (subconta)",
+  centro_custo: "Centro de custos",
+  centro_lucro: "Centro de lucros",
+  unidade_negocio: "Unidade de negócios",
   contraparte: "Fornecedor / cliente",
   estado: "Estado (UF) do fornecedor/cliente",
   cidade: "Cidade do fornecedor/cliente",
@@ -59,6 +62,9 @@ export const DIMENSION_LABELS: Record<ReportDimension, string> = {
 export const EMPTY_DETAIL_FILTERS: ReportDetailFilters = {
   accountId: "",
   managementAccountId: "",
+  costCenterId: "",
+  profitCenterId: "",
+  businessUnitId: "",
   counterparty: "",
   origin: "",
   state: "",
@@ -149,7 +155,8 @@ function getDescendants(accounts: AccountRef[], id: string): Set<string> {
 }
 
 /**
- * Aplica os filtros extras. A conta gerencial inclui as subcontas dela.
+ * Aplica os filtros extras. A conta gerencial, o centro e a unidade incluem os itens
+ * de dentro. "accounts" traz as contas gerenciais e os centros/unidades juntos.
  * Estado e cidade são os do cadastro do fornecedor/cliente da movimentação.
  */
 export function applyDetailFilters(
@@ -157,13 +164,22 @@ export function applyDetailFilters(
   filters: ReportDetailFilters,
   accounts: AccountRef[]
 ): ReportTransaction[] {
-  const managementIds = filters.managementAccountId
-    ? getDescendants(accounts, filters.managementAccountId)
-    : null;
+  const matcher = (choice: string) => {
+    const ids = choice ? getDescendants(accounts, choice) : null;
+    return (id: string | null) => !ids || (id !== null && ids.has(id));
+  };
+
+  const matchesManagement = matcher(filters.managementAccountId);
+  const matchesCostCenter = matcher(filters.costCenterId);
+  const matchesProfitCenter = matcher(filters.profitCenterId);
+  const matchesUnit = matcher(filters.businessUnitId);
 
   return transactions.filter(transaction =>
     (!filters.accountId || transaction.accountId === filters.accountId) &&
-    (!managementIds || (transaction.managementAccountId !== null && managementIds.has(transaction.managementAccountId))) &&
+    matchesManagement(transaction.managementAccountId) &&
+    matchesCostCenter(transaction.costCenterId) &&
+    matchesProfitCenter(transaction.profitCenterId) &&
+    matchesUnit(transaction.businessUnitId) &&
     (!filters.counterparty || transaction.counterpartyKey === filters.counterparty) &&
     (!filters.origin || transaction.transactionType === filters.origin) &&
     matchesLocation(
@@ -263,6 +279,16 @@ function getRootAccount(accounts: Map<string, AccountRef>, id: string): AccountR
   return current;
 }
 
+function getDimensionGroup(
+  id: string | null,
+  emptyName: string,
+  itemsById: Map<string, AccountRef>
+) {
+  return id
+    ? { key: id, name: itemsById.get(id)?.name ?? "Item excluído" }
+    : { key: "sem", name: emptyName };
+}
+
 /**
  * Em qual grupo a movimentação entra, para cada forma de agrupar.
  */
@@ -300,6 +326,15 @@ export function getGroup(
 
       return { key: "sem-conta", name: "Sem conta gerencial" };
     }
+
+    case "centro_custo":
+      return getDimensionGroup(transaction.costCenterId, "Sem centro de custos", accountsById);
+
+    case "centro_lucro":
+      return getDimensionGroup(transaction.profitCenterId, "Sem centro de lucros", accountsById);
+
+    case "unidade_negocio":
+      return getDimensionGroup(transaction.businessUnitId, "Sem unidade de negócios", accountsById);
 
     case "contraparte":
       return transaction.counterpartyKey

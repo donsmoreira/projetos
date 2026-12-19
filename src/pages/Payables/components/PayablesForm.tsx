@@ -27,6 +27,7 @@ import type {
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import ManagementAccountSelect from "../../../components/ManagementAccountSelect/ManagementAccountSelect";
+import BusinessDimensionSelect from "../../../components/BusinessDimensionSelect/BusinessDimensionSelect";
 import InstallmentOrContract, { InstallmentSummary } from "../../../components/InstallmentOrContract/InstallmentOrContract";
 
 type PayableFormProps = {
@@ -50,6 +51,8 @@ const emptyForm: PayableFormData = {
   isBoleto: false,
   category: "",
   managementAccountId: "",
+  costCenterId: "",
+  businessUnitId: "",
   value: 0,
   interest: 0,
   penalty: 0,
@@ -74,6 +77,8 @@ function formFromPayable(payable: Payable | null): PayableFormData {
     isBoleto: Boolean(payable.is_boleto),
     category: payable.category ?? "",
     managementAccountId: payable.management_account_id ?? "",
+    costCenterId: payable.cost_center_id ?? "",
+    businessUnitId: payable.business_unit_id ?? "",
     value: Number(payable.original_value || 0),
     interest: Number(payable.interest || 0),
     penalty: Number(payable.penalty || 0),
@@ -225,6 +230,12 @@ function PayableForm({
 
         managementAccountId:
           formData.managementAccountId,
+
+        costCenterId:
+          formData.costCenterId,
+
+        businessUnitId:
+          formData.businessUnitId,
 
         value:
           Number(formData.value || 0),
@@ -410,6 +421,31 @@ function PayableForm({
             )}
         </div>
 
+        <div className="payable-field">
+          <label htmlFor="payable-center">
+            Centro de custos <small>· opcional</small>
+          </label>
+
+          <BusinessDimensionSelect
+            id="payable-center"
+            kind="centro_custo"
+            value={formData.costCenterId}
+            onChange={id => updateField("costCenterId", id)}
+          />
+        </div>
+
+        <div className="payable-field">
+          <label htmlFor="payable-unit">
+            Unidade de negócios <small>· opcional</small>
+          </label>
+
+          <BusinessDimensionSelect
+            id="payable-unit"
+            kind="unidade_negocio"
+            value={formData.businessUnitId}
+            onChange={id => updateField("businessUnitId", id)}
+          />
+        </div>
 
         <InstallmentOrContract
           prefix="payable"

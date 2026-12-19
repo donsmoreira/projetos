@@ -34,6 +34,9 @@ type EntryRow = {
   description: string | null;
   installment_group_id: string | null;
   management_account_id: string | null;
+  cost_center_id?: string | null;
+  profit_center_id?: string | null;
+  business_unit_id: string | null;
   category: string | null;
   management_accounts: Relation<NamedRow>;
   suppliers?: Relation<PartyRow>;
@@ -111,6 +114,9 @@ function normalizeTransaction(
     managementAccountName:
       managementAccount?.name ??
       (entry?.category?.trim() ? `${entry.category.trim()} (categoria antiga)` : null),
+    costCenterId: payable?.cost_center_id ?? null,
+    profitCenterId: receivable?.profit_center_id ?? null,
+    businessUnitId: entry?.business_unit_id ?? null,
     counterpartyKey:
       supplier ? `fornecedor:${supplier.id}` : client ? `cliente:${client.id}` : null,
     counterpartyName:
@@ -152,6 +158,8 @@ export async function getFinancialReport(
         description,
         installment_group_id,
         management_account_id,
+        cost_center_id,
+        business_unit_id,
         category,
         management_accounts ( id, name ),
         suppliers ( id, name, city, state )
@@ -161,6 +169,8 @@ export async function getFinancialReport(
         description,
         installment_group_id,
         management_account_id,
+        profit_center_id,
+        business_unit_id,
         category,
         management_accounts ( id, name ),
         clients ( id, name, city, state )

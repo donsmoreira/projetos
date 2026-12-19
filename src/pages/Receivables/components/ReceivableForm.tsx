@@ -27,6 +27,7 @@ import type {
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import ManagementAccountSelect from "../../../components/ManagementAccountSelect/ManagementAccountSelect";
+import BusinessDimensionSelect from "../../../components/BusinessDimensionSelect/BusinessDimensionSelect";
 import InstallmentOrContract, { InstallmentSummary } from "../../../components/InstallmentOrContract/InstallmentOrContract";
 
 type ReceivableFormProps = {
@@ -50,6 +51,8 @@ const emptyForm: ReceivableFormData = {
   isBoleto: false,
   category: "",
   managementAccountId: "",
+  profitCenterId: "",
+  businessUnitId: "",
   value: 0,
   interest: 0,
   penalty: 0,
@@ -74,6 +77,8 @@ function formFromReceivable(receivable: Receivable | null): ReceivableFormData {
     isBoleto: Boolean(receivable.is_boleto),
     category: receivable.category ?? "",
     managementAccountId: receivable.management_account_id ?? "",
+    profitCenterId: receivable.profit_center_id ?? "",
+    businessUnitId: receivable.business_unit_id ?? "",
     value: Number(receivable.original_value || 0),
     interest: Number(receivable.interest || 0),
     penalty: Number(receivable.penalty || 0),
@@ -226,6 +231,12 @@ function ReceivableForm({
 
         managementAccountId:
           formData.managementAccountId,
+
+        profitCenterId:
+          formData.profitCenterId,
+
+        businessUnitId:
+          formData.businessUnitId,
 
         value:
           Number(formData.value || 0),
@@ -411,6 +422,31 @@ function ReceivableForm({
             )}
         </div>
 
+        <div className="receivable-field">
+          <label htmlFor="receivable-center">
+            Centro de lucros <small>· opcional</small>
+          </label>
+
+          <BusinessDimensionSelect
+            id="receivable-center"
+            kind="centro_lucro"
+            value={formData.profitCenterId}
+            onChange={id => updateField("profitCenterId", id)}
+          />
+        </div>
+
+        <div className="receivable-field">
+          <label htmlFor="receivable-unit">
+            Unidade de negócios <small>· opcional</small>
+          </label>
+
+          <BusinessDimensionSelect
+            id="receivable-unit"
+            kind="unidade_negocio"
+            value={formData.businessUnitId}
+            onChange={id => updateField("businessUnitId", id)}
+          />
+        </div>
 
         <InstallmentOrContract
           prefix="receivable"

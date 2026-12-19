@@ -1,0 +1,7 @@
+.entry-dimension {
+  display: block;
+  margin-top: 2px;
+
+  color: var(--text-light);
+  font-size: 12px;
+}

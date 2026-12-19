@@ -21,6 +21,10 @@ function translateError(message: string): string {
     return "Já existe um item com esse nome nesse mesmo nível.";
   }
 
+  if (/foreign key/i.test(message) && /payables|receivables/i.test(message)) {
+    return 'Este item já é usado em contas a pagar ou a receber e não pode ser excluído. Use "Inativar" para tirá-lo das listas.';
+  }
+
   if (/foreign key/i.test(message)) {
     return "Este item tem subitens. Exclua ou mova os subitens antes.";
   }
@@ -49,6 +53,20 @@ export async function listBusinessDimensions(
     .from(TABLE)
     .select("*")
     .eq("kind", kind)
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw new Error(translateError(error.message));
+  }
+
+  return (data ?? []) as BusinessDimension[];
+}
+
+/** Os três cadastros juntos (filtros das contas e relatórios). */
+export async function listAllBusinessDimensions(): Promise<BusinessDimension[]> {
+  const { data, error } = await supabase
+    .from(TABLE)
+    .select("*")
     .order("name", { ascending: true });
 
   if (error) {

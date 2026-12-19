@@ -40,6 +40,10 @@ export interface Payable {
   is_boleto?: boolean;
   category: string | null;
   management_account_id: string | null;
+  /** Centro de custos (opcional) */
+  cost_center_id?: string | null;
+  /** Unidade de negócios (opcional) */
+  business_unit_id?: string | null;
 
   original_value: number;
   interest: number;
@@ -96,6 +100,8 @@ export interface PayableFormData {
   /** Caminho da conta gerencial, guardado como texto (ex.: "DESPESAS › INTERNET") */
   category: string;
   managementAccountId: string;
+  costCenterId: string;
+  businessUnitId: string;
 
   value: number;
   interest: number;

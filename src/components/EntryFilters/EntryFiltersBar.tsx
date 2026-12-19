@@ -25,6 +25,10 @@ type EntryFiltersBarProps = {
   partyLabel: string;
   parties: Option[];
   managementAccounts: Option[];
+  /** "Centro de custos" ou "Centro de lucros" */
+  centerLabel: string;
+  centers: Option[];
+  businessUnits: Option[];
   /** "Pagas" ou "Recebidas" */
   settledLabel: string;
   /** "Pagamento" ou "Recebimento" */
@@ -40,6 +44,9 @@ function EntryFiltersBar({
   partyLabel,
   parties,
   managementAccounts,
+  centerLabel,
+  centers,
+  businessUnits,
   settledLabel,
   settledDateLabel
 }: EntryFiltersBarProps) {
@@ -150,6 +157,36 @@ function EntryFiltersBar({
             <option value="sem">Sem conta gerencial</option>
             {managementAccounts.map(account => (
               <option key={account.id} value={account.id}>{account.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="entry-filter">
+          <label htmlFor="ef-center">{centerLabel}</label>
+          <select
+            id="ef-center"
+            value={filters.center}
+            onChange={event => set("center", event.target.value)}
+          >
+            <option value="">Todos</option>
+            <option value="sem">Sem {centerLabel.toLowerCase()}</option>
+            {centers.map(center => (
+              <option key={center.id} value={center.id}>{center.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="entry-filter">
+          <label htmlFor="ef-unit">Unidade de negócios</label>
+          <select
+            id="ef-unit"
+            value={filters.businessUnit}
+            onChange={event => set("businessUnit", event.target.value)}
+          >
+            <option value="">Todas</option>
+            <option value="sem">Sem unidade de negócios</option>
+            {businessUnits.map(unit => (
+              <option key={unit.id} value={unit.id}>{unit.name}</option>
             ))}
           </select>
         </div>

@@ -19,6 +19,9 @@ import type {
 
 import type { BatchEntry } from "../../types/entryBatch";
 
+import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
+import type { BusinessDimension } from "../../types/businessDimension";
+import { dimensionOptions } from "../../utils/businessDimensions";
 import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
 import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
 import type { EntryFiltersState } from "../../utils/entryFilters";
@@ -60,6 +63,38 @@ function Receivables() {
 
   const [filters, setFilters] =
     useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
+
+  // Centros e unidades: opções dos filtros e nomes na tabela
+  const [dimensions, setDimensions] =
+    useState<BusinessDimension[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    listAllBusinessDimensions()
+      .then(data => {
+        if (active) {
+          setDimensions(data);
+        }
+      })
+      .catch(() => {
+        // Sem os cadastros a lista de contas continua funcionando
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const centerOptions = useMemo(
+    () => dimensionOptions(dimensions, "centro_lucro"),
+    [dimensions]
+  );
+
+  const unitOptions = useMemo(
+    () => dimensionOptions(dimensions, "unidade_negocio"),
+    [dimensions]
+  );
 
   // Os filtros só valem depois de clicar em Buscar
   const searchFilters =
@@ -135,9 +170,10 @@ function Receivables() {
       receivables,
       searchFilters.applied,
       receivable => receivable.client_id,
-      receivable => receivable.clients?.name ?? ""
+      receivable => receivable.clients?.name ?? "",
+      dimensions
     ),
-    [receivables, searchFilters.applied]
+    [receivables, searchFilters.applied, dimensions]
   );
 
   // Opções dos filtros: só clientes e contas gerenciais que aparecem nas contas
@@ -406,6 +442,9 @@ function Receivables() {
           partyLabel="Cliente"
           parties={clientOptions}
           managementAccounts={accountOptions}
+          centerLabel="Centro de lucros"
+          centers={centerOptions}
+          businessUnits={unitOptions}
           settledLabel="Recebidas"
           settledDateLabel="Recebimento"
         />
@@ -437,6 +476,7 @@ function Receivables() {
 
         {!loading && !errorMessage && (
           <ReceivableTable
+            dimensions={dimensions}
             receivables={
               filteredReceivables
             }

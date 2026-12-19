@@ -130,6 +130,12 @@ export async function createPayables(
         management_account_id:
           payable.managementAccountId || null,
 
+        cost_center_id:
+          payable.costCenterId || null,
+
+        business_unit_id:
+          payable.businessUnitId || null,
+
         original_value:
           Number(payable.value || 0),
 
@@ -227,6 +233,12 @@ export async function updatePayable(
 
       management_account_id:
         payable.managementAccountId || null,
+
+      cost_center_id:
+        payable.costCenterId || null,
+
+      business_unit_id:
+        payable.businessUnitId || null,
 
       original_value:
         Number(payable.value || 0),

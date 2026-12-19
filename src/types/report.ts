@@ -21,6 +21,9 @@ export interface ReportFiltersData {
 export interface ReportDetailFilters {
   accountId: string;
   managementAccountId: string;
+  costCenterId: string;
+  profitCenterId: string;
+  businessUnitId: string;
   /** "fornecedor:<id>" ou "cliente:<id>" */
   counterparty: string;
   origin: string;
@@ -38,6 +41,9 @@ export type ReportDimension =
   | "tipo"
   | "conta_principal"
   | "subconta"
+  | "centro_custo"
+  | "centro_lucro"
+  | "unidade_negocio"
   | "contraparte"
   | "estado"
   | "cidade"
@@ -60,6 +66,11 @@ export interface ReportTransaction {
   isTransfer: boolean;
   managementAccountId: string | null;
   managementAccountName: string | null;
+  /** Centro de custos (contas a pagar) */
+  costCenterId: string | null;
+  /** Centro de lucros (contas a receber) */
+  profitCenterId: string | null;
+  businessUnitId: string | null;
   /** Fornecedor (contas a pagar) ou cliente (contas a receber) */
   counterpartyKey: string | null;
   counterpartyName: string | null;

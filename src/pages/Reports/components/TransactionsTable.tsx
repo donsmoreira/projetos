@@ -1,9 +1,12 @@
+import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
+import type { BusinessDimension } from "../../../types/businessDimension";
 import type {
   ReportTransaction
 } from "../../../types/report";
 
 type TransactionsTableProps = {
   transactions: ReportTransaction[];
+  dimensions: BusinessDimension[];
 };
 
 function formatCurrency(value: number) {
@@ -54,7 +57,8 @@ function formatTransactionType(
 }
 
 function TransactionsTable({
-  transactions
+  transactions,
+  dimensions
 }: TransactionsTableProps) {
   if (transactions.length === 0) {
     return (
@@ -125,6 +129,10 @@ function TransactionsTable({
 
                 <td>
                   {transaction.managementAccountName || "—"}
+                  <EntryDimensions
+                    dimensions={dimensions}
+                    ids={[transaction.costCenterId, transaction.profitCenterId, transaction.businessUnitId]}
+                  />
                 </td>
 
                 <td>

@@ -17,6 +17,10 @@ import {
 import { getOriginLabel } from "../../../utils/cashFlow";
 import { matchesLocation } from "../../../utils/address";
 
+import { dimensionOptions } from "../../../utils/businessDimensions";
+import { DIMENSION_LABELS } from "../../../types/businessDimension";
+import type { BusinessDimension, BusinessDimensionKind } from "../../../types/businessDimension";
+
 import LocationFilter from "../../../components/LocationFilter/LocationFilter";
 import FilterSearchButton from "../../../components/FilterSearchButton/FilterSearchButton";
 
@@ -24,6 +28,7 @@ type ReportDetailFiltersBarProps = {
   filters: ReportDetailFilters;
   transactions: ReportTransaction[];
   managementAccounts: ManagementAccount[];
+  dimensions: BusinessDimension[];
   onChange: (filters: ReportDetailFilters) => void;
   /** Botão Buscar (ou Enter): aplica os filtros */
   onApply: () => void;
@@ -32,6 +37,15 @@ type ReportDetailFiltersBarProps = {
   /** Há filtro mudado e ainda não buscado */
   pending: boolean;
 };
+
+const DIMENSION_FILTERS: {
+  field: "costCenterId" | "profitCenterId" | "businessUnitId";
+  kind: BusinessDimensionKind;
+}[] = [
+  { field: "costCenterId", kind: "centro_custo" },
+  { field: "profitCenterId", kind: "centro_lucro" },
+  { field: "businessUnitId", kind: "unidade_negocio" }
+];
 
 const INDENT = "   ";
 
@@ -49,6 +63,7 @@ function ReportDetailFiltersBar({
   filters,
   transactions,
   managementAccounts,
+  dimensions,
   onChange,
   onApply,
   onClear,
@@ -170,6 +185,30 @@ function ReportDetailFiltersBar({
           ))}
         </select>
       </div>
+
+      {DIMENSION_FILTERS.map(({ field, kind }) => {
+        const items = dimensionOptions(dimensions, kind);
+
+        // Cadastro vazio: não ocupa espaço na barra
+        return items.length === 0 ? null : (
+          <div className="report-filter-field" key={field}>
+            <label htmlFor={`report-filter-${field}`}>
+              {DIMENSION_LABELS[kind].title}
+            </label>
+
+            <select
+              id={`report-filter-${field}`}
+              value={filters[field]}
+              onChange={event => update(field, event.target.value)}
+            >
+              <option value="">{DIMENSION_LABELS[kind].article === "a" ? "Todas" : "Todos"}</option>
+              {items.map(item => (
+                <option key={item.id} value={item.id}>{item.name}</option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
 
       <LocationFilter
         items={parties}

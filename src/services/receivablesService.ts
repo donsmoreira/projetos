@@ -140,6 +140,12 @@ export async function createReceivables(
         management_account_id:
           receivable.managementAccountId || null,
 
+        profit_center_id:
+          receivable.profitCenterId || null,
+
+        business_unit_id:
+          receivable.businessUnitId || null,
+
         original_value:
           Number(receivable.value || 0),
 
@@ -250,6 +256,12 @@ export async function updateReceivable(
 
       management_account_id:
         receivable.managementAccountId || null,
+
+      profit_center_id:
+        receivable.profitCenterId || null,
+
+      business_unit_id:
+        receivable.businessUnitId || null,
 
       original_value:
         Number(receivable.value || 0),

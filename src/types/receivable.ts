@@ -34,6 +34,10 @@ export interface Receivable {
   is_boleto?: boolean;
   category: string | null;
   management_account_id: string | null;
+  /** Centro de lucros (opcional) */
+  profit_center_id?: string | null;
+  /** Unidade de negócios (opcional) */
+  business_unit_id?: string | null;
 
   original_value: number;
   interest: number;
@@ -88,6 +92,8 @@ export interface ReceivableFormData {
   /** Caminho da conta gerencial, guardado como texto (ex.: "RECEITAS › TRABALHO CLT") */
   category: string;
   managementAccountId: string;
+  profitCenterId: string;
+  businessUnitId: string;
 
   value: number;
   interest: number;

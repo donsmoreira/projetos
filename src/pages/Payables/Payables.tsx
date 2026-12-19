@@ -19,6 +19,9 @@ import type {
 
 import type { BatchEntry } from "../../types/entryBatch";
 
+import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
+import type { BusinessDimension } from "../../types/businessDimension";
+import { dimensionOptions } from "../../utils/businessDimensions";
 import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
 import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
 import type { EntryFiltersState } from "../../utils/entryFilters";
@@ -60,6 +63,38 @@ function Payables() {
 
   const [filters, setFilters] =
     useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
+
+  // Centros e unidades: opções dos filtros e nomes na tabela
+  const [dimensions, setDimensions] =
+    useState<BusinessDimension[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    listAllBusinessDimensions()
+      .then(data => {
+        if (active) {
+          setDimensions(data);
+        }
+      })
+      .catch(() => {
+        // Sem os cadastros a lista de contas continua funcionando
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const centerOptions = useMemo(
+    () => dimensionOptions(dimensions, "centro_custo"),
+    [dimensions]
+  );
+
+  const unitOptions = useMemo(
+    () => dimensionOptions(dimensions, "unidade_negocio"),
+    [dimensions]
+  );
 
   // Os filtros só valem depois de clicar em Buscar
   const searchFilters =
@@ -129,9 +164,10 @@ function Payables() {
       payables,
       searchFilters.applied,
       payable => payable.supplier_id,
-      payable => payable.suppliers?.name ?? ""
+      payable => payable.suppliers?.name ?? "",
+      dimensions
     ),
-    [payables, searchFilters.applied]
+    [payables, searchFilters.applied, dimensions]
   );
 
   // Opções dos filtros: só fornecedores e contas gerenciais que aparecem nas contas
@@ -397,6 +433,9 @@ function Payables() {
           partyLabel="Fornecedor"
           parties={supplierOptions}
           managementAccounts={accountOptions}
+          centerLabel="Centro de custos"
+          centers={centerOptions}
+          businessUnits={unitOptions}
           settledLabel="Pagas"
           settledDateLabel="Pagamento"
         />
@@ -428,6 +467,7 @@ function Payables() {
 
         {!loading && !errorMessage && (
           <PayableTable
+            dimensions={dimensions}
             payables={filteredPayables}
             onEdit={permissions.canUpdate ? handleEditPayable : undefined}
             onDelete={permissions.canDelete ? handleDeletePayable : undefined}

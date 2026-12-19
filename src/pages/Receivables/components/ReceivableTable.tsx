@@ -6,6 +6,8 @@ import {
   Undo2
 } from "lucide-react";
 
+import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
+import type { BusinessDimension } from "../../../types/businessDimension";
 import { isOverdue } from "../../../utils/entryFilters";
 import "../../../components/EntryFilters/EntryFiltersBar.css";
 
@@ -15,6 +17,8 @@ import type {
 
 type ReceivableTableProps = {
   receivables: Receivable[];
+  /** Para mostrar os nomes do centro e da unidade */
+  dimensions: BusinessDimension[];
   onEdit?: (receivable: Receivable) => void;
   onDelete?: (receivable: Receivable) => void;
   onReceive?: (receivable: Receivable) => void;
@@ -69,6 +73,7 @@ function getReceivableTotal(
 
 function ReceivableTable({
   receivables,
+  dimensions,
   onEdit,
   onDelete,
   onReceive,
@@ -185,6 +190,10 @@ function ReceivableTable({
 
                 <td>
                   {receivable.category || "—"}
+                  <EntryDimensions
+                    dimensions={dimensions}
+                    ids={[receivable.profit_center_id, receivable.business_unit_id]}
+                  />
                 </td>
 
                 <td>

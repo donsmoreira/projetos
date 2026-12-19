@@ -3,6 +3,9 @@
  * As duas usam a mesma lógica; muda só o nome do status de baixa ("pago" / "recebido").
  */
 
+import { getDescendantIds } from "./accountTree";
+import type { TreeItem } from "./accountTree";
+
 export type EntryLike = {
   status: string;
   description: string;
@@ -10,6 +13,9 @@ export type EntryLike = {
   is_boleto?: boolean;
   category: string | null;
   management_account_id: string | null;
+  cost_center_id?: string | null;
+  profit_center_id?: string | null;
+  business_unit_id?: string | null;
   issue_date: string;
   due_date: string;
   payment_date: string | null;
@@ -37,6 +43,10 @@ export type EntryFiltersState = {
   boleto: "" | "sim" | "nao";
   /** id da conta gerencial ("" = todas, "sem" = sem conta gerencial) */
   managementAccount: string;
+  /** Centro de custos (pagar) ou de lucros (receber): "" = todos, "sem" = sem centro */
+  center: string;
+  /** Unidade de negócios: "" = todas, "sem" = sem unidade */
+  businessUnit: string;
   /** id do cliente ou fornecedor ("" = todos) */
   party: string;
   /** Texto livre (descrição) */
@@ -51,6 +61,8 @@ export const EMPTY_ENTRY_FILTERS: EntryFiltersState = {
   document: "",
   boleto: "",
   managementAccount: "",
+  center: "",
+  businessUnit: "",
   party: "",
   search: ""
 };
@@ -102,20 +114,34 @@ export function countActiveFilters(filters: EntryFiltersState) {
     filters.document.trim(),
     filters.boleto,
     filters.managementAccount,
+    filters.center,
+    filters.businessUnit,
     filters.party,
     filters.search.trim()
   ].filter(Boolean).length;
+}
+
+/** Confere centro/unidade: o item escolhido vale junto com os subitens dele */
+function dimensionMatcher(choice: string, dimensions: TreeItem[]): (id: string | null | undefined) => boolean {
+  if (!choice) return () => true;
+  if (choice === "sem") return id => !id;
+
+  const ids = getDescendantIds(dimensions, choice).add(choice);
+  return id => Boolean(id && ids.has(id));
 }
 
 export function filterEntries<T extends EntryLike>(
   entries: T[],
   filters: EntryFiltersState,
   partyIdOf: (entry: T) => string,
-  partyNameOf: (entry: T) => string
+  partyNameOf: (entry: T) => string,
+  dimensions: TreeItem[] = []
 ): T[] {
   const today = todayISO();
   const words = normalize(filters.search).split(/\s+/).filter(Boolean);
   const document = compact(filters.document);
+  const matchesCenter = dimensionMatcher(filters.center, dimensions);
+  const matchesUnit = dimensionMatcher(filters.businessUnit, dimensions);
 
   return entries.filter(entry => {
     // Período (pela data escolhida)
@@ -164,6 +190,9 @@ export function filterEntries<T extends EntryLike>(
     ) {
       return false;
     }
+
+    if (!matchesCenter(entry.cost_center_id ?? entry.profit_center_id)) return false;
+    if (!matchesUnit(entry.business_unit_id)) return false;
 
     if (filters.party && partyIdOf(entry) !== filters.party) return false;
 
