@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ChevronLeft, ChevronRight, CreditCard as CardIcon, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
 
+import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
 import Modal from "../../../components/Modal/Modal";
+import { listAllBusinessDimensions } from "../../../services/businessDimensionsService";
 import {
   deleteCardPurchase,
   listCardPurchases,
@@ -19,6 +21,7 @@ import {
 } from "../../../utils/cardInvoices";
 import type { CardPurchaseRow, CardSettlementRow } from "../../../utils/cardInvoices";
 
+import type { BusinessDimension } from "../../../types/businessDimension";
 import type { CreditCard } from "../../../types/creditCard";
 
 import CardPurchaseForm from "./CardPurchaseForm";
@@ -48,6 +51,8 @@ type ModalState = "purchase" | "pay" | null;
 function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: CardInvoicesProps) {
   const [purchases, setPurchases] = useState<CardPurchaseRow[]>([]);
   const [settlements, setSettlements] = useState<CardSettlementRow[]>([]);
+  // Para mostrar os nomes do centro e da unidade
+  const [dimensions, setDimensions] = useState<BusinessDimension[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -69,9 +74,10 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
   useEffect(() => {
     let active = true;
 
-    Promise.all([listCardPurchases(card.id), listCardSettlements(card.id)])
-      .then(([purchaseRows, settlementRows]) => {
+    Promise.all([listCardPurchases(card.id), listCardSettlements(card.id), listAllBusinessDimensions()])
+      .then(([purchaseRows, settlementRows, dimensionRows]) => {
         if (active) {
+          setDimensions(dimensionRows);
           setPurchases(purchaseRows);
           setSettlements(settlementRows);
           setErrorMessage("");
@@ -282,9 +288,10 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
               <table className="invoice-table">
                 <thead>
                   <tr>
-                    {/* Ordem combinada: data, descrição, valor, parcela, conta gerencial, situação */}
+                    {/* Ordem combinada: data, Nº doc., fornecedor, valor, parcela, conta gerencial, situação */}
                     <th>Data</th>
-                    <th>Descrição</th>
+                    <th>Nº doc.</th>
+                    <th>Fornecedor e descrição</th>
                     <th className="is-number">Valor</th>
                     <th className="is-number">Total da compra</th>
                     <th>Parcela</th>
@@ -300,7 +307,12 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
                     return (
                       <tr key={item.id} className={item.settled ? "is-paid" : ""}>
                         <td>{formatDay(item.transaction_date)}</td>
-                        <td>{item.description}</td>
+                        <td>{item.document_number || "—"}</td>
+                        <td>
+                          {item.supplier_name
+                            ? <><strong>{item.supplier_name}</strong><small>{item.description}</small></>
+                            : item.description}
+                        </td>
                         <td className="is-number"><strong>{formatCurrency(item.value)}</strong></td>
                         <td className="is-number">{formatCurrency(item.purchase_total ?? item.value)}</td>
                         <td>
@@ -308,7 +320,13 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
                             {item.installment_count === 1 ? "À vista" : `${item.installment_index}/${item.installment_count}`}
                           </span>
                         </td>
-                        <td>{item.management_account_name || "—"}</td>
+                        <td>
+                          {item.management_account_name || "—"}
+                          <EntryDimensions
+                            dimensions={dimensions}
+                            ids={[item.cost_center_id, item.business_unit_id]}
+                          />
+                        </td>
                         <td>
                           <span className={`invoice-item-status ${item.settled ? "is-paid" : ""}`}>
                             {item.settled ? "Paga" : "Em aberto"}

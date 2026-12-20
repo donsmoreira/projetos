@@ -51,9 +51,26 @@ type BankTransactionRow = {
   value: number | string | null;
   transaction_type: string;
   reference_type: string | null;
+  reference_id: string | null;
   bank_accounts: Relation<BankAccountRow>;
   payables: Relation<EntryRow>;
   receivables: Relation<EntryRow>;
+};
+
+/** Parcela de compra do cartão que está numa fatura paga */
+type CardItemRow = {
+  id: string;
+  settlement_id: string;
+  description: string;
+  value: number | string | null;
+  installment_group_id: string | null;
+  installment_index: number | null;
+  installment_count: number | null;
+  management_account_id: string | null;
+  cost_center_id: string | null;
+  business_unit_id: string | null;
+  management_accounts: Relation<NamedRow>;
+  suppliers: Relation<PartyRow>;
 };
 
 function first<T>(relation: Relation<T> | undefined): T | null {
@@ -132,6 +149,98 @@ function normalizeTransaction(
   };
 }
 
+/** Compras de cada fatura paga, pelo pagamento da fatura. */
+async function listInvoiceItems(settlementIds: string[]): Promise<Map<string, CardItemRow[]>> {
+  const bySettlement = new Map<string, CardItemRow[]>();
+  const BATCH = 10;
+  const batches: string[][] = [];
+
+  for (let start = 0; start < settlementIds.length; start += BATCH) {
+    batches.push(settlementIds.slice(start, start + BATCH));
+  }
+
+  const results = await Promise.all(batches.map(ids =>
+    supabase
+      .from("card_transactions")
+      .select(`
+        id,
+        settlement_id,
+        description,
+        value,
+        installment_group_id,
+        installment_index,
+        installment_count,
+        management_account_id,
+        cost_center_id,
+        business_unit_id,
+        management_accounts ( id, name ),
+        suppliers ( id, name, city, state )
+      `)
+      .in("settlement_id", ids)
+      .order("transaction_date", { ascending: false })
+  ));
+
+  for (const { data, error } of results) {
+    if (error) {
+      throw new Error(translateCompanyError(error.message));
+    }
+
+    for (const item of (data ?? []) as unknown as CardItemRow[]) {
+      const list = bySettlement.get(item.settlement_id) ?? [];
+      list.push(item);
+      bySettlement.set(item.settlement_id, list);
+    }
+  }
+
+  return bySettlement;
+}
+
+/**
+ * Abre o pagamento de uma fatura nas compras que ela tem, para os gastos do cartão
+ * aparecerem por conta gerencial, centro, unidade e fornecedor. Data e conta continuam
+ * as do pagamento. Se a soma não bater com o valor pago, a fatura fica numa linha só.
+ */
+export function splitInvoicePayment(
+  payment: ReportTransaction,
+  items: CardItemRow[]
+): ReportTransaction[] {
+  const cents = (value: number | string | null) => Math.round(Number(value || 0) * 100);
+  const total = items.reduce((sum, item) => sum + cents(item.value), 0);
+
+  if (
+    payment.type !== "saida" ||
+    items.length === 0 ||
+    total !== cents(payment.value) ||
+    items.some(item => cents(item.value) <= 0)
+  ) {
+    return [payment];
+  }
+
+  return items.map(item => {
+    const account = first(item.management_accounts);
+    const supplier = first(item.suppliers);
+    const count = Number(item.installment_count || 1);
+    const installment = count > 1 ? ` (${item.installment_index}/${count})` : "";
+
+    return {
+      ...payment,
+      id: `${payment.id}:${item.id}`,
+      description: `${item.description}${installment} · ${payment.description}`,
+      value: cents(item.value) / 100,
+      managementAccountId: account?.id ?? item.management_account_id,
+      managementAccountName: account?.name ?? null,
+      costCenterId: item.cost_center_id,
+      businessUnitId: item.business_unit_id,
+      counterpartyKey: supplier ? `fornecedor:${supplier.id}` : null,
+      counterpartyName: supplier?.name ?? null,
+      counterpartyCity: supplier?.city ?? null,
+      counterpartyState: supplier?.state ?? null,
+      entryKey: `cartao:${item.installment_group_id ?? item.id}`,
+      entryName: item.description
+    };
+  });
+}
+
 export async function getFinancialReport(
   filters: ReportFiltersData
 ): Promise<FinancialReportData> {
@@ -147,6 +256,7 @@ export async function getFinancialReport(
       value,
       transaction_type,
       reference_type,
+      reference_id,
       bank_accounts (
         id,
         name,
@@ -195,9 +305,22 @@ export async function getFinancialReport(
     throw new Error(translateCompanyError(error.message));
   }
 
-  const transactions =
-    ((data ?? []) as unknown as BankTransactionRow[])
-      .map(normalizeTransaction);
+  const rows = (data ?? []) as unknown as BankTransactionRow[];
+
+  const invoiceItems = await listInvoiceItems(
+    rows.flatMap(row =>
+      row.reference_type === "card_invoice" && row.reference_id ? [row.reference_id] : []
+    )
+  );
+
+  const transactions = rows.flatMap(row => {
+    const transaction = normalizeTransaction(row);
+    const items = row.reference_type === "card_invoice" && row.reference_id
+      ? invoiceItems.get(row.reference_id)
+      : undefined;
+
+    return items ? splitInvoicePayment(transaction, items) : [transaction];
+  });
 
   return {
     summary: summarizeTransactions(transactions),

@@ -11,7 +11,7 @@ function fail(error: { message: string }): never {
 export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow[]> {
   const { data, error } = await supabase
     .from("card_transactions")
-    .select("id, transaction_date, description, value, settled, installment_group_id, installment_index, installment_count, invoice_month, purchase_total, settlement_id, management_accounts (name)")
+    .select("id, transaction_date, description, value, settled, installment_group_id, installment_index, installment_count, invoice_month, purchase_total, settlement_id, cost_center_id, business_unit_id, document_number, management_accounts (name), suppliers (name)")
     .eq("card_id", cardId)
     .order("transaction_date", { ascending: false });
 
@@ -21,6 +21,7 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
 
   return (data ?? []).map(row => {
     const account = Array.isArray(row.management_accounts) ? row.management_accounts[0] : row.management_accounts;
+    const supplier = Array.isArray(row.suppliers) ? row.suppliers[0] : row.suppliers;
 
     return {
       id: row.id,
@@ -34,7 +35,11 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
       invoice_month: row.invoice_month,
       purchase_total: row.purchase_total === null ? null : Number(row.purchase_total),
       settlement_id: row.settlement_id,
-      management_account_name: (account as { name?: string } | null)?.name ?? null
+      management_account_name: (account as { name?: string } | null)?.name ?? null,
+      cost_center_id: row.cost_center_id,
+      business_unit_id: row.business_unit_id,
+      supplier_name: (supplier as { name?: string } | null)?.name ?? null,
+      document_number: row.document_number
     };
   });
 }
@@ -62,6 +67,10 @@ export async function createCardPurchase(data: {
   total: number;
   installments: number;
   managementAccountId: string | null;
+  costCenterId: string | null;
+  businessUnitId: string | null;
+  supplierId: string | null;
+  documentNumber: string;
 }): Promise<void> {
   const { error } = await supabase.rpc("create_card_purchase", {
     p_card_id: data.cardId,
@@ -69,7 +78,11 @@ export async function createCardPurchase(data: {
     p_description: data.description.trim(),
     p_total: data.total,
     p_installments: data.installments,
-    p_management_account_id: data.managementAccountId || null
+    p_management_account_id: data.managementAccountId || null,
+    p_cost_center_id: data.costCenterId || null,
+    p_business_unit_id: data.businessUnitId || null,
+    p_supplier_id: data.supplierId || null,
+    p_document_number: data.documentNumber.trim() || null
   });
 
   if (error) {

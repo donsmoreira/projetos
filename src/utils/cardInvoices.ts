@@ -30,6 +30,10 @@ export interface CardPurchaseRow {
   purchase_total: number | null;
   settlement_id: string | null;
   management_account_name: string | null;
+  cost_center_id: string | null;
+  business_unit_id: string | null;
+  supplier_name: string | null;
+  document_number: string | null;
 }
 
 export interface CardSettlementRow {

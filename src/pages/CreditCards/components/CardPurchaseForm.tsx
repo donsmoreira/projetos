@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import ManagementAccountSelect from "../../../components/ManagementAccountSelect/ManagementAccountSelect";
+import BusinessDimensionSelect from "../../../components/BusinessDimensionSelect/BusinessDimensionSelect";
+import { listSuppliers } from "../../../services/suppliersService";
 import { createCardPurchase } from "../../../services/cardInvoicesService";
 import { formatCurrency } from "../../../utils/currency";
 import {
@@ -14,6 +16,7 @@ import {
 } from "../../../utils/cardInvoices";
 
 import type { CreditCard } from "../../../types/creditCard";
+import type { Supplier } from "../../../types/supplier";
 import { appConfirm } from "../../../components/Dialog/dialog";
 
 type CardPurchaseFormProps = {
@@ -37,8 +40,39 @@ function CardPurchaseForm({ card, onCancel, onSaved }: CardPurchaseFormProps) {
   const [total, setTotal] = useState(0);
   const [installments, setInstallments] = useState(1);
   const [accountId, setAccountId] = useState("");
+  const [costCenterId, setCostCenterId] = useState("");
+  const [businessUnitId, setBusinessUnitId] = useState("");
+  const [supplierId, setSupplierId] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [loadingSuppliers, setLoadingSuppliers] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    listSuppliers()
+      .then(data => {
+        if (active) {
+          setSuppliers(data.filter(supplier => supplier.active !== false));
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : "Não foi possível carregar os fornecedores.");
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingSuppliers(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const closingDay = card.closing_day ?? 0;
   const dueDay = card.due_day ?? 0;
@@ -85,7 +119,11 @@ function CardPurchaseForm({ card, onCancel, onSaved }: CardPurchaseFormProps) {
         description,
         total,
         installments,
-        managementAccountId: accountId || null
+        managementAccountId: accountId || null,
+        costCenterId: costCenterId || null,
+        businessUnitId: businessUnitId || null,
+        supplierId: supplierId || null,
+        documentNumber
       });
       await onSaved();
     } catch (error) {
@@ -164,6 +202,53 @@ function CardPurchaseForm({ card, onCancel, onSaved }: CardPurchaseFormProps) {
             type="despesa"
             value={accountId}
             onChange={id => setAccountId(id)}
+          />
+        </div>
+
+        <div className="arc-field">
+          <label htmlFor="purchase-supplier">Fornecedor (opcional)</label>
+          <select
+            id="purchase-supplier"
+            value={supplierId}
+            onChange={event => setSupplierId(event.target.value)}
+            disabled={loadingSuppliers}
+          >
+            <option value="">{loadingSuppliers ? "Carregando..." : "Sem fornecedor"}</option>
+            {suppliers.map(supplier => (
+              <option key={supplier.id} value={supplier.id}>{supplier.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="arc-field">
+          <label htmlFor="purchase-document">Nº do documento (opcional)</label>
+          <input
+            id="purchase-document"
+            type="text"
+            value={documentNumber}
+            onChange={event => setDocumentNumber(event.target.value)}
+            placeholder="Nota fiscal, recibo"
+            maxLength={60}
+          />
+        </div>
+
+        <div className="arc-field">
+          <label htmlFor="purchase-center">Centro de custos (opcional)</label>
+          <BusinessDimensionSelect
+            id="purchase-center"
+            kind="centro_custo"
+            value={costCenterId}
+            onChange={setCostCenterId}
+          />
+        </div>
+
+        <div className="arc-field">
+          <label htmlFor="purchase-unit">Unidade de negócios (opcional)</label>
+          <BusinessDimensionSelect
+            id="purchase-unit"
+            kind="unidade_negocio"
+            value={businessUnitId}
+            onChange={setBusinessUnitId}
           />
         </div>
       </div>
