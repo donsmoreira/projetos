@@ -77,6 +77,7 @@
 
   .menu-collapsed .sidebar-group-items .sidebar-item {
     min-height: 44px;
+    padding: 0;
   }
 }
 
@@ -279,7 +280,15 @@
 
 .sidebar-group-items .sidebar-item {
   min-height: 38px;
+  gap: 10px;
+  padding: 0 10px;
+
   font-size: 13px;
+}
+
+/* Submenus sempre em 1 linha, mesmo em negrito (selecionado) */
+.sidebar-group-items .sidebar-item-label {
+  white-space: nowrap;
 }
 
 .sidebar-footer {
