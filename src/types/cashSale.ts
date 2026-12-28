@@ -26,6 +26,8 @@ export interface CashSale {
   status: CashSaleStatus;
   payment_method: SalePaymentMethod;
   card_brand: string | null;
+  /** Nome da maquininha na hora da venda */
+  card_machine_name?: string | null;
   installments: number;
   subtotal: number;
   discount: number;
@@ -48,15 +50,23 @@ export interface CashSaleData {
   received: number | null;
   bankAccountId: string | null;
   cardBrand: string | null;
+  cardMachineId: string | null;
   installments: number;
   firstDueDate: string | null;
 }
 
-/** Taxa (em %) e prazo (em dias) que a maquininha cobra e leva para pagar */
-export interface CardMachineSettings {
+/** Maquininha de uma bandeira: banco que recebe, taxas (em %) e prazos (em dias) */
+export interface CardMachineData {
+  name: string;
+  brand: string;
+  bankAccountId: string;
   debitRate: number;
   debitDays: number;
   creditRate: number;
   creditInstallmentRate: number;
   creditDays: number;
+}
+
+export interface CardMachine extends CardMachineData {
+  id: string;
 }

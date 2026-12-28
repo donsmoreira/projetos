@@ -14,18 +14,15 @@ import {
 } from "lucide-react";
 
 import Modal from "../../components/Modal/Modal";
-import { useCompany, usePermissions } from "../../hooks/useCompany";
+import { usePermissions } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
-import {
-  DEFAULT_MACHINE_SETTINGS,
-  getMachineSettings,
-  listCashSales
-} from "../../services/cashSalesService";
+import { listCardMachines } from "../../services/cardMachinesService";
+import { listCashSales } from "../../services/cashSalesService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
-import type { CardMachineSettings, CashSale } from "../../types/cashSale";
+import type { CardMachine, CashSale } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
@@ -36,7 +33,7 @@ import type { MovementKind } from "../Cash/components/CashMovementForm";
 import CloseCashForm from "../Cash/components/CloseCashForm";
 import OpenCashForm from "../Cash/components/OpenCashForm";
 import CancelSaleForm from "./components/CancelSaleForm";
-import MachineSettingsForm from "./components/MachineSettingsForm";
+import CardMachines from "./components/CardMachines";
 import SalePanel from "./components/SalePanel";
 import SalesTable from "./components/SalesTable";
 
@@ -49,7 +46,7 @@ type PosData = {
   openSessions: Map<string, CashSession>;
   services: Service[];
   clients: Client[];
-  settings: CardMachineSettings;
+  machines: CardMachine[];
 };
 
 type ModalState =
@@ -67,16 +64,16 @@ const EMPTY: PosData = {
   openSessions: new Map(),
   services: [],
   clients: [],
-  settings: DEFAULT_MACHINE_SETTINGS
+  machines: []
 };
 
 async function fetchData(): Promise<PosData> {
-  const [accounts, openSessions, services, clients, settings] = await Promise.all([
+  const [accounts, openSessions, services, clients, machines] = await Promise.all([
     listAccountsWithBalance(),
     listOpenSessions(),
     listServices(),
     listClients(),
-    getMachineSettings()
+    listCardMachines()
   ]);
 
   return {
@@ -85,7 +82,7 @@ async function fetchData(): Promise<PosData> {
     openSessions,
     services,
     clients,
-    settings
+    machines
   };
 }
 
@@ -117,8 +114,6 @@ function getErrorMessage(error: unknown, fallback: string) {
 /** Caixa (PDV): vender serviços, abrir, fechar, suprimento e sangria. */
 function CashPos() {
   const permissions = usePermissions("caixa");
-  const { active } = useCompany();
-  const companyId = active?.company.id ?? "";
 
   const [data, setData] = useState<PosData>(EMPTY);
   const [selectedId, setSelectedId] = useState("");
@@ -319,6 +314,7 @@ function CashPos() {
           services={data.services}
           clients={data.clients}
           bankAccounts={data.bankAccounts}
+          machines={data.machines}
           onChanged={load}
         />
       )}
@@ -373,12 +369,17 @@ function CashPos() {
       )}
 
       {modal?.kind === "machine" && (
-        <Modal title="Maquininha de cartão" subtitle="Taxas e prazos para receber" onClose={() => setModal(null)}>
-          <MachineSettingsForm
-            companyId={companyId}
-            settings={data.settings}
-            onCancel={() => setModal(null)}
-            onSaved={handleSaved}
+        <Modal
+          title="Maquininhas de cartão"
+          subtitle="Banco, bandeira, taxas e prazos. Valem para as próximas vendas."
+          width={640}
+          onClose={() => setModal(null)}
+        >
+          <CardMachines
+            machines={data.machines}
+            bankAccounts={data.bankAccounts}
+            canDelete={permissions.canDelete}
+            onChanged={load}
           />
         </Modal>
       )}

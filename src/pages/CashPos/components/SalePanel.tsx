@@ -13,11 +13,9 @@ import {
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import SearchSelect from "../../../components/SearchSelect/SearchSelect";
-import { CARD_BRANDS } from "../../../constants/cardBrands";
-import { CARD_BRAND_LOGOS } from "../../../constants/cardBrandLogos";
 import { createCashSale } from "../../../services/cashSalesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
-import type { CashSale, CashSaleData, SalePaymentMethod } from "../../../types/cashSale";
+import type { CardMachine, CashSale, CashSaleData, SalePaymentMethod } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
 import { formatAccountLabel } from "../../../utils/bank";
@@ -25,6 +23,7 @@ import { formatCurrency } from "../../../utils/currency";
 import { addMonthsToDate } from "../../../utils/date";
 import { todayISO } from "../../../utils/entryFilters";
 
+import BrandSelect from "./BrandSelect";
 import PixIcon from "./PixIcon";
 import ServiceSearch from "./ServiceSearch";
 
@@ -40,6 +39,7 @@ type SalePanelProps = {
   services: Service[];
   clients: Client[];
   bankAccounts: AccountWithBalance[];
+  machines: CardMachine[];
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
   onChanged: () => Promise<void> | void;
 };
@@ -53,14 +53,6 @@ const TABS: { value: PaymentTab; label: string; icon: ReactNode }[] = [
 
 const MAX_CREDIT = 24;
 const MAX_CREDIARIO = 60;
-
-const BRAND_OPTIONS = CARD_BRANDS.map(brand => ({
-  value: brand,
-  label: brand,
-  icon: CARD_BRAND_LOGOS[brand]
-    ? <img className="pos-brand" src={CARD_BRAND_LOGOS[brand]} alt="" />
-    : <span className="pos-brand"><CreditCard size={18} /></span>
-}));
 
 const toCents = (value: number) => Math.round(value * 100);
 
@@ -87,7 +79,7 @@ function formatDate(date: string) {
   return `${day}/${month}/${year}`;
 }
 
-function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -99,6 +91,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
   const [bankAccountId, setBankAccountId] = useState(onlyBank);
   const [cardKind, setCardKind] = useState<"debito" | "credito">("credito");
   const [brand, setBrand] = useState("");
+  const [machineId, setMachineId] = useState("");
   const [creditCount, setCreditCount] = useState(1);
   const [crediarioCount, setCrediarioCount] = useState(1);
   const [firstDue, setFirstDue] = useState(() => addMonthsToDate(todayISO(), 1));
@@ -133,6 +126,13 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
   const total = subtotal - toCents(discount);
   const change = toCents(received) - total;
   const canSplit = Math.max(total, 1);
+
+  // Maquininhas que aceitam a bandeira: com uma só, já fica escolhida
+  const brandMachines = machines.filter(machine => machine.brand === brand);
+  const machine = brandMachines.length === 1
+    ? brandMachines[0]
+    : brandMachines.find(option => option.id === machineId);
+  const machineBank = bankAccounts.find(account => account.id === machine?.bankAccountId);
 
   function touch() {
     setErrorMessage("");
@@ -173,6 +173,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
     setBankAccountId(onlyBank);
     setCardKind("credito");
     setBrand("");
+    setMachineId("");
     setCreditCount(1);
     setCrediarioCount(1);
     setFirstDue(addMonthsToDate(todayISO(), 1));
@@ -198,6 +199,10 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
 
     if (tab === "cartao" && !brand) {
       return "Escolha a bandeira do cartão.";
+    }
+
+    if (tab === "cartao" && brandMachines.length > 1 && !machine) {
+      return "Escolha a maquininha.";
     }
 
     if (tab === "crediario") {
@@ -243,6 +248,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
       received: method === "dinheiro" ? received : null,
       bankAccountId: method === "pix" ? bankAccountId : null,
       cardBrand: tab === "cartao" ? brand : null,
+      cardMachineId: tab === "cartao" ? machine?.id ?? null : null,
       installments: method === "credito" ? creditCount : method === "crediario" ? crediarioCount : 1,
       firstDueDate: method === "crediario" ? firstDue : null
     };
@@ -439,18 +445,41 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
 
             <div className="pos-field">
               <span>Bandeira</span>
-              <SearchSelect
-                label="Bandeira"
+              <BrandSelect
                 value={brand}
-                options={BRAND_OPTIONS}
                 onChange={value => {
                   touch();
                   setBrand(value);
+                  setMachineId("");
                 }}
-                placeholder="Selecione a bandeira"
-                emptyText="Nenhuma bandeira encontrada."
               />
+              {brand && brandMachines.length === 0 && (
+                <small>Sem maquininha cadastrada para {brand}: a venda entra sem desconto de taxa.</small>
+              )}
+              {brandMachines.length === 1 && machine && (
+                <small>Maquininha {machine.name} · recebe em {formatAccountLabel(machineBank)}</small>
+              )}
             </div>
+
+            {brandMachines.length > 1 && (
+              <div className="pos-field">
+                <label htmlFor="pos-machine">Maquininha</label>
+                <select
+                  id="pos-machine"
+                  value={machine?.id ?? ""}
+                  onChange={event => {
+                    touch();
+                    setMachineId(event.target.value);
+                  }}
+                >
+                  <option value="">Selecione a maquininha</option>
+                  {brandMachines.map(option => (
+                    <option key={option.id} value={option.id}>{option.name}</option>
+                  ))}
+                </select>
+                {machine && <small>Recebe em {formatAccountLabel(machineBank)}</small>}
+              </div>
+            )}
 
             {cardKind === "credito" && (
               <div className="pos-field">

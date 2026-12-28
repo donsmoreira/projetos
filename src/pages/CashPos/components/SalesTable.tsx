@@ -68,6 +68,9 @@ function SalesTable({ sales, onCancel }: SalesTableProps) {
                 <td>
                   {METHOD_LABELS[sale.payment_method]}
                   {sale.card_brand ? ` ${sale.card_brand}` : ""}
+                  {sale.card_machine_name && (
+                    <small className="cash-table-sub">{sale.card_machine_name}</small>
+                  )}
                   {sale.fee_amount > 0 && (
                     <small className="cash-table-sub">
                       taxa {formatCurrency(sale.fee_amount)} · líquido {formatCurrency(sale.net_amount)}

@@ -67,6 +67,9 @@ export async function listReceivables(): Promise<
         name,
         parent_id,
         type
+      ),
+      cash_sales (
+        bank_account_id
       )
     `)
     .order("due_date", {

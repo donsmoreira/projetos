@@ -61,7 +61,8 @@
   box-shadow: 0 10px 24px var(--shadow-color);
 }
 
-.search-select-popup input {
+/* Dois nomes: ganha do estilo de campo do formulário em volta */
+.search-select .search-select-popup input {
   width: calc(100% - 16px);
   height: 34px;
 

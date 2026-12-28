@@ -2,7 +2,6 @@ import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
 import type {
-  CardMachineSettings,
   CashSale,
   CashSaleData,
   CashSaleItem
@@ -17,14 +16,6 @@ const SALE_NUMBERS = [
   "fee_amount",
   "net_amount"
 ] as const;
-
-export const DEFAULT_MACHINE_SETTINGS: CardMachineSettings = {
-  debitRate: 0,
-  debitDays: 1,
-  creditRate: 0,
-  creditInstallmentRate: 0,
-  creditDays: 30
-};
 
 function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
@@ -103,7 +94,8 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
     p_bank_account_id: sale.bankAccountId,
     p_card_brand: sale.cardBrand,
     p_installments: sale.installments,
-    p_first_due: sale.firstDueDate
+    p_first_due: sale.firstDueDate,
+    p_card_machine_id: sale.cardMachineId
   });
 
   if (error) {
@@ -129,47 +121,6 @@ export async function cancelCashSale(saleId: string, reason: string): Promise<vo
     p_sale_id: saleId,
     p_reason: reason
   });
-
-  if (error) {
-    fail(error);
-  }
-}
-
-export async function getMachineSettings(): Promise<CardMachineSettings> {
-  const { data, error } = await supabase
-    .from("card_machine_settings")
-    .select("*")
-    .maybeSingle();
-
-  if (error) {
-    fail(error);
-  }
-
-  if (!data) {
-    return DEFAULT_MACHINE_SETTINGS;
-  }
-
-  return {
-    debitRate: Number(data.debit_rate),
-    debitDays: Number(data.debit_days),
-    creditRate: Number(data.credit_rate),
-    creditInstallmentRate: Number(data.credit_installment_rate),
-    creditDays: Number(data.credit_days)
-  };
-}
-
-export async function saveMachineSettings(companyId: string, settings: CardMachineSettings): Promise<void> {
-  const { error } = await supabase
-    .from("card_machine_settings")
-    .upsert({
-      company_id: companyId,
-      debit_rate: settings.debitRate,
-      debit_days: settings.debitDays,
-      credit_rate: settings.creditRate,
-      credit_installment_rate: settings.creditInstallmentRate,
-      credit_days: settings.creditDays,
-      updated_at: new Date().toISOString()
-    });
 
   if (error) {
     fail(error);
