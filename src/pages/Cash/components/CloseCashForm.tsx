@@ -9,7 +9,10 @@ import { formatCurrency } from "../../../utils/currency";
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CashSession } from "../../../types/cashSession";
 
+import type { PrintFormat } from "../../../utils/printPage";
+
 import DifferenceConfirm from "./DifferenceConfirm";
+import PrintFormatSelect from "./PrintFormatSelect";
 
 type CloseCashFormProps = {
   cash: AccountWithBalance;
@@ -17,7 +20,8 @@ type CloseCashFormProps = {
   backofficeAccounts: AccountWithBalance[];
   bankAccounts: AccountWithBalance[];
   onCancel: () => void;
-  onSaved: () => Promise<void> | void;
+  /** Papel escolhido para imprimir o fechamento; null = não imprimir */
+  onSaved: (printFormat: PrintFormat | null) => Promise<void> | void;
 };
 
 function round(value: number) {
@@ -54,6 +58,8 @@ function CloseCashForm({
   const [toBank, setToBank] = useState(0);
   const [bankId, setBankId] = useState(bankAccounts[0]?.id ?? "");
   const [notes, setNotes] = useState("");
+  const [print, setPrint] = useState(true);
+  const [printFormat, setPrintFormat] = useState<PrintFormat>("80mm");
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -81,7 +87,7 @@ function CloseCashForm({
         bankAccountId: toBank > 0 ? bankId : null,
         notes
       });
-      await onSaved();
+      await onSaved(print ? printFormat : null);
     } catch (error) {
       setConfirming(false);
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível fechar o caixa.");
@@ -253,6 +259,24 @@ function CloseCashForm({
           value={notes}
           onChange={event => setNotes(event.target.value)}
           maxLength={200}
+        />
+      </div>
+
+      <div className="cash-print">
+        <label>
+          <input
+            type="checkbox"
+            checked={print}
+            onChange={event => setPrint(event.target.checked)}
+            disabled={submitting}
+          />
+          Imprimir fechamento
+        </label>
+        <PrintFormatSelect
+          id="close-cash-format"
+          value={printFormat}
+          onChange={setPrintFormat}
+          disabled={!print || submitting}
         />
       </div>
 

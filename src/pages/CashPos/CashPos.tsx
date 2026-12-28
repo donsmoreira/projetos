@@ -16,6 +16,7 @@ import Modal from "../../components/Modal/Modal";
 import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCardMachines } from "../../services/cardMachinesService";
+import { printSessionClosing } from "../../services/cashClosingService";
 import { listCashSales } from "../../services/cashSalesService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
@@ -27,6 +28,7 @@ import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
 import { formatCurrency } from "../../utils/currency";
+import type { PrintFormat } from "../../utils/printPage";
 import { printSaleReceipt } from "../../utils/saleReceipt";
 
 import CashMovementForm from "../Cash/components/CashMovementForm";
@@ -184,6 +186,21 @@ function CashPos() {
   async function handleSaved() {
     setModal(null);
     await load();
+  }
+
+  // O caixa já está fechado aqui: se a impressão falhar, só avisa
+  async function handleClosed(printFormat: PrintFormat | null) {
+    await handleSaved();
+
+    if (!printFormat || !company || !cash) {
+      return;
+    }
+
+    try {
+      await printSessionClosing(company, cash, sessionId, printFormat);
+    } catch {
+      setErrorMessage("O caixa foi fechado, mas a impressão falhou. Imprima de novo em Controle de caixa, na lista de aberturas e fechamentos.");
+    }
   }
 
   // Depois de cancelar, volta para a lista de vendas do turno
@@ -365,7 +382,7 @@ function CashPos() {
             backofficeAccounts={data.cashAccounts.filter(account => account.cash_role === "retaguarda")}
             bankAccounts={data.bankAccounts}
             onCancel={() => setModal(null)}
-            onSaved={handleSaved}
+            onSaved={handleClosed}
           />
         </Modal>
       )}

@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
+import type { BankTransaction } from "../types/bankAccount";
 import type { CashBreak, CashSession } from "../types/cashSession";
 
 const NUMBER_FIELDS = [
@@ -48,6 +49,39 @@ export async function listCashSessions(
   }
 
   return (data ?? []).map(normalizeSession);
+}
+
+export async function getCashSession(sessionId: string): Promise<CashSession> {
+  const { data, error } = await supabase
+    .from("cash_sessions")
+    .select("*")
+    .eq("id", sessionId)
+    .single();
+
+  if (error) {
+    fail(error);
+  }
+
+  return normalizeSession(data);
+}
+
+/** Movimentações de dinheiro do caixa em um turno, na ordem em que foram lançadas. */
+export async function listSessionTransactions(
+  cashAccountId: string,
+  sessionId: string
+): Promise<BankTransaction[]> {
+  const { data, error } = await supabase
+    .from("bank_transactions")
+    .select("*")
+    .eq("bank_account_id", cashAccountId)
+    .eq("cash_session_id", sessionId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    fail(error);
+  }
+
+  return (data ?? []).map(row => ({ ...row, value: Number(row.value || 0) })) as BankTransaction[];
 }
 
 /** Turnos abertos agora (um por caixa), por id do caixa. */

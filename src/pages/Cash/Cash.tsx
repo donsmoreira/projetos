@@ -10,6 +10,7 @@ import {
   Landmark,
   Lock,
   LockOpen,
+  Printer,
   RotateCcw,
   Trash2
 } from "lucide-react";
@@ -17,6 +18,7 @@ import {
 import { Link } from "react-router-dom";
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import Modal from "../../components/Modal/Modal";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import {
   deleteBankTransaction,
@@ -30,6 +32,7 @@ import {
   listOpenSessions,
   reopenCashSession
 } from "../../services/cashSessionService";
+import { printSessionClosing } from "../../services/cashClosingService";
 import { listCashSales } from "../../services/cashSalesService";
 import { listCompanyMembers } from "../../services/companyService";
 
@@ -46,6 +49,7 @@ import {
   getOriginLabel
 } from "../../utils/cashFlow";
 
+import PrintClosingForm from "./components/PrintClosingForm";
 import SalesTable from "../CashPos/components/SalesTable";
 import { printSaleReceipt } from "../../utils/saleReceipt";
 
@@ -151,6 +155,10 @@ function Cash() {
 
   const [errorMessage, setErrorMessage] =
     useState("");
+
+  // Fechamento escolhido para imprimir de novo
+  const [printing, setPrinting] =
+    useState<CashSession | null>(null);
 
   const applyAccounts = useCallback((
     [cash, open]: [AccountWithBalance[], Map<string, CashSession>]
@@ -689,6 +697,17 @@ function Cash() {
                             <td className="is-number">{isOpen || !session.to_bank ? "" : formatCurrency(session.to_bank)}</td>
                             <td className="is-number"><strong>{isOpen ? "" : formatCurrency(session.reserve ?? 0)}</strong></td>
                             <td className="cash-table-actions">
+                              {!isOpen && (
+                                <button
+                                  type="button"
+                                  className="cash-icon-button"
+                                  onClick={() => setPrinting(session)}
+                                  title="Imprimir este fechamento"
+                                  aria-label="Imprimir fechamento"
+                                >
+                                  <Printer size={14} />
+                                </button>
+                              )}
                               {canReopen && (
                                 <button
                                   type="button"
@@ -713,6 +732,21 @@ function Cash() {
         </>
       )}
 
+      {printing && selectedCash && active && (
+        <Modal
+          title="Imprimir fechamento"
+          subtitle={`${selectedCash.name} · fechado em ${formatDateTime(printing.closed_at)}`}
+          onClose={() => setPrinting(null)}
+        >
+          <PrintClosingForm
+            onCancel={() => setPrinting(null)}
+            onPrint={async format => {
+              await printSessionClosing(active.company, selectedCash, printing.id, format);
+              setPrinting(null);
+            }}
+          />
+        </Modal>
+      )}
     </div>
   );
 }
