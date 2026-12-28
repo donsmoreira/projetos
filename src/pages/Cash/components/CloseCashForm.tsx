@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Printer } from "lucide-react";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import { closeCashSession } from "../../../services/cashSessionService";
@@ -8,6 +9,7 @@ import { formatCurrency } from "../../../utils/currency";
 
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CashSession } from "../../../types/cashSession";
+import type { ClosingDraft } from "../../../services/cashClosingService";
 
 import type { PrintFormat } from "../../../utils/printPage";
 
@@ -20,8 +22,9 @@ type CloseCashFormProps = {
   backofficeAccounts: AccountWithBalance[];
   bankAccounts: AccountWithBalance[];
   onCancel: () => void;
-  /** Papel escolhido para imprimir o fechamento; null = não imprimir */
-  onSaved: (printFormat: PrintFormat | null) => Promise<void> | void;
+  onSaved: () => Promise<void> | void;
+  /** Imprime a conferência do turno, sem fechar o caixa */
+  onPrint: (format: PrintFormat, draft: ClosingDraft) => Promise<void>;
 };
 
 function round(value: number) {
@@ -47,7 +50,8 @@ function CloseCashForm({
   backofficeAccounts,
   bankAccounts,
   onCancel,
-  onSaved
+  onSaved,
+  onPrint
 }: CloseCashFormProps) {
   const expected = cash.balance;
 
@@ -58,7 +62,7 @@ function CloseCashForm({
   const [toBank, setToBank] = useState(0);
   const [bankId, setBankId] = useState(bankAccounts[0]?.id ?? "");
   const [notes, setNotes] = useState("");
-  const [print, setPrint] = useState(true);
+  const [printing, setPrinting] = useState(false);
   const [printFormat, setPrintFormat] = useState<PrintFormat>("80mm");
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -87,12 +91,24 @@ function CloseCashForm({
         bankAccountId: toBank > 0 ? bankId : null,
         notes
       });
-      await onSaved(print ? printFormat : null);
+      await onSaved();
     } catch (error) {
       setConfirming(false);
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível fechar o caixa.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handlePrint() {
+    try {
+      setPrinting(true);
+      setErrorMessage("");
+      await onPrint(printFormat, { counted: touched ? counted : null, toBackoffice, toBank, notes });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Não foi possível imprimir o fechamento.");
+    } finally {
+      setPrinting(false);
     }
   }
 
@@ -263,20 +279,19 @@ function CloseCashForm({
       </div>
 
       <div className="cash-print">
-        <label>
-          <input
-            type="checkbox"
-            checked={print}
-            onChange={event => setPrint(event.target.checked)}
-            disabled={submitting}
-          />
-          Imprimir fechamento
-        </label>
+        <button
+          type="button"
+          className="arc-button arc-button-secondary"
+          onClick={() => void handlePrint()}
+          disabled={printing || submitting}
+        >
+          <Printer size={15} /> {printing ? "Preparando..." : "Imprimir fechamento"}
+        </button>
         <PrintFormatSelect
           id="close-cash-format"
           value={printFormat}
           onChange={setPrintFormat}
-          disabled={!print || submitting}
+          disabled={printing || submitting}
         />
       </div>
 

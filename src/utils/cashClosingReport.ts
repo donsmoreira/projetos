@@ -142,14 +142,16 @@ function drawerLines(session: CashSession, { drawer, other }: Summary) {
     + optional("Contas pagas em dinheiro", drawer.payments)
     + optional("Outras movimentações", other)
     + printLine("Esperado", formatCurrency(session.closing_expected ?? 0), "total")
-    + printLine("Contado", formatCurrency(session.closing_counted ?? 0))
-    + printLine(
-      difference === 0 ? "Diferença" : difference > 0 ? "Diferença (sobra)" : "Diferença (falta)",
-      formatCurrency(difference)
-    )
+    + (session.closing_counted === null
+      ? printLine("Contado", "não informado")
+      : printLine("Contado", formatCurrency(session.closing_counted))
+        + printLine(
+          difference === 0 ? "Diferença" : difference > 0 ? "Diferença (sobra)" : "Diferença (falta)",
+          formatCurrency(difference)
+        ))
     + optional("Enviado para a retaguarda", toCents(session.to_backoffice))
     + optional("Depositado no banco", toCents(session.to_bank))
-    + printLine("Fica no caixa", formatCurrency(session.reserve ?? 0), "total");
+    + (session.reserve === null ? "" : printLine("Fica no caixa", formatCurrency(session.reserve), "total"));
 }
 
 function movementSection(title: string, rows: BankTransaction[], cents: number) {
@@ -226,7 +228,7 @@ function methodDetails({ method, entries, total }: Summary["methods"][number], i
   }`;
 }
 
-/** Fechamento de caixa em HTML, para bobina de 80 mm ou folha A4. */
+/** Fechamento de caixa (ou a conferência antes de fechar) em HTML, para bobina de 80 mm ou folha A4. */
 export function buildCashClosing(closing: CashClosing, format: PrintFormat) {
   const { company, cashName, session, openedBy, closedBy } = closing;
   const summary = summarize(closing);
@@ -254,7 +256,9 @@ export function buildCashClosing(closing: CashClosing, format: PrintFormat) {
   <h2>FECHAMENTO DE CAIXA</h2>
   <p>Caixa: ${escapeHtml(cashName)}</p>
   <p>Abertura: ${formatMoment(session.opened_at)}${openedBy ? ` - ${escapeHtml(openedBy)}` : ""}</p>
-  <p>Fechamento: ${formatMoment(session.closed_at)}${closedBy ? ` - ${escapeHtml(closedBy)}` : ""}</p>
+  ${session.closed_at
+    ? `<p>Fechamento: ${formatMoment(session.closed_at)}${closedBy ? ` - ${escapeHtml(closedBy)}` : ""}</p>`
+    : `<p>Conferência antes de fechar, impressa em ${formatMoment(new Date().toISOString())}</p>`}
   ${session.closing_notes ? `<p>Observação: ${escapeHtml(session.closing_notes)}</p>` : ""}
 </section>
 ${isA4

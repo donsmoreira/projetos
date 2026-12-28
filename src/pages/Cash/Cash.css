@@ -646,19 +646,10 @@
   gap: 10px 14px;
 }
 
-.cash-print label {
-  display: flex;
+.cash-print button {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.cash-print input {
-  width: 16px;
-  height: 16px;
 }
 
 .cash-print select {
