@@ -17,3 +17,74 @@
     width: 100%;
   }
 }
+
+/* Taxas dentro do grid */
+.card-machine-rate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 2px 0;
+
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Lista opcional de taxas no cadastro da máquina */
+.machine-rates {
+  display: grid;
+  gap: 12px;
+
+  padding-top: 14px;
+
+  border-top: 1px solid var(--border);
+}
+
+.machine-rates-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.machine-rates-header > div {
+  display: grid;
+  gap: 2px;
+}
+
+.machine-rates-header .arc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.machine-rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 80px 80px 100px auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.machine-rate .cash-icon-button {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .machine-rates-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .machine-rate {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    padding-bottom: 12px;
+
+    border-bottom: 1px solid var(--border);
+  }
+
+  .machine-rate-brand {
+    grid-column: 1 / -1;
+  }
+}

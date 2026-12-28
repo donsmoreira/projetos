@@ -1,15 +1,24 @@
-/** Máquina de cartão de uma bandeira: banco que recebe, taxas (em %) e prazos (em dias) */
+export type CardKind = "debito" | "credito";
+
+/** Taxa opcional da máquina. Ex.: Visa, crédito, de 1x a 3x, 2,99% */
+export interface CardMachineRate {
+  /** "" = todas as bandeiras */
+  brand: string;
+  kind: CardKind;
+  from: number;
+  to: number;
+  rate: number;
+}
+
+/** Máquina de cartão: banco que recebe, prazos (em dias) e taxas opcionais */
 export interface CardMachineData {
   name: string;
-  brand: string;
   bankAccountId: string;
   /** Centro de lucros das vendas nesta máquina ("" = sem) */
   profitCenterId: string;
-  debitRate: number;
   debitDays: number;
-  creditRate: number;
-  creditInstallmentRate: number;
   creditDays: number;
+  rates: CardMachineRate[];
 }
 
 export interface CardMachine extends CardMachineData {

@@ -16,6 +16,7 @@ import type { BusinessDimension } from "../../types/businessDimension";
 import type { CardMachine } from "../../types/cardMachine";
 import { formatAccountLabel } from "../../utils/bank";
 import { dimensionOptions } from "../../utils/businessDimensions";
+import { formatRate, rateKindLabel } from "../../utils/cardMachine";
 import { dimensionMatcher } from "../../utils/entryFilters";
 
 import CardMachineForm from "./components/CardMachineForm";
@@ -32,6 +33,8 @@ type PageData = {
 type ModalState = { machine: CardMachine | null } | null;
 
 const EMPTY: PageData = { machines: [], bankAccounts: [], dimensions: [] };
+/** O grid mostra as primeiras taxas; o resto aparece ao editar */
+const VISIBLE_RATES = 4;
 const NO_FILTERS = { name: "", bank: "", brand: "", center: "" };
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -40,10 +43,6 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 function normalize(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-}
-
-function formatRate(rate: number) {
-  return `${rate.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 }
 
 function formatDays(days: number) {
@@ -60,7 +59,7 @@ async function fetchData(): Promise<PageData> {
   return { machines, bankAccounts, dimensions };
 }
 
-/** Máquinas de cartão: banco que recebe, bandeira, centro de lucros, taxas e prazos. */
+/** Máquinas de cartão: banco que recebe, centro de lucros, prazos e taxas opcionais por bandeira. */
 function CardMachines() {
   const permissions = usePermissions("contas_bancarias");
 
@@ -96,7 +95,7 @@ function CardMachines() {
     return data.machines.filter(machine =>
       (!term || normalize(machine.name).includes(term)) &&
       (!bank || machine.bankAccountId === bank) &&
-      (!brand || machine.brand === brand) &&
+      (!brand || machine.rates.some(rate => rate.brand === brand || rate.brand === "")) &&
       matchesCenter(machine.profitCenterId)
     );
   }, [data, filters.applied]);
@@ -111,7 +110,7 @@ function CardMachines() {
 
   async function handleDelete(machine: CardMachine) {
     const confirmed = await appConfirm(
-      `Tem certeza que deseja excluir a máquina "${machine.name}" (${machine.brand})? As vendas já feitas continuam como estão.`,
+      `Tem certeza que deseja excluir a máquina "${machine.name}"? As vendas já feitas continuam como estão.`,
       { title: "Excluir", confirmLabel: "Sim", cancelLabel: "Não", tone: "danger" }
     );
 
@@ -132,7 +131,7 @@ function CardMachines() {
       <section className="cash-header">
         <div>
           <h2>Máquinas de Cartão</h2>
-          <p>Banco que recebe, bandeira, taxas e prazos de cada máquina. A venda no cartão do Caixa usa estes dados.</p>
+          <p>Banco que recebe, prazos e taxas de cada máquina. A venda no cartão do Caixa usa estes dados.</p>
         </div>
 
         {permissions.canCreate && (
@@ -204,12 +203,10 @@ function CardMachines() {
             <thead>
               <tr>
                 <th>Máquina</th>
-                <th>Bandeira</th>
                 <th>Banco que recebe</th>
                 <th>Centro de lucros</th>
-                <th className="is-number">Débito</th>
-                <th className="is-number">Crédito à vista</th>
-                <th className="is-number">Parcelado</th>
+                <th>Taxas</th>
+                <th>Recebe</th>
                 {hasActions && <th className="cash-table-actions">Ações</th>}
               </tr>
             </thead>
@@ -218,24 +215,23 @@ function CardMachines() {
               {visible.map(machine => (
                 <tr key={machine.id}>
                   <td><strong>{machine.name}</strong></td>
-                  <td>
-                    <span className="cash-register-role">
-                      <BrandIcon brand={machine.brand} /> {machine.brand}
-                    </span>
-                  </td>
                   <td>{formatAccountLabel(accountById.get(machine.bankAccountId)) || "—"}</td>
                   <td>{dimensionById.get(machine.profitCenterId)?.name ?? "—"}</td>
-                  <td className="is-number">
-                    {formatRate(machine.debitRate)}
-                    <small className="cash-table-sub">{formatDays(machine.debitDays)}</small>
+                  <td>
+                    {machine.rates.length === 0 && "Sem taxas"}
+                    {machine.rates.slice(0, VISIBLE_RATES).map(rate => (
+                      <span key={`${rate.brand}-${rate.kind}-${rate.from}`} className="card-machine-rate">
+                        {rate.brand ? <BrandIcon brand={rate.brand} /> : "Todas"} {rateKindLabel(rate)}
+                        <strong>{formatRate(rate.rate)}</strong>
+                      </span>
+                    ))}
+                    {machine.rates.length > VISIBLE_RATES && (
+                      <small className="cash-table-sub">+ {machine.rates.length - VISIBLE_RATES} em Editar</small>
+                    )}
                   </td>
-                  <td className="is-number">
-                    {formatRate(machine.creditRate)}
-                    <small className="cash-table-sub">{formatDays(machine.creditDays)}</small>
-                  </td>
-                  <td className="is-number">
-                    {formatRate(machine.creditInstallmentRate)}
-                    <small className="cash-table-sub">1ª {formatDays(machine.creditDays)}</small>
+                  <td>
+                    <small className="cash-table-sub">Débito {formatDays(machine.debitDays)}</small>
+                    <small className="cash-table-sub">Crédito {formatDays(machine.creditDays)}</small>
                   </td>
                   {hasActions && (
                     <td className="cash-table-actions">
@@ -246,7 +242,7 @@ function CardMachines() {
                             className="cash-icon-button"
                             onClick={() => setModal({ machine })}
                             title="Editar máquina"
-                            aria-label={`Editar ${machine.name} ${machine.brand}`}
+                            aria-label={`Editar ${machine.name}`}
                           >
                             <Pencil size={15} />
                           </button>
@@ -258,7 +254,7 @@ function CardMachines() {
                             className="cash-icon-button cash-icon-danger"
                             onClick={() => void handleDelete(machine)}
                             title="Excluir máquina"
-                            aria-label={`Excluir ${machine.name} ${machine.brand}`}
+                            aria-label={`Excluir ${machine.name}`}
                           >
                             <Trash2 size={15} />
                           </button>
@@ -277,7 +273,7 @@ function CardMachines() {
         <Modal
           title={modal.machine ? "Editar máquina de cartão" : "Nova máquina de cartão"}
           subtitle="As taxas e os prazos valem para as próximas vendas."
-          width={640}
+          width={760}
           onClose={() => setModal(null)}
         >
           <CardMachineForm

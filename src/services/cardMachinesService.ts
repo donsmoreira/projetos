@@ -1,18 +1,19 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
-import type { CardMachine, CardMachineData } from "../types/cardMachine";
+import type { CardMachine, CardMachineData, CardMachineRate } from "../types/cardMachine";
 
 function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
 }
 
+type RateRow = Omit<CardMachineRate, "brand"> & { brand: string | null };
+
 export async function listCardMachines(): Promise<CardMachine[]> {
   const { data, error } = await supabase
     .from("card_machines")
     .select("*")
-    .order("name")
-    .order("brand");
+    .order("name");
 
   if (error) {
     fail(error);
@@ -21,14 +22,17 @@ export async function listCardMachines(): Promise<CardMachine[]> {
   return (data ?? []).map(row => ({
     id: row.id,
     name: row.name,
-    brand: row.brand,
     bankAccountId: row.bank_account_id,
     profitCenterId: row.profit_center_id ?? "",
-    debitRate: Number(row.debit_rate),
     debitDays: Number(row.debit_days),
-    creditRate: Number(row.credit_rate),
-    creditInstallmentRate: Number(row.credit_installment_rate),
-    creditDays: Number(row.credit_days)
+    creditDays: Number(row.credit_days),
+    rates: ((row.rates ?? []) as RateRow[]).map(rate => ({
+      brand: rate.brand ?? "",
+      kind: rate.kind,
+      from: Number(rate.from),
+      to: Number(rate.to),
+      rate: Number(rate.rate)
+    }))
   }));
 }
 
@@ -36,14 +40,11 @@ export async function listCardMachines(): Promise<CardMachine[]> {
 export async function saveCardMachine(id: string | null, machine: CardMachineData): Promise<void> {
   const row = {
     name: machine.name,
-    brand: machine.brand,
     bank_account_id: machine.bankAccountId,
     profit_center_id: machine.profitCenterId || null,
-    debit_rate: machine.debitRate,
     debit_days: machine.debitDays,
-    credit_rate: machine.creditRate,
-    credit_installment_rate: machine.creditInstallmentRate,
-    credit_days: machine.creditDays
+    credit_days: machine.creditDays,
+    rates: machine.rates.map(({ brand, kind, from, to, rate }) => ({ brand: brand || null, kind, from, to, rate }))
   };
 
   const { error } = id

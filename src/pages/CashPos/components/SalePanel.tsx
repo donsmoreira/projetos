@@ -21,6 +21,7 @@ import type { CashSale, CashSaleData, SalePaymentMethod } from "../../../types/c
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
 import { formatAccountLabel } from "../../../utils/bank";
+import { MAX_CARD_INSTALLMENTS, findCardRate } from "../../../utils/cardMachine";
 import { formatCurrency } from "../../../utils/currency";
 import { addMonthsToDate } from "../../../utils/date";
 import { todayISO } from "../../../utils/entryFilters";
@@ -52,7 +53,6 @@ const TABS: { value: PaymentTab; label: string; icon: ReactNode }[] = [
   { value: "crediario", label: "Crediário", icon: <CalendarClock size={20} /> }
 ];
 
-const MAX_CREDIT = 24;
 const MAX_CREDIARIO = 60;
 
 const toCents = (value: number) => Math.round(value * 100);
@@ -128,12 +128,17 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
   const change = toCents(received) - total;
   const canSplit = Math.max(total, 1);
 
-  // Maquininhas que aceitam a bandeira: com uma só, já fica escolhida
-  const brandMachines = machines.filter(machine => machine.brand === brand);
-  const machine = brandMachines.length === 1
-    ? brandMachines[0]
-    : brandMachines.find(option => option.id === machineId);
+  // Com uma máquina só, ela já fica escolhida
+  const machine = machines.length === 1 ? machines[0] : machines.find(option => option.id === machineId);
+  const hasRate = machine && findCardRate(machine, cardKind, brand, cardKind === "credito" ? creditCount : 1);
   const machineBank = bankAccounts.find(account => account.id === machine?.bankAccountId);
+
+  const machineHint = machine && (
+    <small>
+      {machines.length === 1 && `Maquininha ${machine.name} · `}Recebe em {formatAccountLabel(machineBank)}
+      {brand && !hasRate && " · Sem taxa cadastrada para esta venda: entra pelo valor cheio."}
+    </small>
+  );
 
   function touch() {
     setErrorMessage("");
@@ -202,7 +207,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
       return "Escolha a bandeira do cartão.";
     }
 
-    if (tab === "cartao" && brandMachines.length > 1 && !machine) {
+    if (tab === "cartao" && machines.length > 1 && !machine) {
       return "Escolha a maquininha.";
     }
 
@@ -451,18 +456,13 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
                 onChange={value => {
                   touch();
                   setBrand(value);
-                  setMachineId("");
                 }}
               />
-              {brand && brandMachines.length === 0 && (
-                <small>Sem maquininha cadastrada para {brand}: a venda entra sem desconto de taxa.</small>
-              )}
-              {brandMachines.length === 1 && machine && (
-                <small>Maquininha {machine.name} · recebe em {formatAccountLabel(machineBank)}</small>
-              )}
+              {machines.length === 0 && <small>Sem máquina cadastrada: a venda entra pelo valor cheio.</small>}
+              {machines.length === 1 && machineHint}
             </div>
 
-            {brandMachines.length > 1 && (
+            {machines.length > 1 && (
               <div className="pos-field">
                 <label htmlFor="pos-machine">Maquininha</label>
                 <select
@@ -474,11 +474,11 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
                   }}
                 >
                   <option value="">Selecione a maquininha</option>
-                  {brandMachines.map(option => (
+                  {machines.map(option => (
                     <option key={option.id} value={option.id}>{option.name}</option>
                   ))}
                 </select>
-                {machine && <small>Recebe em {formatAccountLabel(machineBank)}</small>}
+                {machineHint}
               </div>
             )}
 
@@ -493,7 +493,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
                     setCreditCount(Number(event.target.value));
                   }}
                 >
-                  {Array.from({ length: MAX_CREDIT }, (_, index) => index + 1).map(count => (
+                  {Array.from({ length: MAX_CARD_INSTALLMENTS }, (_, index) => index + 1).map(count => (
                     <option key={count} value={count}>
                       {total > 0 ? installmentLabel(canSplit, count) : `${count}x`}
                     </option>

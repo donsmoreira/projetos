@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-import BrandSelect from "../../../components/BrandSelect/BrandSelect";
 import BusinessDimensionSelect from "../../../components/BusinessDimensionSelect/BusinessDimensionSelect";
-import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import { saveCardMachine } from "../../../services/cardMachinesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CardMachine, CardMachineData } from "../../../types/cardMachine";
 import { formatAccountLabel } from "../../../utils/bank";
+
+import MachineRates from "./MachineRates";
+import type { RateRow } from "./MachineRates";
 
 type CardMachineFormProps = {
   /** Vazio: máquina nova */
@@ -17,19 +18,17 @@ type CardMachineFormProps = {
   onSaved: () => Promise<void> | void;
 };
 
-/** Nome, banco, bandeira, centro de lucros, taxas e prazos da máquina. Vale para as próximas vendas. */
+/** Nome, banco, centro de lucros, prazos e, se quiser, as taxas por bandeira. Vale para as próximas vendas. */
 function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachineFormProps) {
   const [form, setForm] = useState<CardMachineData>(() => machine ?? {
     name: "",
-    brand: "",
     bankAccountId: bankAccounts.length === 1 ? bankAccounts[0].id : "",
     profitCenterId: "",
-    debitRate: 0,
     debitDays: 1,
-    creditRate: 0,
-    creditInstallmentRate: 0,
-    creditDays: 30
+    creditDays: 30,
+    rates: []
   });
+  const [rates, setRates] = useState<RateRow[]>(() => form.rates.map(rate => ({ ...rate, key: crypto.randomUUID() })));
   const [debitDays, setDebitDays] = useState(String(form.debitDays));
   const [creditDays, setCreditDays] = useState(String(form.creditDays));
   const [submitting, setSubmitting] = useState(false);
@@ -57,13 +56,18 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
       return;
     }
 
-    if (!form.brand) {
-      setErrorMessage("Escolha a bandeira do cartão.");
+    const badRate = rates.findIndex(({ rate }) => rate <= 0 || rate >= 100);
+
+    if (badRate >= 0) {
+      setErrorMessage(`Digite a porcentagem da taxa ${badRate + 1} (até 99,99%) ou tire a linha.`);
       return;
     }
 
-    if ([form.debitRate, form.creditRate, form.creditInstallmentRate].some(rate => rate < 0 || rate >= 100)) {
-      setErrorMessage("As taxas precisam ficar entre 0 e 99,99%.");
+    const repeated = rates.findIndex((rate, index) => rates.slice(0, index).some(other =>
+      other.brand === rate.brand && other.kind === rate.kind && rate.from <= other.to && rate.to >= other.from));
+
+    if (repeated >= 0) {
+      setErrorMessage(`A taxa ${repeated + 1} repete a bandeira e as parcelas de outra linha.`);
       return;
     }
 
@@ -81,7 +85,8 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
         ...form,
         name: form.name.trim(),
         debitDays: days[0],
-        creditDays: days[1]
+        creditDays: days[1],
+        rates
       });
       await onSaved();
     } catch (error) {
@@ -120,11 +125,7 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
             ))}
           </select>
         </div>
-        <div className="arc-field">
-          <span className="arc-field-label">Bandeira</span>
-          <BrandSelect value={form.brand} onChange={brand => setField("brand", brand)} />
-        </div>
-        <div className="arc-field">
+        <div className="arc-field arc-field-full">
           <label htmlFor="machine-center">Centro de lucros (opcional)</label>
           <BusinessDimensionSelect
             id="machine-center"
@@ -132,13 +133,6 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
             value={form.profitCenterId}
             onChange={id => setField("profitCenterId", id)}
           />
-        </div>
-        <small className="arc-hint arc-field-full">
-          Taxas e prazos abaixo são desta bandeira. Para outra bandeira na mesma máquina, faça outro cadastro.
-        </small>
-        <div className="arc-field">
-          <label htmlFor="machine-debit-rate">Taxa do débito (%)</label>
-          <CurrencyInput id="machine-debit-rate" value={form.debitRate} onChange={value => setField("debitRate", value)} />
         </div>
         <div className="arc-field">
           <label htmlFor="machine-debit-days">Débito: recebe em quantos dias</label>
@@ -152,18 +146,6 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
               setDebitDays(event.target.value);
               setErrorMessage("");
             }}
-          />
-        </div>
-        <div className="arc-field">
-          <label htmlFor="machine-credit-rate">Taxa do crédito à vista (%)</label>
-          <CurrencyInput id="machine-credit-rate" value={form.creditRate} onChange={value => setField("creditRate", value)} />
-        </div>
-        <div className="arc-field">
-          <label htmlFor="machine-installment-rate">Taxa do crédito parcelado (%)</label>
-          <CurrencyInput
-            id="machine-installment-rate"
-            value={form.creditInstallmentRate}
-            onChange={value => setField("creditInstallmentRate", value)}
           />
         </div>
         <div className="arc-field">
@@ -182,6 +164,14 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
           <small className="arc-hint">As outras parcelas entram de 30 em 30 dias.</small>
         </div>
       </div>
+
+      <MachineRates
+        rows={rates}
+        onChange={rows => {
+          setRates(rows);
+          setErrorMessage("");
+        }}
+      />
 
       {errorMessage && <div className="arc-form-error" role="alert">{errorMessage}</div>}
 

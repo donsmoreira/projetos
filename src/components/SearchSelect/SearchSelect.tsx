@@ -39,6 +39,7 @@ function SearchSelect({
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLLIElement>(null);
 
   const [open, setOpen] = useState(false);
@@ -70,6 +71,13 @@ function SearchSelect({
       activeRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [open, active]);
+
+  // Perto do fim de uma janela: rola até a lista aparecer inteira
+  useEffect(() => {
+    if (open) {
+      popupRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [open]);
 
   function toggle() {
     setSearch("");
@@ -124,7 +132,7 @@ function SearchSelect({
       </button>
 
       {open && (
-        <div className="search-select-popup">
+        <div className="search-select-popup" ref={popupRef}>
           <input
             type="text"
             autoFocus
