@@ -606,46 +606,26 @@
 }
 
 .report-pie-layout {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   align-items: center;
 }
 
 .report-pie-chart {
+  padding-right: 0;
+  padding-left: 0;
+
+  min-width: 0;
+  flex: 3 1 min(100%, 380px);
+
   min-height: 320px;
 }
 
-.report-pie-center {
-  position: absolute;
-  inset: 0;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-
-  pointer-events: none;
-}
-
-.report-pie-center span {
-  color: var(--text-muted);
-
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.report-pie-center strong {
-  color: var(--text);
-
-  font-family: var(--font-display);
-  font-size: 18px;
-}
-
 .report-pie-legend {
+  min-width: 0;
+  flex: 2 1 min(100%, 300px);
+
   display: flex;
   flex-direction: column;
 
@@ -670,6 +650,11 @@
 
 .report-pie-legend li:last-child {
   border-bottom: none;
+}
+
+.report-pie-legend-total {
+  background: var(--surface-alt);
+  font-weight: 700;
 }
 
 .report-pie-legend-name {
@@ -698,10 +683,6 @@
 }
 
 @media (max-width: 860px) {
-  .report-pie-layout {
-    grid-template-columns: 1fr;
-  }
-
   .report-view-tabs button {
     flex: 1 1 40%;
   }

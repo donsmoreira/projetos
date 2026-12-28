@@ -491,6 +491,80 @@ export function buildPieSlices(
   }));
 }
 
+export type PieCallout = {
+  /** Pontos do risco: dentro da fatia, na borda, na altura do texto e no texto */
+  points: [number, number][];
+  textX: number;
+  textY: number;
+  side: "esquerda" | "direita";
+};
+
+/** Altura de cada texto da pizza (nome + valor) */
+const CALLOUT_HEIGHT = 34;
+
+/**
+ * Onde fica o risco e o texto de cada fatia. As fatias começam na direita e
+ * giram no sentido anti-horário. Textos do mesmo lado são afastados para não encostar.
+ */
+export function layoutPieCallouts(
+  values: number[],
+  { cx, cy, radius, reach, height }: {
+    cx: number;
+    cy: number;
+    radius: number;
+    /** Distância da borda da pizza até o texto */
+    reach: number;
+    height: number;
+  }
+): PieCallout[] {
+  const total = values.reduce((sum, value) => sum + value, 0);
+  let before = 0;
+
+  const items = values.map(value => {
+    const angle = ((before + value / 2) / total) * 2 * Math.PI;
+    before += value;
+
+    const direction = Math.cos(angle) >= 0 ? 1 : -1;
+    const at = (distance: number): [number, number] =>
+      [cx + distance * Math.cos(angle), cy - distance * Math.sin(angle)];
+
+    return { direction, at, textY: at(radius + 10)[1] };
+  });
+
+  for (const direction of [1, -1]) {
+    const column = items
+      .filter(item => item.direction === direction)
+      .sort((a, b) => a.textY - b.textY);
+
+    // Desce cada texto que encosta no de cima; depois sobe os que passaram do fim
+    let limit = CALLOUT_HEIGHT / 2;
+
+    for (const item of column) {
+      item.textY = Math.max(item.textY, limit);
+      limit = item.textY + CALLOUT_HEIGHT;
+    }
+
+    limit = height - CALLOUT_HEIGHT / 2;
+
+    for (const item of column.reverse()) {
+      item.textY = Math.min(item.textY, limit);
+      limit = item.textY - CALLOUT_HEIGHT;
+    }
+  }
+
+  return items.map(({ direction, at, textY }) => ({
+    points: [
+      at(radius * 0.8),
+      at(radius + 8),
+      [cx + direction * (radius + reach * 0.55), textY],
+      [cx + direction * (radius + reach - 4), textY]
+    ],
+    textX: cx + direction * (radius + reach),
+    textY,
+    side: direction === 1 ? "direita" : "esquerda"
+  }));
+}
+
 /**
  * Atalhos de período a partir de uma data de referência (hoje).
  */

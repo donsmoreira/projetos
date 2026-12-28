@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import {
   Bar,
   BarChart,
@@ -15,6 +17,7 @@ import {
 } from "recharts";
 
 import type {
+  PieLabelRenderProps,
   TooltipContentProps,
   TooltipValueType
 } from "recharts";
@@ -26,6 +29,8 @@ import {
 } from "../../../constants/chartPalette";
 
 import { formatCurrency } from "../../../utils/currency";
+
+import { layoutPieCallouts } from "../../../utils/reportCharts";
 
 import type {
   GroupedBar,
@@ -375,17 +380,70 @@ type PieReportProps = {
   colorFor: (key: string, index: number) => string;
 };
 
-/** Infográfico de pizza: quanto cada parte representa do total. */
+const PIE_HEIGHT = 340;
+
+/** Infográfico de pizza: quanto cada parte representa do total, com um risco até o nome e o valor. */
 export function PieReport({
   slices,
   colorFor
 }: PieReportProps) {
+  const [width, setWidth] = useState(500);
+
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+  // Sobra espaço dos dois lados para os textos, também no celular
+  const compact = width < 380;
+  const reach = compact ? 16 : 37;
+  const radius = Math.max(36, Math.min(115, width / 2 - reach - (compact ? 66 : 125)));
+  const maxLetters = Math.max(8, Math.floor((width / 2 - radius - reach) / (compact ? 5.4 : 6.3)));
+
+  function renderCallout({ cx, cy, index }: PieLabelRenderProps) {
+    const slice = slices[index ?? 0];
+    const callout = layoutPieCallouts(
+      slices.map(item => item.value),
+      { cx: Number(cx), cy: Number(cy), radius, reach, height: PIE_HEIGHT }
+    )[index ?? 0];
+
+    const name = slice.name.length > maxLetters
+      ? `${slice.name.slice(0, maxLetters - 2).trimEnd()}…`
+      : slice.name;
+
+    return (
+      <g pointerEvents="none">
+        <polyline
+          points={callout.points.map(point => point.join(",")).join(" ")}
+          fill="none"
+          stroke={CHART_COLORS.tick}
+          strokeWidth={1.5}
+        />
+        <circle
+          cx={callout.points[0][0]}
+          cy={callout.points[0][1]}
+          r={2.5}
+          fill={CHART_COLORS.tick}
+        />
+        <text
+          x={callout.textX}
+          textAnchor={callout.side === "direita" ? "start" : "end"}
+          fill="var(--text)"
+          fontSize={compact ? 10 : 12}
+        >
+          <tspan x={callout.textX} y={callout.textY - 3}>{name}</tspan>
+          <tspan x={callout.textX} y={callout.textY + 12} fontWeight={700}>
+            {formatCurrency(slice.value)}
+          </tspan>
+        </text>
+      </g>
+    );
+  }
 
   return (
     <div className="report-pie-layout">
       <div className="report-chart-box report-pie-chart">
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer
+          width="100%"
+          height={PIE_HEIGHT}
+          onResize={newWidth => setWidth(newWidth)}
+        >
           <PieChart>
             <Tooltip content={PieTooltip} />
 
@@ -393,12 +451,12 @@ export function PieReport({
               data={slices}
               dataKey="value"
               nameKey="name"
-              innerRadius="58%"
-              outerRadius="92%"
-              paddingAngle={slices.length > 1 ? 1 : 0}
+              outerRadius={radius}
               stroke={slices.length > 1 ? CHART_COLORS.surface : "none"}
               strokeWidth={slices.length > 1 ? 2 : 0}
               isAnimationActive={false}
+              label={renderCallout}
+              labelLine={false}
             >
               {slices.map((slice, index) => (
                 <Cell
@@ -409,11 +467,6 @@ export function PieReport({
             </Pie>
           </PieChart>
         </ResponsiveContainer>
-
-        <div className="report-pie-center">
-          <span>Total</span>
-          <strong>{formatCurrency(total)}</strong>
-        </div>
       </div>
 
       <ul className="report-pie-legend">
@@ -430,6 +483,10 @@ export function PieReport({
             <b>{formatCurrency(slice.value)}</b>
           </li>
         ))}
+        <li className="report-pie-legend-total">
+          <span className="report-pie-legend-name">Total</span>
+          <b>{formatCurrency(total)}</b>
+        </li>
       </ul>
     </div>
   );

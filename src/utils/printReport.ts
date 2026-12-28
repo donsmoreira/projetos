@@ -27,7 +27,7 @@ export type ReportDocument = {
 const REPORT_STYLE = `
   :root {
     --chart-grid: #dddddd; --chart-axis: #999999; --chart-tick: #333333;
-    --chart-surface: #ffffff; --chart-cursor: transparent;
+    --chart-surface: #ffffff; --chart-cursor: transparent; --text: #000000;
   }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   td { overflow-wrap: break-word; }
@@ -38,7 +38,7 @@ const REPORT_STYLE = `
   .summary { display: flex; gap: 10mm; }
   .summary strong { display: block; font-size: 13px; }
   .chart svg { display: block; width: 100%; height: auto; max-height: 150mm; }
-  .chart.pie svg { max-height: 80mm; }
+  .chart.pie svg { max-height: 90mm; }
   .legend { display: flex; justify-content: center; gap: 6mm; }
   .swatch { display: inline-block; width: 3mm; height: 3mm; margin-right: 1.5mm; }
   .legend + svg, table { margin-top: 2mm; }
