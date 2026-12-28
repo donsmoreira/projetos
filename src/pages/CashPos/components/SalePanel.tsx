@@ -53,6 +53,9 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
   const [errorMessage, setErrorMessage] = useState("");
   const [finished, setFinished] = useState<CashSale | null>(null);
 
+  // Clique duplo: a segunda chamada para aqui, sem imprimir de novo
+  const sending = useRef(false);
+
   // Código da tentativa: a mesma venda enviada de novo não duplica
   const attempt = useRef<{ payload: string; id: string } | null>(null);
 
@@ -185,7 +188,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (submitting) {
+    if (sending.current) {
       return;
     }
 
@@ -212,6 +215,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
     }
 
     try {
+      sending.current = true;
       setSubmitting(true);
       setErrorMessage("");
       const sale = await createCashSale(attempt.current.id, data);
@@ -222,6 +226,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível finalizar a venda.");
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
 
