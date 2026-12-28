@@ -109,6 +109,9 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
   const [crediarioCount, setCrediarioCount] = useState(1);
   const [firstDue, setFirstDue] = useState(() => addMonthsToDate(todayISO(), 1));
 
+  // Muda a cada venda: os campos de valor recomeçam vazios, mesmo finalizando com Enter
+  const [round, setRound] = useState(0);
+
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [finished, setFinished] = useState<CashSale | null>(null);
@@ -174,6 +177,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
   }
 
   function resetSale() {
+    setRound(current => current + 1);
     setCart([]);
     setClientId("");
     setDiscount(0);
@@ -377,6 +381,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
         <div className="pos-discount">
           <label htmlFor="pos-discount">Desconto (R$)</label>
           <CurrencyInput
+            key={`desconto-${round}`}
             id="pos-discount"
             value={discount}
             onChange={value => {
@@ -414,6 +419,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
             <div className="pos-field">
               <label htmlFor="pos-received">Valor recebido (R$)</label>
               <CurrencyInput
+                key={`recebido-${round}`}
                 id="pos-received"
                 value={received}
                 onChange={value => {
