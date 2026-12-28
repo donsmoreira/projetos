@@ -1,0 +1,12 @@
+.card-brand {
+  width: 30px;
+  height: 19px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  object-fit: contain;
+}

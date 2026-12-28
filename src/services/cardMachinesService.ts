@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
-import type { CardMachine, CardMachineData } from "../types/cashSale";
+import type { CardMachine, CardMachineData } from "../types/cardMachine";
 
 function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
@@ -23,6 +23,7 @@ export async function listCardMachines(): Promise<CardMachine[]> {
     name: row.name,
     brand: row.brand,
     bankAccountId: row.bank_account_id,
+    profitCenterId: row.profit_center_id ?? "",
     debitRate: Number(row.debit_rate),
     debitDays: Number(row.debit_days),
     creditRate: Number(row.credit_rate),
@@ -37,6 +38,7 @@ export async function saveCardMachine(id: string | null, machine: CardMachineDat
     name: machine.name,
     brand: machine.brand,
     bank_account_id: machine.bankAccountId,
+    profit_center_id: machine.profitCenterId || null,
     debit_rate: machine.debitRate,
     debit_days: machine.debitDays,
     credit_rate: machine.creditRate,

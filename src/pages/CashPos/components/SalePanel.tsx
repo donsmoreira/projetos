@@ -11,11 +11,13 @@ import {
   Trash2
 } from "lucide-react";
 
+import BrandSelect from "../../../components/BrandSelect/BrandSelect";
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import SearchSelect from "../../../components/SearchSelect/SearchSelect";
 import { createCashSale } from "../../../services/cashSalesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
-import type { CardMachine, CashSale, CashSaleData, SalePaymentMethod } from "../../../types/cashSale";
+import type { CardMachine } from "../../../types/cardMachine";
+import type { CashSale, CashSaleData, SalePaymentMethod } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
 import { formatAccountLabel } from "../../../utils/bank";
@@ -23,7 +25,6 @@ import { formatCurrency } from "../../../utils/currency";
 import { addMonthsToDate } from "../../../utils/date";
 import { todayISO } from "../../../utils/entryFilters";
 
-import BrandSelect from "./BrandSelect";
 import PixIcon from "./PixIcon";
 import ServiceSearch from "./ServiceSearch";
 

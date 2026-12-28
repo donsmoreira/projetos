@@ -54,19 +54,3 @@ export interface CashSaleData {
   installments: number;
   firstDueDate: string | null;
 }
-
-/** Maquininha de uma bandeira: banco que recebe, taxas (em %) e prazos (em dias) */
-export interface CardMachineData {
-  name: string;
-  brand: string;
-  bankAccountId: string;
-  debitRate: number;
-  debitDays: number;
-  creditRate: number;
-  creditInstallmentRate: number;
-  creditDays: number;
-}
-
-export interface CardMachine extends CardMachineData {
-  id: string;
-}

@@ -1,0 +1,19 @@
+/* Busca, três filtros e o botão numa linha só */
+.card-machine-filters .cash-register-search {
+  min-width: 180px;
+}
+
+.card-machine-filters > select {
+  width: 215px;
+}
+
+.card-machine-brand-filter {
+  width: 185px;
+}
+
+@media (max-width: 640px) {
+  .card-machine-filters > select,
+  .card-machine-brand-filter {
+    width: 100%;
+  }
+}

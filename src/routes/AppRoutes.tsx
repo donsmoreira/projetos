@@ -25,6 +25,7 @@ import ServiceInvoices from "../pages/ServiceInvoices/ServiceInvoices";
 import Payables from "../pages/Payables/Payables";
 import Receivables from "../pages/Receivables/Receivables";
 import CreditCards from "../pages/CreditCards/CreditCards";
+import CardMachines from "../pages/CardMachines/CardMachines";
 import Reports from "../pages/Reports/Reports";
 import CashBreaks from "../pages/CashBreaks/CashBreaks";
 import ManagementAccounts from "../pages/ManagementAccounts/ManagementAccounts";
@@ -140,6 +141,11 @@ function AppRoutes() {
             <Route
               path="cartoes"
               element={<ModuleRoute module="cartoes"><CreditCards /></ModuleRoute>}
+            />
+
+            <Route
+              path="maquinas-de-cartao"
+              element={<ModuleRoute module="contas_bancarias"><CardMachines /></ModuleRoute>}
             />
 
             <Route

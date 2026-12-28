@@ -122,7 +122,7 @@ export function countActiveFilters(filters: EntryFiltersState) {
 }
 
 /** Confere centro/unidade: o item escolhido vale junto com os subitens dele */
-function dimensionMatcher(choice: string, dimensions: TreeItem[]): (id: string | null | undefined) => boolean {
+export function dimensionMatcher(choice: string, dimensions: TreeItem[]): (id: string | null | undefined) => boolean {
   if (!choice) return () => true;
   if (choice === "sem") return id => !id;
 

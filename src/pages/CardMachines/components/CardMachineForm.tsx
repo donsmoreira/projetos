@@ -1,28 +1,29 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import BrandSelect from "../../../components/BrandSelect/BrandSelect";
+import BusinessDimensionSelect from "../../../components/BusinessDimensionSelect/BusinessDimensionSelect";
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import { saveCardMachine } from "../../../services/cardMachinesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
-import type { CardMachine, CardMachineData } from "../../../types/cashSale";
+import type { CardMachine, CardMachineData } from "../../../types/cardMachine";
 import { formatAccountLabel } from "../../../utils/bank";
 
-import BrandSelect from "./BrandSelect";
-
 type CardMachineFormProps = {
-  /** Vazio: maquininha nova */
+  /** Vazio: máquina nova */
   machine: CardMachine | null;
   bankAccounts: AccountWithBalance[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
 };
 
-/** Nome, banco, bandeira, taxas e prazos da maquininha. Vale para as próximas vendas. */
+/** Nome, banco, bandeira, centro de lucros, taxas e prazos da máquina. Vale para as próximas vendas. */
 function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachineFormProps) {
   const [form, setForm] = useState<CardMachineData>(() => machine ?? {
     name: "",
     brand: "",
     bankAccountId: bankAccounts.length === 1 ? bankAccounts[0].id : "",
+    profitCenterId: "",
     debitRate: 0,
     debitDays: 1,
     creditRate: 0,
@@ -47,12 +48,12 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
     }
 
     if (!form.name.trim()) {
-      setErrorMessage("Digite o nome da maquininha.");
+      setErrorMessage("Digite o nome da máquina.");
       return;
     }
 
     if (!form.bankAccountId) {
-      setErrorMessage("Escolha o banco que recebe desta maquininha.");
+      setErrorMessage("Escolha o banco que recebe desta máquina.");
       return;
     }
 
@@ -93,7 +94,7 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
     <form className="arc-form" onSubmit={handleSubmit}>
       <div className="arc-form-grid">
         <div className="arc-field">
-          <label htmlFor="machine-name">Nome da maquininha</label>
+          <label htmlFor="machine-name">Nome da máquina</label>
           <input
             id="machine-name"
             type="text"
@@ -119,13 +120,22 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
             ))}
           </select>
         </div>
-        <div className="arc-field arc-field-full">
+        <div className="arc-field">
           <span className="arc-field-label">Bandeira</span>
           <BrandSelect value={form.brand} onChange={brand => setField("brand", brand)} />
-          <small className="arc-hint">
-            Taxas e prazos abaixo são desta bandeira. Para outra bandeira na mesma máquina, faça outro cadastro.
-          </small>
         </div>
+        <div className="arc-field">
+          <label htmlFor="machine-center">Centro de lucros (opcional)</label>
+          <BusinessDimensionSelect
+            id="machine-center"
+            kind="centro_lucro"
+            value={form.profitCenterId}
+            onChange={id => setField("profitCenterId", id)}
+          />
+        </div>
+        <small className="arc-hint arc-field-full">
+          Taxas e prazos abaixo são desta bandeira. Para outra bandeira na mesma máquina, faça outro cadastro.
+        </small>
         <div className="arc-field">
           <label htmlFor="machine-debit-rate">Taxa do débito (%)</label>
           <CurrencyInput id="machine-debit-rate" value={form.debitRate} onChange={value => setField("debitRate", value)} />
@@ -177,7 +187,7 @@ function CardMachineForm({ machine, bankAccounts, onCancel, onSaved }: CardMachi
 
       <div className="arc-form-actions">
         <button type="button" className="arc-button arc-button-secondary" onClick={onCancel} disabled={submitting}>
-          Voltar
+          Cancelar
         </button>
         <button type="submit" className="arc-button arc-button-primary" disabled={submitting}>
           {submitting ? "Salvando..." : "Salvar"}

@@ -50,7 +50,7 @@
   min-height: 38px;
 }
 
-/* Seis botões numa linha só */
+/* Todos os botões numa linha só */
 .pos-actions .cash-action {
   padding: 0 8px;
   gap: 4px;
@@ -348,60 +348,6 @@
   background: var(--primary-soft);
   color: var(--text);
   font-weight: 700;
-}
-
-.pos-brand {
-  width: 30px;
-  height: 19px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  flex-shrink: 0;
-
-  object-fit: contain;
-}
-
-/* Cadastro de maquininhas */
-.pos-machines {
-  margin: 0;
-  padding: 0;
-
-  list-style: none;
-}
-
-.pos-machines li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-
-  padding: 10px 0;
-
-  border-bottom: 1px solid var(--border);
-
-  color: var(--text);
-  font-size: 13px;
-}
-
-.pos-machine-name {
-  min-width: 0;
-  flex: 1;
-
-  overflow-wrap: anywhere;
-}
-
-.pos-machine-name small {
-  display: block;
-  color: var(--text-light);
-  font-size: 12px;
-}
-
-.pos-machine-new {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
 }
 
 .pos-installments {

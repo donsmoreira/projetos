@@ -1,9 +1,12 @@
 -- =========================================================================
--- CAIXA (PDV): cadastro de maquininhas de cartão
+-- MÁQUINAS DE CARTÃO (menu Gestão Bancária), usadas na venda do Caixa
 --
---   * Cada cadastro tem nome, banco que recebe, bandeira, taxas e prazos.
+--   * Cada cadastro tem nome, banco que recebe, bandeira, centro de lucros
+--     (opcional), taxas e prazos.
 --     A mesma máquina com outra bandeira é outro cadastro (a taxa muda).
---   * Na venda no cartão, a taxa, o prazo e o banco vêm da maquininha.
+--   * Na venda no cartão, a taxa, o prazo, o banco e o centro de lucros vêm
+--     da maquininha.
+--   * Permissão: a mesma do Controle Bancário. O Caixa só consulta.
 --
 -- Rode DEPOIS de 20261229_bandeira_no_debito.sql.
 -- Como rodar: Supabase > SQL Editor > New query > colar tudo > Run.
@@ -31,6 +34,9 @@ create table if not exists public.card_machines (
   updated_at timestamptz not null default now()
 );
 
+alter table public.card_machines
+  add column if not exists profit_center_id uuid references public.business_dimensions (id);
+
 create unique index if not exists card_machines_name_brand_uidx
   on public.card_machines (company_id, lower(name), brand);
 create index if not exists card_machines_bank_idx on public.card_machines (bank_account_id);
@@ -48,18 +54,18 @@ create policy card_machines_select on public.card_machines
 drop policy if exists card_machines_insert on public.card_machines;
 create policy card_machines_insert on public.card_machines
   for insert to authenticated
-  with check (company_id = (select public.current_company_id()) and public.has_module_permission('caixa', 'update'));
+  with check (company_id = (select public.current_company_id()) and public.has_module_permission('contas_bancarias', 'create'));
 
 drop policy if exists card_machines_update on public.card_machines;
 create policy card_machines_update on public.card_machines
   for update to authenticated
-  using (company_id = (select public.current_company_id()) and public.has_module_permission('caixa', 'update'))
-  with check (company_id = (select public.current_company_id()) and public.has_module_permission('caixa', 'update'));
+  using (company_id = (select public.current_company_id()) and public.has_module_permission('contas_bancarias', 'update'))
+  with check (company_id = (select public.current_company_id()) and public.has_module_permission('contas_bancarias', 'update'));
 
 drop policy if exists card_machines_delete on public.card_machines;
 create policy card_machines_delete on public.card_machines
   for delete to authenticated
-  using (company_id = (select public.current_company_id()) and public.has_module_permission('caixa', 'delete'));
+  using (company_id = (select public.current_company_id()) and public.has_module_permission('contas_bancarias', 'delete'));
 
 ---------------------------------------------------------------------------
 -- 2) REGRAS E REGISTRO DE ATIVIDADES
@@ -80,6 +86,10 @@ begin
      where id = new.bank_account_id and company_id = new.company_id and account_type = 'banco'
   ) then
     raise exception 'Escolha a conta bancária que recebe desta maquininha.';
+  end if;
+
+  if tg_op = 'INSERT' or new.profit_center_id is distinct from old.profit_center_id then
+    perform public.check_business_dimension(new.profit_center_id, new.company_id, 'centro_lucro', 'Centro de lucros', true);
   end if;
 
   if exists (
@@ -134,7 +144,7 @@ begin
   end if;
 
   perform public.audit_write(
-    r.company_id, 'Caixa',
+    r.company_id, 'Máquinas de cartão',
     case tg_op when 'INSERT' then 'cadastrou' when 'DELETE' then 'excluiu' else 'alterou' end,
     case tg_op
       when 'INSERT' then 'Cadastrou a maquininha ' || v_name
@@ -225,6 +235,7 @@ declare
   v_label text;
   v_method text;
   v_receivable uuid;
+  v_center uuid;
 begin
   if company is null then
     raise exception 'Abra uma empresa primeiro.';
@@ -392,6 +403,9 @@ begin
     end if;
 
     if machine.id is not null then
+      -- Centro inativado depois do cadastro: a venda sai sem centro, em vez de travar
+      select id into v_center from public.business_dimensions where id = machine.profit_center_id and active;
+
       cfg.debit_rate := machine.debit_rate;
       cfg.debit_days := machine.debit_days;
       cfg.credit_rate := machine.credit_rate;
@@ -489,13 +503,13 @@ begin
 
     insert into public.receivables (
       user_id, company_id, client_id, sale_id, description, document_number, category, management_account_id,
-      original_value, interest, penalty, issue_date, due_date, notes, status,
+      profit_center_id, original_value, interest, penalty, issue_date, due_date, notes, status,
       installment_group_id, installment_index, installment_count
     ) values (
       auth.uid(), company, p_client_id, v_sale,
       v_label || case when v_count > 1 then ' (' || i || '/' || v_count || ')' else '' end,
       'VENDA-' || v_number, v_category, v_account,
-      v_value, 0, 0, v_today, v_due,
+      v_center, v_value, 0, 0, v_today, v_due,
       nullif(concat_ws('. ',
         case when v_fee > 0
           then 'Venda de R$ ' || public.brl(v_total) || ' menos a taxa da maquininha de R$ ' || public.brl(v_fee)

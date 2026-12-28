@@ -85,6 +85,7 @@ export const AUDIT_MODULES = [
   "Caixa",
   "Conciliação bancária",
   "Cartões",
+  "Máquinas de cartão",
   "Cadastros",
   "Contas gerenciais",
   "Cadastros gerenciais",

@@ -6,7 +6,6 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
-  CreditCard,
   Landmark,
   Lock,
   LockOpen,
@@ -22,7 +21,8 @@ import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
-import type { CardMachine, CashSale } from "../../types/cashSale";
+import type { CardMachine } from "../../types/cardMachine";
+import type { CashSale } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
@@ -33,7 +33,6 @@ import type { MovementKind } from "../Cash/components/CashMovementForm";
 import CloseCashForm from "../Cash/components/CloseCashForm";
 import OpenCashForm from "../Cash/components/OpenCashForm";
 import CancelSaleForm from "./components/CancelSaleForm";
-import CardMachines from "./components/CardMachines";
 import SalePanel from "./components/SalePanel";
 import SalesTable from "./components/SalesTable";
 
@@ -53,7 +52,6 @@ type ModalState =
   | { kind: "movement"; movement: MovementKind }
   | { kind: "open" }
   | { kind: "close" }
-  | { kind: "machine" }
   | { kind: "sales" }
   | { kind: "cancel"; sale: CashSale }
   | null;
@@ -270,12 +268,6 @@ function CashPos() {
             </>
           )}
 
-          {permissions.canUpdate && (
-            <button type="button" className="cash-action" onClick={() => setModal({ kind: "machine" })}>
-              <CreditCard size={15} /> Maquininha
-            </button>
-          )}
-
           {permissions.canCreate && session && (
             <button type="button" className="cash-action cash-action-close" onClick={() => setModal({ kind: "close" })}>
               <Lock size={15} /> Fechar caixa
@@ -364,22 +356,6 @@ function CashPos() {
             bankAccounts={data.bankAccounts}
             onCancel={() => setModal(null)}
             onSaved={handleSaved}
-          />
-        </Modal>
-      )}
-
-      {modal?.kind === "machine" && (
-        <Modal
-          title="Maquininhas de cartão"
-          subtitle="Banco, bandeira, taxas e prazos. Valem para as próximas vendas."
-          width={640}
-          onClose={() => setModal(null)}
-        >
-          <CardMachines
-            machines={data.machines}
-            bankAccounts={data.bankAccounts}
-            canDelete={permissions.canDelete}
-            onChanged={load}
           />
         </Modal>
       )}

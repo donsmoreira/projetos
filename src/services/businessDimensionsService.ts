@@ -21,8 +21,8 @@ function translateError(message: string): string {
     return "Já existe um item com esse nome nesse mesmo nível.";
   }
 
-  if (/foreign key/i.test(message) && /payables|receivables|card_transactions/i.test(message)) {
-    return 'Este item já é usado em contas a pagar, a receber ou compras do cartão e não pode ser excluído. Use "Inativar" para tirá-lo das listas.';
+  if (/foreign key/i.test(message) && /payables|receivables|card_transactions|card_machines/i.test(message)) {
+    return 'Este item já é usado em contas a pagar, a receber, compras do cartão ou máquinas de cartão e não pode ser excluído. Use "Inativar" para tirá-lo das listas.';
   }
 
   if (/foreign key/i.test(message)) {
