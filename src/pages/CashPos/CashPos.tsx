@@ -9,7 +9,8 @@ import {
   CreditCard,
   Landmark,
   Lock,
-  LockOpen
+  LockOpen,
+  ReceiptText
 } from "lucide-react";
 
 import Modal from "../../components/Modal/Modal";
@@ -56,6 +57,7 @@ type ModalState =
   | { kind: "open" }
   | { kind: "close" }
   | { kind: "machine" }
+  | { kind: "sales" }
   | { kind: "cancel"; sale: CashSale }
   | null;
 
@@ -183,6 +185,12 @@ function CashPos() {
     await load();
   }
 
+  // Depois de cancelar, volta para a lista de vendas do turno
+  async function handleCanceled() {
+    await load();
+    setModal({ kind: "sales" });
+  }
+
   if (loading) {
     return <div className="cash-page"><div className="cash-state">Carregando o caixa...</div></div>;
   }
@@ -235,6 +243,12 @@ function CashPos() {
         </div>
 
         <div className="pos-actions">
+          {session && (
+            <button type="button" className="cash-action" onClick={() => setModal({ kind: "sales" })}>
+              <ReceiptText size={15} /> Vendas do turno
+            </button>
+          )}
+
           {permissions.canCreate && canMove && (
             <>
               <button
@@ -298,40 +312,33 @@ function CashPos() {
         </div>
       )}
 
-      {session && (
-        <>
-          {permissions.canCreate && (
-            <SalePanel
-              key={cash.id}
-              cash={cash}
-              services={data.services}
-              clients={data.clients}
-              bankAccounts={data.bankAccounts}
-              onChanged={load}
+      {session && permissions.canCreate && (
+        <SalePanel
+          key={cash.id}
+          cash={cash}
+          services={data.services}
+          clients={data.clients}
+          bankAccounts={data.bankAccounts}
+          onChanged={load}
+        />
+      )}
+
+      {modal?.kind === "sales" && session && (
+        <Modal
+          title="Vendas deste turno"
+          subtitle={`${cash.name} · ${finishedSales.length} ${finishedSales.length === 1 ? "venda finalizada" : "vendas finalizadas"} · ${formatCurrency(soldTotal)}`}
+          width={980}
+          onClose={() => setModal(null)}
+        >
+          {sessionSales.length === 0 ? (
+            <div className="cash-state">Nenhuma venda desde a abertura.</div>
+          ) : (
+            <SalesTable
+              sales={sessionSales}
+              onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
             />
           )}
-
-          <section className="cash-flow">
-            <header className="cash-flow-header">
-              <div>
-                <h3>Vendas deste turno</h3>
-                <p>
-                  {finishedSales.length} {finishedSales.length === 1 ? "venda finalizada" : "vendas finalizadas"} ·{" "}
-                  {formatCurrency(soldTotal)} em todas as formas de pagamento
-                </p>
-              </div>
-            </header>
-
-            {sessionSales.length === 0 ? (
-              <div className="cash-state">Nenhuma venda desde a abertura.</div>
-            ) : (
-              <SalesTable
-                sales={sessionSales}
-                onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
-              />
-            )}
-          </section>
-        </>
+        </Modal>
       )}
 
       {modal?.kind === "movement" && (
@@ -380,9 +387,13 @@ function CashPos() {
         <Modal
           title={`Cancelar a venda nº ${modal.sale.number}`}
           subtitle={modal.sale.client_name ?? "Consumidor final"}
-          onClose={() => setModal(null)}
+          onClose={() => setModal({ kind: "sales" })}
         >
-          <CancelSaleForm sale={modal.sale} onCancel={() => setModal(null)} onSaved={handleSaved} />
+          <CancelSaleForm
+            sale={modal.sale}
+            onCancel={() => setModal({ kind: "sales" })}
+            onSaved={handleCanceled}
+          />
         </Modal>
       )}
     </div>

@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import {
   Banknote,
@@ -9,7 +8,6 @@ import {
   CreditCard,
   Minus,
   Plus,
-  Search,
   Trash2
 } from "lucide-react";
 
@@ -28,6 +26,7 @@ import { addMonthsToDate } from "../../../utils/date";
 import { todayISO } from "../../../utils/entryFilters";
 
 import PixIcon from "./PixIcon";
+import ServiceSearch from "./ServiceSearch";
 
 type PaymentTab = "dinheiro" | "pix" | "cartao" | "crediario";
 
@@ -83,10 +82,6 @@ function installmentLabel(total: number, count: number) {
     : `1x de ${formatCurrency(first / 100)} + ${count - 1}x de ${formatCurrency(second / 100)}`;
 }
 
-function normalize(text: string) {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-}
-
 function formatDate(date: string) {
   const [year, month, day] = date.split("-");
   return `${day}/${month}/${year}`;
@@ -95,7 +90,6 @@ function formatDate(date: string) {
 function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
-  const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [clientId, setClientId] = useState("");
   const [discount, setDiscount] = useState(0);
@@ -118,13 +112,6 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
 
   // Código da tentativa: a mesma venda enviada de novo não duplica
   const attempt = useRef<{ payload: string; id: string } | null>(null);
-
-  const visibleServices = useMemo(() => {
-    const term = normalize(search);
-    return services.filter(service =>
-      service.active && (!term || normalize(`${service.code} ${service.description}`).includes(term))
-    );
-  }, [services, search]);
 
   const clientOptions = useMemo(
     () => [
@@ -189,7 +176,6 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
     setCreditCount(1);
     setCrediarioCount(1);
     setFirstDue(addMonthsToDate(todayISO(), 1));
-    setSearch("");
     setErrorMessage("");
   }
 
@@ -210,7 +196,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
       return "Escolha a conta que recebe o Pix.";
     }
 
-    if (tab === "cartao" && cardKind === "credito" && !brand) {
+    if (tab === "cartao" && !brand) {
       return "Escolha a bandeira do cartão.";
     }
 
@@ -256,7 +242,7 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
       paymentMethod: method,
       received: method === "dinheiro" ? received : null,
       bankAccountId: method === "pix" ? bankAccountId : null,
-      cardBrand: method === "credito" ? brand : null,
+      cardBrand: tab === "cartao" ? brand : null,
       installments: method === "credito" ? creditCount : method === "crediario" ? crediarioCount : 1,
       firstDueDate: method === "crediario" ? firstDue : null
     };
@@ -288,36 +274,39 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
       <section className="pos-box">
         <h3>Serviços</h3>
 
-        <label className="cash-register-search pos-search">
-          <Search size={16} />
-          <input
-            type="search"
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-            placeholder="Buscar serviço pelo nome ou código..."
-            aria-label="Buscar serviço pelo nome ou código"
-          />
-        </label>
+        <ServiceSearch services={services} onPick={addService} />
 
-        <div className="pos-services">
-          {visibleServices.map(service => (
-            <button key={service.id} type="button" className="pos-service" onClick={() => addService(service)}>
-              <span>
-                {service.description}
-                <small>{service.code}</small>
-              </span>
-              <strong>{service.unit_price > 0 ? formatCurrency(service.unit_price) : "Sem preço"}</strong>
-              <Plus size={16} />
-            </button>
-          ))}
-
-          {visibleServices.length === 0 && (
-            <p className="pos-empty">
-              {search.trim()
-                ? "Nenhum serviço encontrado com essa busca."
-                : <>Nenhum serviço ativo. Cadastre em <Link to="/servicos/cadastro">Cadastro de serviços</Link>.</>}
-            </p>
+        <div className="pos-cart">
+          {items.length === 0 && (
+            <p className="pos-empty">Busque um serviço acima para colocar na venda.</p>
           )}
+
+          {items.map(({ service, quantity }) => (
+            <div key={service.id} className="pos-cart-item">
+              <span className="pos-cart-name">
+                {service.description}
+                <small>{service.code} · {formatCurrency(service.unit_price)} cada</small>
+              </span>
+              <span className="pos-quantity">
+                <button
+                  type="button"
+                  onClick={() => changeQuantity(service.id, -1)}
+                  aria-label={quantity === 1 ? `Tirar ${service.description}` : `Diminuir ${service.description}`}
+                >
+                  {quantity === 1 ? <Trash2 size={13} /> : <Minus size={13} />}
+                </button>
+                <span>{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => changeQuantity(service.id, 1)}
+                  aria-label={`Aumentar ${service.description}`}
+                >
+                  <Plus size={13} />
+                </button>
+              </span>
+              <strong>{formatCurrency((toCents(service.unit_price) * quantity) / 100)}</strong>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -348,34 +337,6 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
             searchPlaceholder="Digite o nome do cliente..."
             emptyText="Nenhum cliente encontrado."
           />
-        </div>
-
-        <div className="pos-cart">
-          {items.length === 0 && <p className="pos-empty">Clique em um serviço para colocar na venda.</p>}
-
-          {items.map(({ service, quantity }) => (
-            <div key={service.id} className="pos-cart-item">
-              <span className="pos-cart-name" title={service.description}>{service.description}</span>
-              <span className="pos-quantity">
-                <button
-                  type="button"
-                  onClick={() => changeQuantity(service.id, -1)}
-                  aria-label={quantity === 1 ? `Tirar ${service.description}` : `Diminuir ${service.description}`}
-                >
-                  {quantity === 1 ? <Trash2 size={13} /> : <Minus size={13} />}
-                </button>
-                <span>{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() => changeQuantity(service.id, 1)}
-                  aria-label={`Aumentar ${service.description}`}
-                >
-                  <Plus size={13} />
-                </button>
-              </span>
-              <strong>{formatCurrency((toCents(service.unit_price) * quantity) / 100)}</strong>
-            </div>
-          ))}
         </div>
 
         <div className="pos-discount">
@@ -476,40 +437,39 @@ function SalePanel({ cash, services, clients, bankAccounts, onChanged }: SalePan
               ))}
             </div>
 
+            <div className="pos-field">
+              <span>Bandeira</span>
+              <SearchSelect
+                label="Bandeira"
+                value={brand}
+                options={BRAND_OPTIONS}
+                onChange={value => {
+                  touch();
+                  setBrand(value);
+                }}
+                placeholder="Selecione a bandeira"
+                emptyText="Nenhuma bandeira encontrada."
+              />
+            </div>
+
             {cardKind === "credito" && (
-              <>
-                <div className="pos-field">
-                  <span>Bandeira</span>
-                  <SearchSelect
-                    label="Bandeira"
-                    value={brand}
-                    options={BRAND_OPTIONS}
-                    onChange={value => {
-                      touch();
-                      setBrand(value);
-                    }}
-                    placeholder="Selecione a bandeira"
-                    emptyText="Nenhuma bandeira encontrada."
-                  />
-                </div>
-                <div className="pos-field">
-                  <label htmlFor="pos-credit-count">Parcelas</label>
-                  <select
-                    id="pos-credit-count"
-                    value={creditCount}
-                    onChange={event => {
-                      touch();
-                      setCreditCount(Number(event.target.value));
-                    }}
-                  >
-                    {Array.from({ length: MAX_CREDIT }, (_, index) => index + 1).map(count => (
-                      <option key={count} value={count}>
-                        {total > 0 ? installmentLabel(canSplit, count) : `${count}x`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
+              <div className="pos-field">
+                <label htmlFor="pos-credit-count">Parcelas</label>
+                <select
+                  id="pos-credit-count"
+                  value={creditCount}
+                  onChange={event => {
+                    touch();
+                    setCreditCount(Number(event.target.value));
+                  }}
+                >
+                  {Array.from({ length: MAX_CREDIT }, (_, index) => index + 1).map(count => (
+                    <option key={count} value={count}>
+                      {total > 0 ? installmentLabel(canSplit, count) : `${count}x`}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
           </>
         )}

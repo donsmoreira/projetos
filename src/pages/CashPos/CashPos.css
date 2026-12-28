@@ -1,6 +1,7 @@
 /* Barra do caixa */
 .pos-header {
   flex-wrap: wrap;
+  gap: 14px;
 }
 
 .pos-cash,
@@ -11,7 +12,7 @@
 }
 
 .pos-cash select {
-  min-width: 200px;
+  width: 170px;
   height: 40px;
 
   padding: 0 10px;
@@ -41,12 +42,18 @@
 .pos-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
 .pos-actions .cash-action,
 .cash-state .cash-action {
   min-height: 38px;
+}
+
+/* Seis botões numa linha só */
+.pos-actions .cash-action {
+  padding: 0 8px;
+  gap: 4px;
 }
 
 /* Serviços | Venda */
@@ -80,61 +87,30 @@
   flex: none;
 }
 
-.pos-services {
-  max-height: 560px;
-
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  overflow-y: auto;
+/* Resultado da busca: código, nome e preço */
+.pos-search-popup ul {
+  max-height: 306px;
 }
 
-.pos-service {
-  min-height: 48px;
+.pos-search-popup .pos-search-code {
+  min-width: 52px;
+  flex-shrink: 0;
 
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  padding: 8px 12px;
-
-  border: 1px solid var(--border);
-  border-radius: 6px;
-
-  background: var(--surface);
-  color: var(--text);
-
-  cursor: pointer;
-
-  font-size: 13px;
-  text-align: left;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
-.pos-service:hover {
-  border-color: var(--primary);
-}
-
-.pos-service > span {
+.pos-search-popup .pos-search-name {
   min-width: 0;
   flex: 1;
-
-  overflow-wrap: anywhere;
 }
 
-.pos-service small {
-  display: block;
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-.pos-service strong {
+.pos-search-popup strong {
   white-space: nowrap;
 }
 
-.pos-service svg {
-  flex-shrink: 0;
-  color: var(--primary);
+.pos-search-popup > p {
+  padding: 12px 10px;
 }
 
 .pos-empty {
@@ -151,19 +127,21 @@
 
 /* Itens da venda */
 .pos-cart {
-  max-height: 240px;
-
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  max-height: 480px;
 
   overflow-y: auto;
 }
 
 .pos-cart-item {
+  min-height: 52px;
+
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+
+  padding: 8px 4px;
+
+  border-bottom: 1px solid var(--border);
 
   color: var(--text);
   font-size: 13px;
@@ -173,9 +151,13 @@
   min-width: 0;
   flex: 1;
 
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.pos-cart-name small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .pos-cart-item strong {
@@ -451,9 +433,5 @@
 @media (max-width: 1000px) {
   .pos-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pos-services {
-    max-height: 300px;
   }
 }
