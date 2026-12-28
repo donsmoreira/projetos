@@ -142,7 +142,7 @@ function ServiceInvoices() {
       ...takerMissing(client)
         .filter(item => !item.startsWith("e-mail"))
         .map(item => `Cliente: ${item}`),
-      ...(invoice.payment_account_id ? [] : ["Forma de pagamento: a conta ou o caixa que recebe"])
+      ...(invoice.sale_id || invoice.payment_account_id ? [] : ["Forma de pagamento: a conta ou o caixa que recebe"])
     ];
 
     if (problems.length > 0) {
@@ -283,7 +283,10 @@ function ServiceInvoices() {
                             {formatDateBR(invoice.issue_date)}
                             <small>{invoice.nfse_number ? `NFS-e nº ${invoice.nfse_number}` : invoice.description}</small>
                           </td>
-                          <td>{invoice.clients?.name ?? "—"}</td>
+                          <td>
+                            {invoice.clients?.name ?? "—"}
+                            {invoice.sale && <small>Venda nº {invoice.sale.number} do Caixa</small>}
+                          </td>
                           <td className="svc-number">
                             {formatCurrency(invoice.amount)}
                             {invoice.net_amount !== invoice.amount && <small>líquido {formatCurrency(invoice.net_amount)}</small>}

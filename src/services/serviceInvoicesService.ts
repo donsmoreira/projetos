@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
-import type { ServiceInvoice, ServiceInvoiceFormData } from "../types/serviceInvoice";
+import type { InvoiceSale, ServiceInvoice, ServiceInvoiceFormData, ServiceInvoiceStatus } from "../types/serviceInvoice";
 import { TAX_NUMBER_COLUMNS, taxFieldsToDb } from "../utils/serviceTax";
 
 const NUMBER_FIELDS = [
@@ -11,8 +11,22 @@ const NUMBER_FIELDS = [
   "irrf_amount", "inss_amount", "net_amount"
 ];
 
+function normalizeSale(value: unknown): InvoiceSale | null {
+  const sale = value as { number: number; cash_sale_payments: InvoiceSale["payments"] | null } | null | undefined;
+
+  return sale
+    ? {
+        number: sale.number,
+        payments: (sale.cash_sale_payments ?? [])
+          .map(payment => ({ ...payment, amount: Number(payment.amount) }))
+          .sort((a, b) => a.position - b.position)
+      }
+    : null;
+}
+
 function normalize(row: Record<string, unknown>): ServiceInvoice {
-  const result: Record<string, unknown> = { ...row };
+  const { cash_sales: sale, ...invoice } = row;
+  const result: Record<string, unknown> = { ...invoice, sale: normalizeSale(sale) };
 
   for (const key of NUMBER_FIELDS) {
     result[key] = Number(row[key] ?? 0);
@@ -52,7 +66,8 @@ function toDb(form: ServiceInvoiceFormData) {
   };
 }
 
-const SELECT = "*, clients (id, name)";
+const SELECT = `*, clients (id, name),
+  cash_sales!sale_id (number, cash_sale_payments (id, position, method, amount, card_brand, installments, parcels))`;
 
 export async function listServiceInvoices(from: string, to: string): Promise<ServiceInvoice[]> {
   const { data, error } = await supabase
@@ -70,15 +85,42 @@ export async function listServiceInvoices(from: string, to: string): Promise<Ser
   return (data ?? []).map(normalize);
 }
 
-/** Salva a nota como rascunho (os valores são calculados pelo banco). */
+/** Notas já montadas de uma venda do Caixa (sem as canceladas). */
+export async function listSaleInvoices(
+  saleId: string
+): Promise<{ sale_item_id: string; status: ServiceInvoiceStatus }[]> {
+  const { data, error } = await supabase
+    .from("service_invoices")
+    .select("sale_item_id, status")
+    .eq("sale_id", saleId)
+    .neq("status", "cancelada");
+
+  if (error) {
+    throw new Error(translateCompanyError(error.message));
+  }
+
+  return data ?? [];
+}
+
+/**
+ * Salva a nota como rascunho (os valores são calculados pelo banco).
+ * "origin" liga a nota nova à venda do Caixa: o banco usa o valor, o desconto e
+ * a forma de pagamento da venda, e a nota não lança de novo no Contas a Receber.
+ */
 export async function saveServiceInvoice(
   id: string | null,
   form: ServiceInvoiceFormData,
-  environment: "homologacao" | "producao"
+  environment: "homologacao" | "producao",
+  origin?: { saleId: string; saleItemId: string }
 ): Promise<ServiceInvoice> {
   const query = id
     ? supabase.from("service_invoices").update(toDb(form)).eq("id", id)
-    : supabase.from("service_invoices").insert({ ...toDb(form), status: "rascunho", environment });
+    : supabase.from("service_invoices").insert({
+        ...toDb(form),
+        status: "rascunho",
+        environment,
+        ...(origin && { sale_id: origin.saleId, sale_item_id: origin.saleItemId })
+      });
 
   const { data, error } = await query.select(SELECT).single();
 

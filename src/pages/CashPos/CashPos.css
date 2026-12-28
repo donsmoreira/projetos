@@ -607,9 +607,35 @@
   font-size: 12px;
 }
 
+/* Notas da venda: uma por serviço */
 .pos-document ul {
-  margin: 6px 0;
-  padding-left: 18px;
+  display: grid;
+  gap: 8px;
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+.pos-document li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  font-size: 13px;
+}
+
+.pos-document li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pos-document-done {
+  color: var(--success);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 @media (max-width: 1000px) {

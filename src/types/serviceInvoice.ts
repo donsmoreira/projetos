@@ -1,3 +1,4 @@
+import type { CashSalePayment } from "./cashSale";
 import type { IssTaxation, ServiceTaxFields } from "./service";
 
 export type ServiceInvoiceStatus = "rascunho" | "processando" | "autorizada" | "rejeitada" | "cancelada";
@@ -39,6 +40,12 @@ export const PAYMENT_METHOD_LABELS: Record<InvoicePaymentMethod, string> = {
   credito: "Cartão de crédito"
 };
 
+/** Venda do Caixa que deu origem à nota, com as formas de pagamento usadas */
+export interface InvoiceSale {
+  number: number;
+  payments: Pick<CashSalePayment, "id" | "position" | "method" | "amount" | "card_brand" | "installments" | "parcels">[];
+}
+
 /** Nota de serviço (NFS-e). Valores calculados pelo banco de dados. */
 export interface ServiceInvoice {
   id: string;
@@ -58,6 +65,11 @@ export interface ServiceInvoice {
 
   client_id: string;
   clients?: { id: string; name: string } | null;
+
+  /** Nota montada pelo Caixa: a venda e o serviço vendido */
+  sale_id: string | null;
+  sale_item_id: string | null;
+  sale: InvoiceSale | null;
 
   service_id: string | null;
   service_code: string;

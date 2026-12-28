@@ -1,4 +1,4 @@
-import { Ban, Printer } from "lucide-react";
+import { Ban, FileText, Printer } from "lucide-react";
 
 import type { CashSale } from "../../../types/cashSale";
 import { formatCurrency } from "../../../utils/currency";
@@ -7,6 +7,8 @@ import { METHOD_LABELS } from "../../../utils/salePayment";
 type SalesTableProps = {
   sales: CashSale[];
   onPrint: (sale: CashSale) => void;
+  /** Emitir a NFS-e ou a DAV da venda */
+  onDocument?: (sale: CashSale) => void;
   /** Sem esta função não dá para cancelar */
   onCancel?: (sale: CashSale) => void;
 };
@@ -22,7 +24,7 @@ function formatDateTime(value: string) {
 }
 
 /** Vendas do Caixa. Usada na tela Caixa (com cancelar) e no Controle de caixa (sem cancelar). */
-function SalesTable({ sales, onPrint, onCancel }: SalesTableProps) {
+function SalesTable({ sales, onPrint, onDocument, onCancel }: SalesTableProps) {
   return (
     <div className="cash-table-wrapper">
       <table className="cash-table">
@@ -97,6 +99,17 @@ function SalesTable({ sales, onPrint, onCancel }: SalesTableProps) {
                       >
                         <Printer size={14} />
                       </button>
+                      {onDocument && (
+                        <button
+                          type="button"
+                          className="cash-icon-button"
+                          onClick={() => onDocument(sale)}
+                          title="Emitir NFS-e"
+                          aria-label={`Emitir a NFS-e da venda ${sale.number}`}
+                        >
+                          <FileText size={14} />
+                        </button>
+                      )}
                       {onCancel && (
                         <button
                           type="button"

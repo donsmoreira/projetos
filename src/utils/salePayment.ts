@@ -1,4 +1,4 @@
-import type { SalePaymentMethod } from "../types/cashSale";
+import type { CashSale, CashSaleItem, SalePaymentMethod } from "../types/cashSale";
 
 import { formatCurrency } from "./currency";
 
@@ -45,6 +45,19 @@ export function paymentLabel(payment: { method: SalePaymentMethod; brand: string
   return METHOD_LABELS[payment.method]
     + (payment.brand ? ` ${payment.brand}` : "")
     + (payment.installments > 1 ? ` em ${payment.installments}x` : "");
+}
+
+/**
+ * Parte do desconto da venda que cabe a um serviço (vai na nota dele).
+ * Mesma conta do banco (service_invoice_sale_rules): a soma fecha com o desconto.
+ */
+export function saleItemDiscount(sale: CashSale, item: CashSaleItem) {
+  const before = sale.items
+    .filter(other => other.position < item.position)
+    .reduce((sum, other) => sum + toCents(other.total), 0);
+  const share = (cents: number) => Math.round((toCents(sale.discount) * cents) / toCents(sale.subtotal));
+
+  return (share(before + toCents(item.total)) - share(before)) / 100;
 }
 
 /** O crediário nunca pode ficar no nome de "Consumidor final". */

@@ -10,6 +10,7 @@ export type CashSaleStatus = "finalizada" | "cancelada";
 export interface CashSaleItem {
   id: string;
   position: number;
+  service_id: string | null;
   description: string;
   quantity: number;
   unit_price: number;
@@ -46,6 +47,7 @@ export interface CashSale {
   created_at: string;
   cash_session_id: string;
   cash_account_id: string;
+  client_id: string | null;
   client_name: string | null;
   status: CashSaleStatus;
   subtotal: number;

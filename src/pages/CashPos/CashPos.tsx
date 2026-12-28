@@ -23,7 +23,7 @@ import { listClients } from "../../services/clientsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CardMachine } from "../../types/cardMachine";
-import type { CashSale } from "../../types/cashSale";
+import type { CashSale, CashSaleItem } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
@@ -34,6 +34,7 @@ import CashMovementForm from "../Cash/components/CashMovementForm";
 import type { MovementKind } from "../Cash/components/CashMovementForm";
 import CloseCashForm from "../Cash/components/CloseCashForm";
 import OpenCashForm from "../Cash/components/OpenCashForm";
+import InvoiceFormModal from "../ServiceInvoices/components/InvoiceFormModal";
 import CancelSaleForm from "./components/CancelSaleForm";
 import SaleDocumentForm from "./components/SaleDocumentForm";
 import SalePanel from "./components/SalePanel";
@@ -56,7 +57,8 @@ type ModalState =
   | { kind: "open" }
   | { kind: "close" }
   | { kind: "sales" }
-  | { kind: "document"; sale: CashSale; client: Client | null }
+  | { kind: "document"; sale: CashSale }
+  | { kind: "invoice"; sale: CashSale; item: CashSaleItem }
   | { kind: "cancel"; sale: CashSale }
   | null;
 
@@ -116,6 +118,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 /** Caixa (PDV): vender serviços, abrir, fechar, suprimento e sangria. */
 function CashPos() {
   const permissions = usePermissions("caixa");
+  const invoicePermissions = usePermissions("notas_servico");
   const company = useCompany().active?.company;
 
   const [data, setData] = useState<PosData>(EMPTY);
@@ -320,7 +323,7 @@ function CashPos() {
           machines={data.machines}
           onChanged={load}
           onPrint={handlePrint}
-          onFinished={(sale, client) => setModal({ kind: "document", sale, client })}
+          onFinished={sale => setModal({ kind: "document", sale })}
         />
       )}
 
@@ -333,14 +336,26 @@ function CashPos() {
         >
           <SaleDocumentForm
             sale={modal.sale}
-            client={modal.client}
             company={company}
+            canCreateInvoice={invoicePermissions.canCreate}
+            onInvoice={item => setModal({ kind: "invoice", sale: modal.sale, item })}
             onPrint={() => {
               handlePrint(modal.sale);
               setModal(null);
             }}
           />
         </Modal>
+      )}
+
+      {modal?.kind === "invoice" && company && (
+        <InvoiceFormModal
+          company={company}
+          invoice={null}
+          sale={modal.sale}
+          saleItem={modal.item}
+          onClose={() => setModal({ kind: "document", sale: modal.sale })}
+          onSaved={() => setModal({ kind: "document", sale: modal.sale })}
+        />
       )}
 
       {modal?.kind === "sales" && session && (
@@ -356,6 +371,7 @@ function CashPos() {
             <SalesTable
               sales={sessionSales}
               onPrint={handlePrint}
+              onDocument={sale => setModal({ kind: "document", sale })}
               onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
             />
           )}

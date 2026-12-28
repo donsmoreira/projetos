@@ -12,7 +12,7 @@ const SALE_NUMBERS = ["subtotal", "discount", "total", "change_amount"] as const
 
 const SALE_COLUMNS = `
   *,
-  cash_sale_items (id, position, description, quantity, unit_price, total),
+  cash_sale_items (id, position, service_id, description, quantity, unit_price, total),
   cash_sale_payments (
     id, position, method, amount, received_amount, change_amount, card_brand, card_machine_name,
     installments, fee_amount, net_amount, parcels

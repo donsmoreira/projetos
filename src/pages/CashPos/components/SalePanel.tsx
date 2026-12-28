@@ -34,7 +34,7 @@ type SalePanelProps = {
   onChanged: () => Promise<void> | void;
   onPrint: (sale: CashSale) => void;
   /** Venda gravada: pergunta qual documento emitir */
-  onFinished: (sale: CashSale, client: Client | null) => void;
+  onFinished: (sale: CashSale) => void;
 };
 
 function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged, onPrint, onFinished }: SalePanelProps) {
@@ -224,7 +224,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
       attempt.current = null;
       resetSale();
       setFinished(sale);
-      onFinished(sale, client ?? null);
+      onFinished(sale);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível finalizar a venda.");
     } finally {
