@@ -327,7 +327,7 @@ function CashPos() {
         <Modal
           title="Vendas deste turno"
           subtitle={`${cash.name} · ${finishedSales.length} ${finishedSales.length === 1 ? "venda finalizada" : "vendas finalizadas"} · ${formatCurrency(soldTotal)}`}
-          width={980}
+          width={1120}
           onClose={() => setModal(null)}
         >
           {sessionSales.length === 0 ? (
