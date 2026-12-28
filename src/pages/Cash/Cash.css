@@ -314,7 +314,8 @@
   font-weight: 700;
 }
 
-.cash-flow-period input {
+.cash-flow-period input,
+.cash-flow-period select {
   height: 38px;
 
   padding: 0 10px;
@@ -517,6 +518,12 @@
 .cash-status.is-closed {
   border-color: var(--border-strong);
   color: var(--text-light);
+}
+
+.cash-status.is-canceled {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .cash-status.is-backoffice {

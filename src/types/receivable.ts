@@ -26,7 +26,10 @@ export interface Receivable {
   id: string;
   user_id: string;
 
-  client_id: string;
+  /** Vazio só em venda do Caixa para consumidor final */
+  client_id: string | null;
+  /** Venda do Caixa que criou a conta */
+  sale_id?: string | null;
   description: string;
   /** Nº do documento (boleto, nota fiscal, recibo) */
   document_number?: string | null;

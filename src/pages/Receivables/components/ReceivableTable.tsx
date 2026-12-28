@@ -167,7 +167,7 @@ function ReceivableTable({
                 <td className="entry-party">
                   <strong>
                     {receivable.clients?.name ||
-                      "Cliente não informado"}
+                      (receivable.sale_id ? "Consumidor final" : "Cliente não informado")}
                   </strong>
                   <small>{receivable.description}</small>
                 </td>
@@ -223,7 +223,8 @@ function ReceivableTable({
                       </button>
 )}</>
 
-                      <>{onEdit && (
+                      {/* Conta de venda do Caixa: muda só cancelando a venda */}
+                      <>{onEdit && !receivable.sale_id && (
 <button
                         type="button"
                         className="receivables-action-button"
@@ -237,7 +238,7 @@ function ReceivableTable({
                       </button>
 )}</>
 
-                      <>{onDelete && (
+                      <>{onDelete && !receivable.sale_id && (
 <button
                         type="button"
                         className="receivables-action-button receivables-action-danger"

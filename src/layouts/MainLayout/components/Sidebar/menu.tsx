@@ -7,6 +7,7 @@ import {
   Banknote,
   BarChart3,
   Briefcase,
+  Calculator,
   FileText,
   Wrench,
   CalendarDays,
@@ -125,8 +126,9 @@ export const MENU: MenuEntry[] = [
     title: "Caixa",
     icon: <Banknote size={18} />,
     items: [
-      { title: "Cadastro de caixas", to: "/caixa/cadastro", icon: <ClipboardList size={17} />, module: "caixa" },
-      { title: "Controle de caixa", to: "/caixa", icon: <Banknote size={17} />, end: true, module: "caixa" }
+      { title: "Caixa", to: "/caixa/pdv", icon: <Calculator size={17} />, module: "caixa" },
+      { title: "Controle de caixa", to: "/caixa", icon: <Banknote size={17} />, end: true, module: "caixa" },
+      { title: "Cadastro de caixas", to: "/caixa/cadastro", icon: <ClipboardList size={17} />, module: "caixa" }
     ]
   },
   {

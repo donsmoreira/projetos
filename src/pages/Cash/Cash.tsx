@@ -6,9 +6,6 @@ import {
 } from "react";
 
 import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
   Banknote,
   Landmark,
   Lock,
@@ -33,36 +30,28 @@ import {
   listOpenSessions,
   reopenCashSession
 } from "../../services/cashSessionService";
+import { listCashSales } from "../../services/cashSalesService";
 import { listCompanyMembers } from "../../services/companyService";
 
 import type {
   AccountWithBalance,
   BankTransaction
 } from "../../types/bankAccount";
+import type { CashSale } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 
-import Modal from "../../components/Modal/Modal";
 import { formatCurrency } from "../../utils/currency";
 import {
   buildCashFlow,
   getOriginLabel
 } from "../../utils/cashFlow";
 
-import CashMovementForm from "./components/CashMovementForm";
-import type { MovementKind } from "./components/CashMovementForm";
-import CloseCashForm from "./components/CloseCashForm";
-import OpenCashForm from "./components/OpenCashForm";
+import SalesTable from "../CashPos/components/SalesTable";
 
 import { useCompany, usePermissions } from "../../hooks/useCompany";
 
 import "./Cash.css";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
-
-type ModalState =
-  | { kind: "movement"; cash: AccountWithBalance; movement: MovementKind }
-  | { kind: "open"; cash: AccountWithBalance }
-  | { kind: "close"; cash: AccountWithBalance; session: CashSession }
-  | null;
 
 function formatDateTime(value: string | null) {
   if (!value) {
@@ -76,10 +65,6 @@ function formatDateTime(value: string | null) {
     hour: "2-digit",
     minute: "2-digit"
   });
-}
-
-function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function differenceClass(value: number | null) {
@@ -109,14 +94,14 @@ function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function fetchAccounts(): Promise<[AccountWithBalance[], AccountWithBalance[], Map<string, CashSession>]> {
+function fetchAccounts(): Promise<[AccountWithBalance[], Map<string, CashSession>]> {
   return Promise.all([
     listAccountsWithBalance("caixa"),
-    listAccountsWithBalance("banco"),
     listOpenSessions()
   ]);
 }
 
+/** Controle de caixa: só os registros. Vender, abrir, fechar e movimentar ficam na tela Caixa. */
 function Cash() {
   const permissions = usePermissions("caixa");
   const { active } = useCompany();
@@ -134,11 +119,15 @@ function Cash() {
   const [cashAccounts, setCashAccounts] =
     useState<AccountWithBalance[]>([]);
 
-  const [bankAccounts, setBankAccounts] =
-    useState<AccountWithBalance[]>([]);
-
+  // Caixa que está na tela e caixa escolhido no filtro (só vale depois do Buscar)
   const [selectedId, setSelectedId] =
     useState("");
+
+  const [draftId, setDraftId] =
+    useState("");
+
+  const [sales, setSales] =
+    useState<CashSale[]>([]);
 
   const [transactions, setTransactions] =
     useState<BankTransaction[]>([]);
@@ -162,20 +151,19 @@ function Cash() {
   const [errorMessage, setErrorMessage] =
     useState("");
 
-  const [modal, setModal] =
-    useState<ModalState>(null);
-
   const applyAccounts = useCallback((
-    [cash, banks, open]: [AccountWithBalance[], AccountWithBalance[], Map<string, CashSession>]
+    [cash, open]: [AccountWithBalance[], Map<string, CashSession>]
   ) => {
     setCashAccounts(cash);
-    setBankAccounts(banks);
     setOpenSessions(open);
-    setSelectedId(current =>
+
+    const keep = (current: string) =>
       cash.some(account => account.id === current)
         ? current
-        : cash[0]?.id ?? ""
-    );
+        : cash[0]?.id ?? "";
+
+    setSelectedId(keep);
+    setDraftId(keep);
   }, []);
 
   const loadAccounts = useCallback(async () => {
@@ -257,6 +245,33 @@ function Cash() {
     };
   }, [selectedId]);
 
+  // Vendas do caixa no período buscado
+  const { startDate: salesStart, endDate: salesEnd } = searchFilters.applied;
+
+  useEffect(() => {
+    let active = true;
+
+    if (!selectedId || !salesStart || !salesEnd || salesStart > salesEnd) {
+      return;
+    }
+
+    listCashSales({ cashAccountId: selectedId, startDate: salesStart, endDate: salesEnd })
+      .then(rows => {
+        if (active) {
+          setSales(rows);
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setErrorMessage(getErrorMessage(error, "Não foi possível carregar as vendas."));
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedId, salesStart, salesEnd]);
+
   // Nomes de quem abriu/fechou (usuários da empresa)
   useEffect(() => {
     let active = true;
@@ -284,7 +299,8 @@ function Cash() {
     account => account.id === selectedId
   );
 
-  const backofficeAccounts = cashAccounts.filter(account => account.cash_role === "retaguarda");
+  const selectedSession = openSessions.get(selectedId);
+  const isBackoffice = selectedCash?.cash_role === "retaguarda";
   const closedSessionIds = new Set(
     sessions.filter(session => session.status === "fechado").map(session => session.id)
   );
@@ -298,6 +314,8 @@ function Cash() {
     );
   }
   const lastSession = sessions[0];
+  // Ao trocar de caixa, não mostra as vendas do anterior
+  const visibleSales = sales.filter(sale => sale.cash_account_id === selectedId);
 
   function userName(id: string | null) {
     return (id && userNames.get(id)) || "—";
@@ -333,19 +351,9 @@ function Cash() {
     );
   }, [selectedCash, transactions, searchFilters.applied]);
 
-  const totalCash = cashAccounts.reduce(
-    (total, account) => total + account.balance,
-    0
-  );
-
   async function refreshAll() {
     await loadAccounts();
     await loadFlow(selectedId);
-  }
-
-  async function handleSaved() {
-    setModal(null);
-    await refreshAll();
   }
 
   async function handleDeleteMovement(transaction: BankTransaction) {
@@ -379,12 +387,12 @@ function Cash() {
           <h2>Controle de caixa</h2>
 
           <p>
-            Dinheiro físico no dia a dia: abrir e fechar, suprimento, sangria e fluxo de caixa.
+            Registros do dinheiro físico: movimentações, vendas, aberturas e fechamentos.
           </p>
         </div>
 
-        <Link to="/caixa/cadastro" className="cash-new-button cash-header-link">
-          Cadastro de caixas
+        <Link to="/caixa/pdv" className="cash-new-button cash-header-link">
+          Ir para o Caixa
         </Link>
       </section>
 
@@ -418,121 +426,23 @@ function Cash() {
 
       {!loading && !errorMessage && cashAccounts.length > 0 && (
         <>
-          <section className="cash-cards">
-            {cashAccounts.map(cash => {
-              const isBackoffice = cash.cash_role === "retaguarda";
-              const openSession = openSessions.get(cash.id);
-              // Caixa de operação só movimenta com o turno aberto
-              const canMove = isBackoffice || Boolean(openSession);
-
-              return (
-              <article
-                key={cash.id}
-                className={`cash-card ${cash.id === selectedId ? "is-selected" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="cash-card-main"
-                  onClick={() => setSelectedId(cash.id)}
-                  aria-pressed={cash.id === selectedId}
-                >
-                  <span className="cash-card-icon">
-                    {isBackoffice ? <Landmark size={20} /> : <Banknote size={20} />}
-                  </span>
-
-                  <span className="cash-card-info">
-                    <span className="cash-card-name">{cash.name}</span>
-                    <strong className={cash.balance > 0 ? "" : "is-empty"}>
-                      {formatCurrency(cash.balance)}
-                    </strong>
-                    <small>
-                      {cash.transactionCount} {cash.transactionCount === 1 ? "movimentação" : "movimentações"}
-                    </small>
-                    <span
-                      className={`cash-status ${isBackoffice ? "is-backoffice" : openSession ? "is-open" : "is-closed"}`}
-                    >
-                      {isBackoffice ? (
-                        <><Landmark size={12} /> Retaguarda</>
-                      ) : openSession ? (
-                        <><LockOpen size={12} /> Aberto desde {formatTime(openSession.opened_at)}</>
-                      ) : (
-                        <><Lock size={12} /> Fechado</>
-                      )}
-                    </span>
-                  </span>
-                </button>
-
-                <div className="cash-card-actions">
-                  {permissions.canCreate && !isBackoffice && !openSession && (
-                    <button
-                      type="button"
-                      className="cash-action cash-action-open"
-                      onClick={() => setModal({ kind: "open", cash })}
-                    >
-                      <LockOpen size={15} /> Abrir caixa
-                    </button>
-                  )}
-
-                  <>{permissions.canCreate && canMove && (
-<button
-                    type="button"
-                    className="cash-action cash-action-in"
-                    onClick={() => setModal({ kind: "movement", cash, movement: "entrada" })}
-                  >
-                    <ArrowDownLeft size={15} /> Suprimento
-                  </button>
-)}</>
-
-                  <>{permissions.canCreate && canMove && (
-<button
-                    type="button"
-                    className="cash-action cash-action-out"
-                    onClick={() => setModal({ kind: "movement", cash, movement: "saida" })}
-                  >
-                    <ArrowUpRight size={15} /> Sangria
-                  </button>
-)}</>
-
-                  <>{permissions.canCreate && canMove && (
-<button
-                    type="button"
-                    className="cash-action"
-                    onClick={() => setModal({ kind: "movement", cash, movement: "transferencia" })}
-                  >
-                    <ArrowLeftRight size={15} /> Transferir
-                  </button>
-)}</>
-
-                  {permissions.canCreate && openSession && (
-                    <button
-                      type="button"
-                      className="cash-action cash-action-close"
-                      onClick={() => setModal({ kind: "close", cash, session: openSession })}
-                    >
-                      <Lock size={15} /> Fechar caixa
-                    </button>
-                  )}
-
-                </div>
-              </article>
-              );
-            })}
-
-            {cashAccounts.length > 1 && (
-              <article className="cash-card cash-card-total">
-                <span className="cash-card-name">Total em dinheiro</span>
-                <strong>{formatCurrency(totalCash)}</strong>
-                <small>{cashAccounts.length} caixas</small>
-              </article>
-            )}
-          </section>
-
           {selectedCash && (
             <section className="cash-flow">
               <header className="cash-flow-header">
                 <div>
                   <h3>Fluxo de caixa · {selectedCash.name}</h3>
-                  <p>Saldo anterior, entradas, saídas e saldo depois de cada movimentação.</p>
+                  <p>
+                    Saldo atual: <strong>{formatCurrency(selectedCash.balance)}</strong>
+                  </p>
+                  <span className={`cash-status ${isBackoffice ? "is-backoffice" : selectedSession ? "is-open" : "is-closed"}`}>
+                    {isBackoffice ? (
+                      <><Landmark size={12} /> Retaguarda</>
+                    ) : selectedSession ? (
+                      <><LockOpen size={12} /> Aberto desde {formatDateTime(selectedSession.opened_at)}</>
+                    ) : (
+                      <><Lock size={12} /> Fechado</>
+                    )}
+                  </span>
                 </div>
 
                 <form
@@ -540,8 +450,18 @@ function Cash() {
                   onSubmit={event => {
                     event.preventDefault();
                     searchFilters.apply();
+                    setSelectedId(draftId);
                   }}
                 >
+                  <label>
+                    Caixa
+                    <select value={draftId} onChange={event => setDraftId(event.target.value)}>
+                      {cashAccounts.map(account => (
+                        <option key={account.id} value={account.id}>{account.name}</option>
+                      ))}
+                    </select>
+                  </label>
+
                   <label>
                     De
                     <input
@@ -560,7 +480,7 @@ function Cash() {
                     />
                   </label>
 
-                  <FilterSearchButton pending={searchFilters.pending} />
+                  <FilterSearchButton pending={searchFilters.pending || draftId !== selectedId} />
                 </form>
               </header>
 
@@ -655,7 +575,9 @@ function Cash() {
                                     title={
                                       isLocked(row)
                                         ? "Lançamento de caixa fechado: só o administrador pode reabrir o fechamento."
-                                        : "Para desfazer, use o estorno em Contas a Pagar ou Contas a Receber."
+                                        : row.description.startsWith("Recebimento: Venda nº ")
+                                          ? "Para desfazer, cancele a venda na tela Caixa."
+                                          : "Para desfazer, use o estorno em Contas a Pagar ou Contas a Receber."
                                     }
                                   >
                                     {isLocked(row) ? <Lock size={12} /> : "—"}
@@ -677,6 +599,23 @@ function Cash() {
             <section className="cash-flow">
               <header className="cash-flow-header">
                 <div>
+                  <h3>Vendas · {selectedCash.name}</h3>
+                  <p>Todas as formas de pagamento no período buscado. Para cancelar uma venda do turno aberto, use a tela Caixa.</p>
+                </div>
+              </header>
+
+              {visibleSales.length === 0 ? (
+                <div className="cash-state">Nenhuma venda neste período.</div>
+              ) : (
+                <SalesTable sales={visibleSales} />
+              )}
+            </section>
+          )}
+
+          {selectedCash && selectedCash.cash_role === "operacao" && (
+            <section className="cash-flow">
+              <header className="cash-flow-header">
+                <div>
                   <h3>Aberturas e fechamentos · {selectedCash.name}</h3>
                   <p>Turnos do caixa: troco conferido na abertura, contagem no fechamento e para onde foi o dinheiro.</p>
                 </div>
@@ -684,7 +623,7 @@ function Cash() {
 
               {sessions.length === 0 ? (
                 <div className="cash-state">
-                  Este caixa ainda não foi aberto. Use "Abrir caixa" para começar o primeiro turno.
+                  Este caixa ainda não foi aberto. Abra na tela Caixa para começar o primeiro turno.
                 </div>
               ) : (
                 <div className="cash-table-wrapper">
@@ -770,52 +709,6 @@ function Cash() {
         </>
       )}
 
-      {modal?.kind === "movement" && (
-        <Modal
-          title="Movimentar caixa"
-          subtitle={modal.cash.name}
-          onClose={() => setModal(null)}
-        >
-          <CashMovementForm
-            cash={modal.cash}
-            initialKind={modal.movement}
-            otherAccounts={bankAccounts}
-            onCancel={() => setModal(null)}
-            onSaved={handleSaved}
-          />
-        </Modal>
-      )}
-
-      {modal?.kind === "open" && (
-        <Modal
-          title="Abrir caixa"
-          subtitle={`${modal.cash.name} · confira o troco`}
-          onClose={() => setModal(null)}
-        >
-          <OpenCashForm
-            cash={modal.cash}
-            onCancel={() => setModal(null)}
-            onSaved={handleSaved}
-          />
-        </Modal>
-      )}
-
-      {modal?.kind === "close" && (
-        <Modal
-          title="Fechar caixa"
-          subtitle={`${modal.cash.name} · conte o dinheiro`}
-          onClose={() => setModal(null)}
-        >
-          <CloseCashForm
-            cash={modal.cash}
-            session={modal.session}
-            backofficeAccounts={backofficeAccounts}
-            bankAccounts={bankAccounts}
-            onCancel={() => setModal(null)}
-            onSaved={handleSaved}
-          />
-        </Modal>
-      )}
     </div>
   );
 }

@@ -71,7 +71,7 @@ function formFromReceivable(receivable: Receivable | null): ReceivableFormData {
   }
 
   return {
-    clientId: receivable.client_id,
+    clientId: receivable.client_id ?? "",
     description: receivable.description,
     documentNumber: receivable.document_number ?? "",
     isBoleto: Boolean(receivable.is_boleto),

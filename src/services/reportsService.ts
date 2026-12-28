@@ -33,6 +33,7 @@ type EntryRow = {
   id: string;
   description: string | null;
   installment_group_id: string | null;
+  sale_id?: string | null;
   management_account_id: string | null;
   cost_center_id?: string | null;
   profit_center_id?: string | null;
@@ -71,6 +72,17 @@ type CardItemRow = {
   business_unit_id: string | null;
   management_accounts: Relation<NamedRow>;
   suppliers: Relation<PartyRow>;
+};
+
+/** Serviço de uma venda do Caixa */
+type SaleItemRow = {
+  id: string;
+  sale_id: string;
+  description: string;
+  total: number | string;
+  management_account_id: string | null;
+  category: string | null;
+  management_accounts: Relation<NamedRow>;
 };
 
 function first<T>(relation: Relation<T> | undefined): T | null {
@@ -241,6 +253,100 @@ export function splitInvoicePayment(
   });
 }
 
+/** Serviços de cada venda do Caixa, pela venda. */
+async function listSaleItems(saleIds: string[]): Promise<Map<string, SaleItemRow[]>> {
+  const bySale = new Map<string, SaleItemRow[]>();
+  const unique = [...new Set(saleIds)];
+  const BATCH = 50;
+  const batches: string[][] = [];
+
+  for (let start = 0; start < unique.length; start += BATCH) {
+    batches.push(unique.slice(start, start + BATCH));
+  }
+
+  const results = await Promise.all(batches.map(ids =>
+    supabase
+      .from("cash_sale_items")
+      .select("id, sale_id, description, total, management_account_id, category, management_accounts ( id, name )")
+      .in("sale_id", ids)
+      .order("position", { ascending: true })
+  ));
+
+  for (const { data, error } of results) {
+    if (error) {
+      throw new Error(translateCompanyError(error.message));
+    }
+
+    for (const item of (data ?? []) as unknown as SaleItemRow[]) {
+      const list = bySale.get(item.sale_id) ?? [];
+      list.push(item);
+      bySale.set(item.sale_id, list);
+    }
+  }
+
+  return bySale;
+}
+
+/**
+ * Venda com serviços de contas gerenciais diferentes: divide o recebimento entre
+ * elas, na proporção do valor de cada uma. A soma continua igual ao que entrou.
+ */
+export function splitSaleReceipt(
+  receipt: ReportTransaction,
+  items: SaleItemRow[]
+): ReportTransaction[] {
+  const groups = new Map<string, SaleItemRow[]>();
+
+  for (const item of items) {
+    const key = item.management_account_id ?? `categoria:${item.category ?? ""}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+
+  if (receipt.type !== "entrada" || groups.size < 2) {
+    return [receipt];
+  }
+
+  const cents = (value: number | string) => Math.round(Number(value || 0) * 100);
+  const parts = [...groups.entries()].map(([key, rows]) => ({
+    key,
+    rows,
+    weight: rows.reduce((sum, row) => sum + cents(row.total), 0)
+  }));
+  const weightTotal = parts.reduce((sum, part) => sum + part.weight, 0);
+
+  if (weightTotal <= 0) {
+    return [receipt];
+  }
+
+  // Divide pelo acumulado: os centavos de arredondamento nunca sobram nem faltam
+  const value = cents(receipt.value);
+  let weightSoFar = 0;
+  let valueSoFar = 0;
+
+  return parts.flatMap(part => {
+    weightSoFar += part.weight;
+    const upTo = Math.round((value * weightSoFar) / weightTotal);
+    const share = upTo - valueSoFar;
+    valueSoFar = upTo;
+
+    if (share <= 0) {
+      return [];
+    }
+
+    const row = part.rows[0];
+    const account = first(row.management_accounts);
+
+    return [{
+      ...receipt,
+      id: `${receipt.id}:${part.key}`,
+      description: `${part.rows.map(item => item.description).join(", ")} · ${receipt.description}`,
+      value: share / 100,
+      managementAccountId: account?.id ?? row.management_account_id,
+      managementAccountName: account?.name ?? (row.category?.trim() ? `${row.category.trim()} (categoria antiga)` : null)
+    }];
+  });
+}
+
 export async function getFinancialReport(
   filters: ReportFiltersData
 ): Promise<FinancialReportData> {
@@ -278,6 +384,7 @@ export async function getFinancialReport(
         id,
         description,
         installment_group_id,
+        sale_id,
         management_account_id,
         profit_center_id,
         business_unit_id,
@@ -307,11 +414,16 @@ export async function getFinancialReport(
 
   const rows = (data ?? []) as unknown as BankTransactionRow[];
 
-  const invoiceItems = await listInvoiceItems(
-    rows.flatMap(row =>
-      row.reference_type === "card_invoice" && row.reference_id ? [row.reference_id] : []
+  const [invoiceItems, saleItems] = await Promise.all([
+    listInvoiceItems(
+      rows.flatMap(row =>
+        row.reference_type === "card_invoice" && row.reference_id ? [row.reference_id] : []
+      )
+    ),
+    listSaleItems(
+      rows.flatMap(row => first(row.receivables)?.sale_id ?? [])
     )
-  );
+  ]);
 
   const transactions = rows.flatMap(row => {
     const transaction = normalizeTransaction(row);
@@ -319,7 +431,13 @@ export async function getFinancialReport(
       ? invoiceItems.get(row.reference_id)
       : undefined;
 
-    return items ? splitInvoicePayment(transaction, items) : [transaction];
+    if (items) {
+      return splitInvoicePayment(transaction, items);
+    }
+
+    const sold = saleItems.get(first(row.receivables)?.sale_id ?? "");
+
+    return sold ? splitSaleReceipt(transaction, sold) : [transaction];
   });
 
   return {

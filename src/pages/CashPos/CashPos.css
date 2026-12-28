@@ -1,0 +1,459 @@
+/* Barra do caixa */
+.pos-header {
+  flex-wrap: wrap;
+}
+
+.pos-cash,
+.pos-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pos-cash select {
+  min-width: 200px;
+  height: 40px;
+
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pos-balance span {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.pos-balance strong {
+  color: var(--success);
+
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.pos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pos-actions .cash-action,
+.cash-state .cash-action {
+  min-height: 38px;
+}
+
+/* Serviços | Venda */
+.pos-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+  align-items: start;
+  gap: 16px;
+}
+
+.pos-box {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  padding: 16px;
+
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.pos-box h3 {
+  color: var(--text);
+  font-size: 17px;
+}
+
+.pos-search {
+  flex: none;
+}
+
+.pos-services {
+  max-height: 560px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  overflow-y: auto;
+}
+
+.pos-service {
+  min-height: 48px;
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 8px 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  cursor: pointer;
+
+  font-size: 13px;
+  text-align: left;
+}
+
+.pos-service:hover {
+  border-color: var(--primary);
+}
+
+.pos-service > span {
+  min-width: 0;
+  flex: 1;
+
+  overflow-wrap: anywhere;
+}
+
+.pos-service small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.pos-service strong {
+  white-space: nowrap;
+}
+
+.pos-service svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.pos-empty {
+  padding: 14px 0;
+
+  color: var(--text-light);
+  font-size: 13px;
+  text-align: center;
+}
+
+.pos-empty a {
+  color: var(--primary);
+}
+
+/* Itens da venda */
+.pos-cart {
+  max-height: 240px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  overflow-y: auto;
+}
+
+.pos-cart-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pos-cart-name {
+  min-width: 0;
+  flex: 1;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pos-cart-item strong {
+  min-width: 84px;
+
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pos-quantity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pos-quantity > span {
+  min-width: 20px;
+  text-align: center;
+}
+
+.pos-quantity button {
+  width: 28px;
+  height: 28px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text-light);
+
+  cursor: pointer;
+}
+
+.pos-quantity button:hover {
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+/* Campos */
+.pos-field {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pos-field > span,
+.pos-field > label,
+.pos-field > small,
+.pos-discount label {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.pos-field > input,
+.pos-field > select,
+.pos-discount input {
+  width: 100%;
+  height: 40px;
+
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.pos-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pos-discount,
+.pos-total,
+.pos-change {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  color: var(--text);
+}
+
+.pos-discount {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.pos-discount input {
+  width: 130px;
+  text-align: right;
+}
+
+.pos-total strong {
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+
+.pos-change {
+  color: var(--success);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Formas de pagamento */
+.pos-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pos-tab {
+  min-height: 60px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 6px 2px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text-light);
+
+  cursor: pointer;
+
+  font-size: 12px;
+}
+
+.pos-tab-dinheiro svg {
+  color: var(--success);
+}
+
+.pos-tab.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.pos-tab-dinheiro.is-selected {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.pos-tab-pix.is-selected {
+  border-color: #32bcad;
+  background: rgba(50, 188, 173, 0.14);
+}
+
+.pos-card-kind {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.pos-card-kind button {
+  height: 38px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text-light);
+
+  cursor: pointer;
+
+  font-size: 13px;
+}
+
+.pos-card-kind button.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.pos-brand {
+  width: 30px;
+  height: 19px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  object-fit: contain;
+}
+
+.pos-installments {
+  max-height: 130px;
+
+  margin: 0;
+  padding: 0;
+
+  overflow-y: auto;
+
+  list-style: none;
+}
+
+.pos-installments li {
+  display: flex;
+  justify-content: space-between;
+
+  padding: 3px 0;
+
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* Um botão só, verde, para as quatro formas */
+.pos-finish {
+  min-height: 50px;
+
+  border: none;
+  border-radius: 6px;
+
+  background: #12865a;
+  color: #ffffff;
+
+  cursor: pointer;
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pos-finish:hover:not(:disabled) {
+  background: #0f7650;
+}
+
+.pos-finish:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.pos-finished {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 10px 12px;
+
+  border: 1px solid var(--success-border);
+  border-radius: 6px;
+
+  background: var(--success-soft);
+  color: var(--success);
+
+  font-size: 13px;
+}
+
+.pos-finished strong {
+  display: block;
+  font-size: 18px;
+}
+
+@media (max-width: 1000px) {
+  .pos-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pos-services {
+    max-height: 300px;
+  }
+}

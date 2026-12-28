@@ -55,7 +55,7 @@ function fetchData(): Promise<[AccountWithBalance[], Map<string, CashSession>]> 
   ]);
 }
 
-/** Cadastro de caixas: criar, editar e excluir. O dia a dia fica no Controle de caixa. */
+/** Cadastro de caixas: criar, editar e excluir. O dia a dia fica na tela Caixa. */
 function CashRegisters() {
   const permissions = usePermissions("caixa");
 
@@ -148,7 +148,7 @@ function CashRegisters() {
         <div>
           <h2>Cadastro de caixas</h2>
           <p>
-            Os caixas de dinheiro físico da empresa. Para abrir, fechar e movimentar, use o <Link to="/caixa">Controle de caixa</Link>.
+            Os caixas de dinheiro físico da empresa. Para abrir, fechar e movimentar, use a tela <Link to="/caixa/pdv">Caixa</Link>.
           </p>
         </div>
 

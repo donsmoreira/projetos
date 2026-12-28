@@ -1,0 +1,130 @@
+.search-select {
+  position: relative;
+  min-width: 0;
+}
+
+.search-select-button {
+  width: 100%;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  cursor: pointer;
+
+  font-size: 13px;
+  text-align: left;
+}
+
+.search-select-button svg {
+  flex-shrink: 0;
+}
+
+.search-select-value {
+  min-width: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-select-value.is-placeholder {
+  color: var(--text-muted);
+}
+
+/* Abre por cima da tela, com cantos retos e sem divisões entre os itens */
+.search-select-popup {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+
+  background: var(--surface);
+  box-shadow: 0 10px 24px var(--shadow-color);
+}
+
+.search-select-popup input {
+  width: calc(100% - 16px);
+  height: 34px;
+
+  margin: 8px;
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 0;
+
+  background: var(--surface-alt);
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.search-select-popup ul {
+  max-height: 170px;
+
+  margin: 0;
+  padding: 0;
+
+  overflow-y: auto;
+
+  list-style: none;
+}
+
+.search-select-popup li {
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  padding: 0 10px;
+
+  border: 0;
+  border-radius: 0;
+
+  color: var(--text);
+  cursor: pointer;
+
+  font-size: 13px;
+}
+
+.search-select-popup li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-select-popup li:hover,
+.search-select-popup li.is-active {
+  background: var(--surface-muted);
+}
+
+.search-select-popup li.is-selected {
+  background: var(--primary-soft);
+  font-weight: 600;
+}
+
+.search-select-popup p {
+  padding: 4px 10px 12px;
+
+  color: var(--text-light);
+  font-size: 12px;
+}

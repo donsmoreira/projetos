@@ -30,6 +30,7 @@ import CashBreaks from "../pages/CashBreaks/CashBreaks";
 import ManagementAccounts from "../pages/ManagementAccounts/ManagementAccounts";
 import Cash from "../pages/Cash/Cash";
 import CashRegisters from "../pages/Cash/CashRegisters";
+import CashPos from "../pages/CashPos/CashPos";
 import BusinessDimensions from "../pages/BusinessDimensions/BusinessDimensions";
 import CompanySettings from "../pages/Settings/CompanySettings";
 import UsersSettings from "../pages/Settings/UsersSettings";
@@ -114,6 +115,11 @@ function AppRoutes() {
             <Route
               path="caixa"
               element={<ModuleRoute module="caixa"><Cash /></ModuleRoute>}
+            />
+
+            <Route
+              path="caixa/pdv"
+              element={<ModuleRoute module="caixa"><CashPos /></ModuleRoute>}
             />
 
             <Route

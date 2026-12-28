@@ -37,7 +37,7 @@ function toBatchEntry(receivable: Receivable): BatchEntry {
   return {
     id: receivable.id,
     description: receivable.description,
-    party: receivable.clients?.name || "Cliente não informado",
+    party: receivable.clients?.name || (receivable.sale_id ? "Consumidor final" : "Cliente não informado"),
     partyId: receivable.client_id,
     dueDate: receivable.due_date,
     total:
@@ -169,8 +169,8 @@ function Receivables() {
     () => filterEntries(
       receivables,
       searchFilters.applied,
-      receivable => receivable.client_id,
-      receivable => receivable.clients?.name ?? "",
+      receivable => receivable.client_id ?? "",
+      receivable => receivable.clients?.name ?? (receivable.sale_id ? "Consumidor final" : ""),
       dimensions
     ),
     [receivables, searchFilters.applied, dimensions]
