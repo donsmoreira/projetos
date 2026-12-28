@@ -1,6 +1,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState
 } from "react";
 
@@ -48,6 +49,18 @@ import {
 } from "../../utils/reportCharts";
 
 import type { PieKind } from "../../utils/reportCharts";
+
+import {
+  describeReportFilters,
+  pieTable,
+  seriesLegend,
+  seriesTable,
+  transactionsTable
+} from "../../utils/financialReportPrint";
+import { printReport } from "../../utils/printReport";
+import { formatCurrency } from "../../utils/currency";
+import PrintButton from "../../components/PrintButton/PrintButton";
+import { useCompany } from "../../hooks/useCompany";
 
 import ReportFilters from "./components/ReportFilters";
 import ReportDetailFiltersBar from "./components/ReportDetailFiltersBar";
@@ -141,6 +154,9 @@ function getErrorMessage(error: unknown) {
 }
 
 function Reports() {
+  const company = useCompany().active?.company;
+  const viewRef = useRef<HTMLElement>(null);
+
   const [filters, setFilters] =
     useState<ReportFiltersData>(initialFilters);
 
@@ -352,6 +368,76 @@ function Reports() {
     }
   };
 
+  // Só imprime quando a tela está mostrando o relatório (e não um aviso de "nada encontrado")
+  const canPrint =
+    Boolean(company) &&
+    !loading &&
+    !errorMessage &&
+    (view === "descritivo"
+      ? transactions.length > 0
+      : hasCountedTransactions && (view !== "pizza" || (pieKindAvailable && slices.length > 0)));
+
+  function getPrintTable() {
+    const options = {
+      firstColumn: "Período",
+      showIncome,
+      showExpense,
+      totalIncome: summary.totalIncome,
+      totalExpense: summary.totalExpense
+    };
+
+    switch (view) {
+      case "descritivo":
+        return transactionsTable(transactions, dimensions);
+      case "barras":
+        return barDimension === "periodo"
+          ? seriesTable(series, options)
+          : seriesTable(groupedBars, { ...options, firstColumn: DIMENSION_LABELS[barDimension] });
+      case "linhas":
+        return seriesTable(series, options, showIncome && showExpense);
+      case "pizza":
+        return pieTable(
+          slices,
+          pieKind === "geral" ? "Tipo" : DIMENSION_LABELS[pieDimension],
+          key => sliceColors.get(key) ?? OTHERS_COLOR
+        );
+    }
+  }
+
+  /** Imprime o que está na tela: a tabela ou o gráfico escolhido, com os números dele. */
+  function handlePrint() {
+    if (!company) {
+      return;
+    }
+
+    const svg = view === "descritivo"
+      ? undefined
+      : viewRef.current?.querySelector(".recharts-wrapper > svg")?.outerHTML;
+
+    printReport({
+      company,
+      title: `Relatório - ${viewInfo[view].title}`,
+      filters: describeReportFilters(reportFilters, detailSearch.applied, report.transactions, groupItems),
+      summary: [
+        ["Total de entradas", formatCurrency(summary.totalIncome)],
+        ["Total de saídas", formatCurrency(summary.totalExpense)],
+        ["Saldo do período", formatCurrency(summary.balance)],
+        ["Movimentações", String(summary.transactionCount)]
+      ],
+      chart: svg
+        ? {
+          svg,
+          isPie: view === "pizza",
+          legend: view === "pizza"
+            ? []
+            : seriesLegend(showIncome, showExpense, view === "linhas" && showIncome && showExpense)
+        }
+        : undefined,
+      ...getPrintTable(),
+      landscape: true
+    });
+  }
+
   return (
     <div className="reports-page">
       <section className="reports-header">
@@ -362,6 +448,8 @@ function Reports() {
             Consulte entradas, saídas e movimentações financeiras.
           </p>
         </div>
+
+        <PrintButton onClick={handlePrint} disabled={!canPrint} />
       </section>
 
       <section className="reports-content">
@@ -424,7 +512,7 @@ function Reports() {
               ))}
             </div>
 
-            <section className="reports-transactions-section">
+            <section className="reports-transactions-section" ref={viewRef}>
               <header className="reports-section-header report-view-header">
                 <div>
                   <h3>{viewInfo[view].title}</h3>

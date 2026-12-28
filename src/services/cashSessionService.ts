@@ -2,7 +2,8 @@ import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
 import type { BankTransaction } from "../types/bankAccount";
-import type { CashBreak, CashSession } from "../types/cashSession";
+import type { SalePaymentMethod } from "../types/cashSale";
+import type { CashBreak, CashClosingRow, CashSession } from "../types/cashSession";
 
 const NUMBER_FIELDS = [
   "opening_expected",
@@ -165,6 +166,104 @@ export async function reopenCashSession(sessionId: string): Promise<void> {
   if (error) {
     fail(error);
   }
+}
+
+const PAGE_SIZE = 1000;
+
+/** O banco devolve no máximo 1000 linhas por vez: busca página por página até o fim. */
+async function fetchAll<T>(
+  getPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+
+  for (;;) {
+    const { data, error } = await getPage(rows.length, rows.length + PAGE_SIZE - 1);
+
+    if (error) {
+      fail(error);
+    }
+
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+
+    if (page.length < PAGE_SIZE) {
+      return rows;
+    }
+  }
+}
+
+/** Fechamentos do período (pela data em que o caixa foi fechado), com as vendas por forma de pagamento. */
+export async function listCashClosings(filters: {
+  startDate: string;
+  endDate: string;
+  cashAccountId: string;
+}): Promise<CashClosingRow[]> {
+  // Dia no horário de Brasília
+  const start = `${filters.startDate}T00:00:00-03:00`;
+  const end = `${filters.endDate}T23:59:59.999-03:00`;
+
+  const [sessions, payments] = await Promise.all([
+    fetchAll<{ id: string; closed_at: string; cash: { name: string } | null }>((from, to) => {
+      let query = supabase
+        .from("cash_sessions")
+        .select("id, closed_at, cash:bank_accounts!cash_account_id (name)")
+        .eq("status", "fechado")
+        .gte("closed_at", start)
+        .lte("closed_at", end);
+
+      if (filters.cashAccountId) {
+        query = query.eq("cash_account_id", filters.cashAccountId);
+      }
+
+      return query.order("closed_at").order("id").range(from, to);
+    }),
+    fetchAll<{ method: SalePaymentMethod; amount: number | string; sale: { cash_session_id: string } }>((from, to) => {
+      let query = supabase
+        .from("cash_sale_payments")
+        .select("method, amount, sale:cash_sales!inner (cash_session_id, session:cash_sessions!inner (id))")
+        .eq("sale.status", "finalizada")
+        .eq("sale.session.status", "fechado")
+        .gte("sale.session.closed_at", start)
+        .lte("sale.session.closed_at", end);
+
+      if (filters.cashAccountId) {
+        query = query.eq("sale.cash_account_id", filters.cashAccountId);
+      }
+
+      return query.order("id").range(from, to);
+    })
+  ]);
+
+  // Soma em centavos, para não sobrar fração
+  const cents = new Map(sessions.map(session => [
+    session.id,
+    { dinheiro: 0, pix: 0, debito: 0, credito: 0, crediario: 0 } satisfies Record<SalePaymentMethod, number>
+  ]));
+
+  for (const payment of payments) {
+    const session = cents.get(payment.sale.cash_session_id);
+
+    if (session) {
+      session[payment.method] += Math.round(Number(payment.amount) * 100);
+    }
+  }
+
+  return sessions.map(session => {
+    const methods = { ...cents.get(session.id)! };
+    const total = Object.values(methods).reduce((sum, value) => sum + value, 0);
+
+    for (const method of Object.keys(methods) as SalePaymentMethod[]) {
+      methods[method] /= 100;
+    }
+
+    return {
+      sessionId: session.id,
+      closedAt: session.closed_at,
+      cashName: session.cash?.name ?? "Caixa",
+      methods,
+      total: total / 100
+    };
+  });
 }
 
 type BreakRow = {

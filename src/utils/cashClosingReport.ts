@@ -4,7 +4,7 @@ import type { CashSession } from "../types/cashSession";
 import type { Company } from "../types/company";
 
 import { formatCurrency } from "./currency";
-import { ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine } from "./printPage";
+import { A4_STYLE, ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine } from "./printPage";
 import type { PrintFormat } from "./printPage";
 import { METHOD_LABELS, paymentLabel, toCents } from "./salePayment";
 
@@ -20,28 +20,6 @@ export type CashClosing = {
 };
 
 const METHODS = Object.keys(METHOD_LABELS) as SalePaymentMethod[];
-
-const A4_STYLE = `
-  @page { size: A4; margin: 12mm; }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: #fff; color: #000; font: 11px/1.4 Arial, Helvetica, sans-serif; }
-  header { text-align: center; }
-  h1 { font-size: 18px; }
-  h2 { margin-bottom: 1.5mm; font-size: 13px; }
-  h3 { margin: 3mm 0 1mm; font-size: 12px; }
-  section { margin-top: 4mm; padding-top: 3mm; border-top: 1px solid #000; }
-  h2, h3 { break-after: avoid; }
-  .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; }
-  .line { display: flex; justify-content: space-between; gap: 5mm; padding: 0.6mm 0; }
-  .line span:last-child { white-space: nowrap; }
-  .total { font-weight: 700; border-top: 1px solid #999; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: 1.2mm 1.5mm; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-  th { border-bottom-color: #000; }
-  th, td.fixed, .value { white-space: nowrap; }
-  .value { text-align: right; }
-  tr { break-inside: avoid; }
-`;
 
 const money = (cents: number) => formatCurrency(cents / 100);
 const sumCents = (values: number[]) => values.reduce((sum, value) => sum + toCents(value), 0);

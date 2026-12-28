@@ -3,12 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
+import PrintButton from "../../components/PrintButton/PrintButton";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { useCompany } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCashBreaks } from "../../services/cashSessionService";
 import { listCompanyMembers } from "../../services/companyService";
 import { formatCurrency } from "../../utils/currency";
+import { printReport } from "../../utils/printReport";
 
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CashBreak } from "../../types/cashSession";
@@ -45,6 +47,8 @@ function CashBreaks() {
   const [cashAccounts, setCashAccounts] = useState<AccountWithBalance[]>([]);
   const [rows, setRows] = useState<CashBreak[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  // Filtros das linhas que estão na tela: a impressão nunca mistura período e valores
+  const [loadedFilters, setLoadedFilters] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -85,6 +89,7 @@ function CashBreaks() {
       .then(data => {
         if (active) {
           setRows(data);
+          setLoadedFilters(applied);
           setErrorMessage("");
         }
       })
@@ -116,6 +121,49 @@ function CashBreaks() {
     };
   }, [rows]);
 
+  function handlePrint() {
+    const company = active?.company;
+
+    if (!company) {
+      return;
+    }
+
+    printReport({
+      company,
+      title: "Relatório de quebra de caixa",
+      filters: [
+        ["Período", `${formatDate(applied.startDate)} a ${formatDate(applied.endDate)}`],
+        ["Caixa", applied.cashId
+          ? cashAccounts.find(account => account.id === applied.cashId)?.name ?? rows[0]?.cashName ?? ""
+          : "Todos os caixas"]
+      ],
+      summary: [
+        ["Quebras", String(totals.count)],
+        ["Sobras", `+ ${formatCurrency(totals.surplus)}`],
+        ["Faltas", `- ${formatCurrency(totals.shortage)}`],
+        ["Resultado", formatCurrency(totals.result)]
+      ],
+      columns: [
+        { label: "Data" },
+        { label: "Caixa" },
+        { label: "Momento" },
+        { label: "Quem" },
+        { label: "Esperado", isNumber: true },
+        { label: "Contado", isNumber: true },
+        { label: "Diferença", isNumber: true }
+      ],
+      rows: rows.map(row => [
+        `${formatDate(row.date)} ${formatTime(row.createdAt)}`,
+        row.cashName,
+        row.moment === "abertura" ? "Abertura" : "Fechamento",
+        (row.userId && names.get(row.userId)) || "—",
+        row.expected === null ? "—" : formatCurrency(row.expected),
+        row.counted === null ? "—" : formatCurrency(row.counted),
+        `${formatCurrency(row.difference)} (${row.difference > 0 ? "sobra" : "falta"})`
+      ])
+    });
+  }
+
   return (
     <div className="breaks-page">
       <section className="breaks-header">
@@ -123,6 +171,11 @@ function CashBreaks() {
           <h2>Quebra de caixa</h2>
           <p>Cada sobra ou falta confirmada na abertura ou no fechamento dos caixas.</p>
         </div>
+
+        <PrintButton
+          onClick={handlePrint}
+          disabled={!active || rows.length === 0 || loadedFilters !== applied || Boolean(errorMessage)}
+        />
       </section>
 
       <form

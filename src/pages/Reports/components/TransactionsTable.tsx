@@ -1,4 +1,5 @@
 import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
+import { formatTransactionType } from "../../../utils/financialReportPrint";
 import type { BusinessDimension } from "../../../types/businessDimension";
 import type {
   ReportTransaction
@@ -28,32 +29,6 @@ function formatDate(value: string) {
   }
 
   return `${day}/${month}/${year}`;
-}
-
-function formatTransactionType(
-  value: string
-) {
-  const labels: Record<string, string> = {
-    payable_payment:
-      "Pagamento de conta",
-
-    receivable_receipt:
-      "Recebimento de conta",
-
-    manual:
-      "Movimentação manual",
-
-    transfer:
-      "Transferência entre contas",
-
-    card_settlement:
-      "Pagamento de fatura",
-
-    cash_adjustment:
-      "Quebra de caixa"
-  };
-
-  return labels[value] || value;
 }
 
 function TransactionsTable({

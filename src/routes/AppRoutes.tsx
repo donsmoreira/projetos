@@ -28,6 +28,7 @@ import CreditCards from "../pages/CreditCards/CreditCards";
 import CardMachines from "../pages/CardMachines/CardMachines";
 import Reports from "../pages/Reports/Reports";
 import CashBreaks from "../pages/CashBreaks/CashBreaks";
+import CashClosings from "../pages/CashClosings/CashClosings";
 import ManagementAccounts from "../pages/ManagementAccounts/ManagementAccounts";
 import Cash from "../pages/Cash/Cash";
 import CashRegisters from "../pages/Cash/CashRegisters";
@@ -171,6 +172,10 @@ function AppRoutes() {
             <Route
               path="relatorios"
               element={<ModuleRoute module="relatorios"><Reports /></ModuleRoute>}
+            />
+            <Route
+              path="relatorios/fechamento-de-caixa"
+              element={<ModuleRoute module="relatorios"><CashClosings /></ModuleRoute>}
             />
             <Route
               path="relatorios/quebra-de-caixa"

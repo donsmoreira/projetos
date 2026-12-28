@@ -15,6 +15,19 @@
   border-radius: 10px;
 }
 
+.breaks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.breaks-header > div {
+  min-width: 200px;
+  flex: 1;
+}
+
 .breaks-header h2 {
   margin: 0;
 
@@ -152,6 +165,14 @@
 
 .breaks-table tbody tr:last-child td {
   border-bottom: none;
+}
+
+.breaks-table tfoot td {
+  background: var(--surface-alt);
+  border-top: 2px solid var(--border);
+  border-bottom: none;
+
+  font-weight: 700;
 }
 
 .breaks-table .is-number {

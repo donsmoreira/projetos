@@ -150,6 +150,7 @@ export const MENU: MenuEntry[] = [
     icon: <BarChart3 size={18} />,
     items: [
       { title: "Geral", to: "/relatorios", icon: <LineChart size={17} />, end: true, module: "relatorios" },
+      { title: "Fechamento de caixa", to: "/relatorios/fechamento-de-caixa", icon: <Banknote size={17} />, module: "relatorios" },
       { title: "Quebra de caixa", to: "/relatorios/quebra-de-caixa", icon: <Scale size={17} />, module: "relatorios" }
     ]
   },

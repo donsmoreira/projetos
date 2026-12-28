@@ -18,6 +18,19 @@
   border-radius: 6px;
 }
 
+.reports-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.reports-header > div {
+  min-width: 200px;
+  flex: 1;
+}
+
 .reports-header h2 {
   margin: 0;
 
