@@ -72,7 +72,7 @@ function ReceiptForm({
 
   const [formData, setFormData] =
     useState<ReceivableReceiptData>({
-      bankAccountId: receivable.cash_sales?.bank_account_id ?? "",
+      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? "",
       receiptDate: getToday(),
       receivedValue: receivableTotal,
       receiptNotes: "",
@@ -120,7 +120,7 @@ function ReceiptForm({
   if (formFor !== receivable.id) {
     setFormFor(receivable.id);
     setFormData({
-      bankAccountId: receivable.cash_sales?.bank_account_id ?? "",
+      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? "",
       receiptDate: getToday(),
       receivedValue: receivableTotal,
       receiptNotes: "",

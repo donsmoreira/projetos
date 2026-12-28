@@ -4,25 +4,27 @@ import { translateCompanyError } from "./companyService";
 import type {
   CashSale,
   CashSaleData,
-  CashSaleItem
+  CashSaleItem,
+  CashSalePayment
 } from "../types/cashSale";
 
-const SALE_NUMBERS = [
-  "installments",
-  "subtotal",
-  "discount",
-  "total",
-  "change_amount",
-  "fee_amount",
-  "net_amount"
-] as const;
+const SALE_NUMBERS = ["subtotal", "discount", "total", "change_amount"] as const;
+
+const SALE_COLUMNS = `
+  *,
+  cash_sale_items (id, position, description, quantity, unit_price, total),
+  cash_sale_payments (
+    id, position, method, amount, received_amount, change_amount, card_brand, card_machine_name,
+    installments, fee_amount, net_amount, parcels
+  )
+`;
 
 function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
 }
 
 function normalizeSale(row: Record<string, unknown>): CashSale {
-  const { cash_sale_items: items, ...sale } = row;
+  const { cash_sale_items: items, cash_sale_payments: payments, ...sale } = row;
   const result: Record<string, unknown> = { ...sale };
 
   for (const field of SALE_NUMBERS) {
@@ -38,6 +40,19 @@ function normalizeSale(row: Record<string, unknown>): CashSale {
     }))
     .sort((a, b) => a.position - b.position);
 
+  result.payments = ((payments ?? []) as CashSalePayment[])
+    .map(payment => ({
+      ...payment,
+      amount: Number(payment.amount),
+      received_amount: payment.received_amount === null ? null : Number(payment.received_amount),
+      change_amount: Number(payment.change_amount),
+      installments: Number(payment.installments),
+      fee_amount: Number(payment.fee_amount),
+      net_amount: Number(payment.net_amount),
+      parcels: payment.parcels?.map(parcel => ({ ...parcel, amount: Number(parcel.amount) })) ?? null
+    }))
+    .sort((a, b) => a.position - b.position);
+
   return result as unknown as CashSale;
 }
 
@@ -50,7 +65,7 @@ export async function listCashSales(filters: {
 }): Promise<CashSale[]> {
   let query = supabase
     .from("cash_sales")
-    .select("*, cash_sale_items (id, position, description, quantity, unit_price, total)")
+    .select(SALE_COLUMNS)
     .eq("cash_account_id", filters.cashAccountId)
     .order("number", { ascending: false });
 
@@ -77,25 +92,28 @@ export async function listCashSales(filters: {
 }
 
 /**
- * Finaliza a venda numa operação só no banco (função create_cash_sale):
+ * Finaliza a venda numa operação só no banco (função finish_cash_sale):
  * grava a venda, os itens e o financeiro juntos, ou nada muda.
  * Repetir com o mesmo requestId devolve a mesma venda, sem duplicar.
  */
 export async function createCashSale(requestId: string, sale: CashSaleData): Promise<CashSale> {
-  const { data: saleId, error } = await supabase.rpc("create_cash_sale", {
+  const { data: saleId, error } = await supabase.rpc("finish_cash_sale", {
     p_request_id: requestId,
     p_cash_account_id: sale.cashAccountId,
     p_items: sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity })),
     p_expected_total: sale.expectedTotal,
-    p_payment_method: sale.paymentMethod,
     p_discount: sale.discount,
     p_client_id: sale.clientId,
-    p_received: sale.received,
-    p_bank_account_id: sale.bankAccountId,
-    p_card_brand: sale.cardBrand,
-    p_installments: sale.installments,
-    p_first_due: sale.firstDueDate,
-    p_card_machine_id: sale.cardMachineId
+    p_payments: sale.payments.map(payment => ({
+      method: payment.method,
+      amount: payment.amount,
+      received: payment.received,
+      bank_account_id: payment.bankAccountId,
+      card_brand: payment.cardBrand,
+      card_machine_id: payment.cardMachineId,
+      installments: payment.installments,
+      parcels: payment.parcels
+    }))
   });
 
   if (error) {
@@ -104,7 +122,7 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
 
   const { data, error: readError } = await supabase
     .from("cash_sales")
-    .select("*, cash_sale_items (id, position, description, quantity, unit_price, total)")
+    .select(SALE_COLUMNS)
     .eq("id", saleId)
     .single();
 

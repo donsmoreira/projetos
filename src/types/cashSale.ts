@@ -16,6 +16,30 @@ export interface CashSaleItem {
   total: number;
 }
 
+/** Parcela do crediário, como foi combinada na venda */
+export interface SaleParcel {
+  due_date: string;
+  amount: number;
+}
+
+/** Uma forma de pagamento da venda (a venda pode ter várias) */
+export interface CashSalePayment {
+  id: string;
+  position: number;
+  method: SalePaymentMethod;
+  /** Parte da venda paga nesta forma */
+  amount: number;
+  received_amount: number | null;
+  change_amount: number;
+  card_brand: string | null;
+  /** Nome da maquininha na hora da venda */
+  card_machine_name: string | null;
+  installments: number;
+  fee_amount: number;
+  net_amount: number;
+  parcels: SaleParcel[] | null;
+}
+
 export interface CashSale {
   id: string;
   number: number;
@@ -24,19 +48,26 @@ export interface CashSale {
   cash_account_id: string;
   client_name: string | null;
   status: CashSaleStatus;
-  payment_method: SalePaymentMethod;
-  card_brand: string | null;
-  /** Nome da maquininha na hora da venda */
-  card_machine_name?: string | null;
-  installments: number;
   subtotal: number;
   discount: number;
   total: number;
   change_amount: number;
-  fee_amount: number;
-  net_amount: number;
   cancel_reason: string | null;
   items: CashSaleItem[];
+  payments: CashSalePayment[];
+}
+
+/** Pagamento preenchido na tela, pronto para enviar */
+export interface SalePaymentData {
+  method: SalePaymentMethod;
+  amount: number;
+  received: number | null;
+  bankAccountId: string | null;
+  cardBrand: string | null;
+  cardMachineId: string | null;
+  installments: number;
+  /** Só no crediário */
+  parcels: SaleParcel[] | null;
 }
 
 export interface CashSaleData {
@@ -46,11 +77,5 @@ export interface CashSaleData {
   expectedTotal: number;
   discount: number;
   clientId: string | null;
-  paymentMethod: SalePaymentMethod;
-  received: number | null;
-  bankAccountId: string | null;
-  cardBrand: string | null;
-  cardMachineId: string | null;
-  installments: number;
-  firstDueDate: string | null;
+  payments: SalePaymentData[];
 }

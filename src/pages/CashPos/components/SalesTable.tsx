@@ -1,19 +1,13 @@
-import { Ban } from "lucide-react";
+import { Ban, Printer } from "lucide-react";
 
-import type { CashSale, SalePaymentMethod } from "../../../types/cashSale";
+import type { CashSale } from "../../../types/cashSale";
 import { formatCurrency } from "../../../utils/currency";
-
-const METHOD_LABELS: Record<SalePaymentMethod, string> = {
-  dinheiro: "Dinheiro",
-  pix: "Pix",
-  debito: "Cartão de débito",
-  credito: "Cartão de crédito",
-  crediario: "Crediário"
-};
+import { METHOD_LABELS } from "../../../utils/salePayment";
 
 type SalesTableProps = {
   sales: CashSale[];
-  /** Sem esta função a tabela é só leitura */
+  onPrint: (sale: CashSale) => void;
+  /** Sem esta função não dá para cancelar */
   onCancel?: (sale: CashSale) => void;
 };
 
@@ -27,8 +21,8 @@ function formatDateTime(value: string) {
   });
 }
 
-/** Vendas do Caixa. Usada na tela Caixa (com cancelar) e no Controle de caixa (só leitura). */
-function SalesTable({ sales, onCancel }: SalesTableProps) {
+/** Vendas do Caixa. Usada na tela Caixa (com cancelar) e no Controle de caixa (sem cancelar). */
+function SalesTable({ sales, onPrint, onCancel }: SalesTableProps) {
   return (
     <div className="cash-table-wrapper">
       <table className="cash-table">
@@ -41,7 +35,7 @@ function SalesTable({ sales, onCancel }: SalesTableProps) {
             <th>Parcelas</th>
             <th>Pagamento</th>
             <th>Status</th>
-            {onCancel && <th aria-label="Ações" />}
+            <th aria-label="Ações" />
           </tr>
         </thead>
 
@@ -64,39 +58,59 @@ function SalesTable({ sales, onCancel }: SalesTableProps) {
                     <small className="cash-table-sub">desconto {formatCurrency(sale.discount)}</small>
                   )}
                 </td>
-                <td>{sale.installments > 1 ? `${sale.installments}x` : "Única"}</td>
                 <td>
-                  {METHOD_LABELS[sale.payment_method]}
-                  {sale.card_brand ? ` ${sale.card_brand}` : ""}
-                  {sale.card_machine_name && (
-                    <small className="cash-table-sub">{sale.card_machine_name}</small>
-                  )}
-                  {sale.fee_amount > 0 && (
-                    <small className="cash-table-sub">
-                      taxa {formatCurrency(sale.fee_amount)} · líquido {formatCurrency(sale.net_amount)}
-                    </small>
-                  )}
+                  {[...new Set(sale.payments.map(payment =>
+                    payment.installments > 1 ? `${payment.installments}x` : "Única"
+                  ))].join(" / ")}
+                </td>
+                <td>
+                  {sale.payments.map(payment => (
+                    <div key={payment.id}>
+                      {METHOD_LABELS[payment.method]}
+                      {payment.card_brand ? ` ${payment.card_brand}` : ""}
+                      {sale.payments.length > 1 && <strong> {formatCurrency(payment.amount)}</strong>}
+                      {payment.card_machine_name && (
+                        <small className="cash-table-sub">{payment.card_machine_name}</small>
+                      )}
+                      {payment.fee_amount > 0 && (
+                        <small className="cash-table-sub">
+                          taxa {formatCurrency(payment.fee_amount)} · líquido {formatCurrency(payment.net_amount)}
+                        </small>
+                      )}
+                    </div>
+                  ))}
                 </td>
                 <td title={sale.cancel_reason ? `Motivo: ${sale.cancel_reason}` : undefined}>
                   <span className={`cash-status ${canceled ? "is-canceled" : "is-open"}`}>
                     {canceled ? "Cancelada" : "Finalizada"}
                   </span>
                 </td>
-                {onCancel && (
-                  <td className="cash-table-actions">
-                    {!canceled && (
+                <td className="cash-table-actions">
+                  {!canceled && (
+                    <div className="cash-register-actions">
                       <button
                         type="button"
-                        className="cash-icon-button cash-icon-danger"
-                        onClick={() => onCancel(sale)}
-                        title="Cancelar venda"
-                        aria-label={`Cancelar a venda ${sale.number}`}
+                        className="cash-icon-button"
+                        onClick={() => onPrint(sale)}
+                        title="Imprimir recibo"
+                        aria-label={`Imprimir o recibo da venda ${sale.number}`}
                       >
-                        <Ban size={14} />
+                        <Printer size={14} />
                       </button>
-                    )}
-                  </td>
-                )}
+                      {onCancel && (
+                        <button
+                          type="button"
+                          className="cash-icon-button cash-icon-danger"
+                          onClick={() => onCancel(sale)}
+                          title="Cancelar venda"
+                          aria-label={`Cancelar a venda ${sale.number}`}
+                        >
+                          <Ban size={14} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </td>
               </tr>
             );
           })}

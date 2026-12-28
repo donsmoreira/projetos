@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import Modal from "../../components/Modal/Modal";
-import { usePermissions } from "../../hooks/useCompany";
+import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCardMachines } from "../../services/cardMachinesService";
 import { listCashSales } from "../../services/cashSalesService";
@@ -27,6 +27,7 @@ import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
 import { formatCurrency } from "../../utils/currency";
+import { printSaleReceipt } from "../../utils/saleReceipt";
 
 import CashMovementForm from "../Cash/components/CashMovementForm";
 import type { MovementKind } from "../Cash/components/CashMovementForm";
@@ -112,6 +113,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 /** Caixa (PDV): vender serviços, abrir, fechar, suprimento e sangria. */
 function CashPos() {
   const permissions = usePermissions("caixa");
+  const company = useCompany().active?.company;
 
   const [data, setData] = useState<PosData>(EMPTY);
   const [selectedId, setSelectedId] = useState("");
@@ -172,6 +174,12 @@ function CashPos() {
   const sessionSales = sales.filter(sale => sale.cash_session_id === sessionId);
   const finishedSales = sessionSales.filter(sale => sale.status === "finalizada");
   const soldTotal = finishedSales.reduce((sum, sale) => sum + Math.round(sale.total * 100), 0) / 100;
+
+  function handlePrint(sale: CashSale) {
+    if (company) {
+      printSaleReceipt(sale, company);
+    }
+  }
 
   async function handleSaved() {
     setModal(null);
@@ -308,6 +316,7 @@ function CashPos() {
           bankAccounts={data.bankAccounts}
           machines={data.machines}
           onChanged={load}
+          onPrint={handlePrint}
         />
       )}
 
@@ -323,6 +332,7 @@ function CashPos() {
           ) : (
             <SalesTable
               sales={sessionSales}
+              onPrint={handlePrint}
               onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
             />
           )}

@@ -351,7 +351,10 @@
 }
 
 .pos-installments {
-  max-height: 130px;
+  max-height: 250px;
+
+  display: grid;
+  gap: 6px;
 
   margin: 0;
   padding: 0;
@@ -361,14 +364,131 @@
   list-style: none;
 }
 
+/* Parcela do crediário: número, data e valor */
 .pos-installments li {
-  display: flex;
-  justify-content: space-between;
-
-  padding: 3px 0;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 110px;
+  align-items: center;
+  gap: 8px;
 
   color: var(--text);
   font-size: 13px;
+}
+
+.pos-installments input {
+  width: 100%;
+  height: 34px;
+
+  padding: 0 8px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.pos-installments li > input:last-child,
+.pos-installments strong {
+  padding-right: 9px;
+
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.pos-hidden-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.pos-hint {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.pos-field > span.is-required {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Venda paga em mais de uma forma */
+.pos-payments {
+  display: grid;
+  gap: 6px;
+
+  padding: 10px 0;
+
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pos-payments > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pos-payments span {
+  min-width: 0;
+  flex: 1;
+}
+
+.pos-payments button {
+  width: 28px;
+  height: 28px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--danger);
+
+  cursor: pointer;
+}
+
+.pos-payments .pos-remaining {
+  padding-right: 36px;
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pos-tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pos-add-payment {
+  min-height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  border: 1px dashed var(--primary);
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--primary);
+
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Um botão só, verde, para as quatro formas */
@@ -410,6 +530,10 @@
   color: var(--success);
 
   font-size: 13px;
+}
+
+.pos-finished > span {
+  flex: 1;
 }
 
 .pos-finished strong {

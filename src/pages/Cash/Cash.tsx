@@ -47,6 +47,7 @@ import {
 } from "../../utils/cashFlow";
 
 import SalesTable from "../CashPos/components/SalesTable";
+import { printSaleReceipt } from "../../utils/saleReceipt";
 
 import { useCompany, usePermissions } from "../../hooks/useCompany";
 
@@ -607,7 +608,10 @@ function Cash() {
               {visibleSales.length === 0 ? (
                 <div className="cash-state">Nenhuma venda neste período.</div>
               ) : (
-                <SalesTable sales={visibleSales} />
+                <SalesTable
+                  sales={visibleSales}
+                  onPrint={sale => active && printSaleReceipt(sale, active.company)}
+                />
               )}
             </section>
           )}

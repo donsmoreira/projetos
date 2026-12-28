@@ -12,6 +12,8 @@ type CancelSaleFormProps = {
 };
 
 function CancelSaleForm({ sale, onCancel, onSaved }: CancelSaleFormProps) {
+  const methods = new Set(sale.payments.map(payment => payment.method));
+
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -39,11 +41,11 @@ function CancelSaleForm({ sale, onCancel, onSaved }: CancelSaleFormProps) {
     <form className="arc-form" onSubmit={handleSubmit}>
       <p className="arc-hint">
         A venda de {formatCurrency(sale.total)} fica registrada como cancelada.{" "}
-        {sale.payment_method === "dinheiro" && "O valor sai do saldo do caixa: devolva o dinheiro ao cliente."}
-        {sale.payment_method === "pix" && "A entrada some da conta bancária no sistema. A devolução do Pix é feita por você no app do banco."}
-        {(sale.payment_method === "debito" || sale.payment_method === "credito") &&
-          "As contas a receber dela são apagadas. O estorno no cartão é feito por você na maquininha."}
-        {sale.payment_method === "crediario" && "As parcelas dela em Contas a Receber são apagadas."}
+        {methods.has("dinheiro") && "O valor em dinheiro sai do saldo do caixa: devolva ao cliente. "}
+        {methods.has("pix") && "A entrada do Pix some da conta bancária no sistema. A devolução é feita por você no app do banco. "}
+        {(methods.has("debito") || methods.has("credito")) &&
+          "As contas a receber do cartão são apagadas. O estorno é feito por você na maquininha. "}
+        {methods.has("crediario") && "As parcelas do crediário em Contas a Receber são apagadas."}
       </p>
 
       <div className="arc-field">

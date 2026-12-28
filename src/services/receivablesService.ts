@@ -68,7 +68,7 @@ export async function listReceivables(): Promise<
         parent_id,
         type
       ),
-      cash_sales (
+      cash_sale_payments (
         bank_account_id
       )
     `)

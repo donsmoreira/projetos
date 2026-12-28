@@ -1,35 +1,23 @@
 import { useMemo, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 
-import {
-  Banknote,
-  CalendarClock,
-  CircleCheck,
-  CreditCard,
-  Minus,
-  Plus,
-  Trash2
-} from "lucide-react";
+import { CircleCheck, Minus, Plus, Printer, Trash2 } from "lucide-react";
 
-import BrandSelect from "../../../components/BrandSelect/BrandSelect";
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import SearchSelect from "../../../components/SearchSelect/SearchSelect";
 import { createCashSale } from "../../../services/cashSalesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CardMachine } from "../../../types/cardMachine";
-import type { CashSale, CashSaleData, SalePaymentMethod } from "../../../types/cashSale";
+import type { CashSale, CashSaleData, SalePaymentData } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
-import { formatAccountLabel } from "../../../utils/bank";
-import { MAX_CARD_INSTALLMENTS, findCardRate } from "../../../utils/cardMachine";
 import { formatCurrency } from "../../../utils/currency";
-import { addMonthsToDate } from "../../../utils/date";
-import { todayISO } from "../../../utils/entryFilters";
+import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayment";
 
-import PixIcon from "./PixIcon";
+import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
+import type { PaymentDraft, PaymentTab } from "./paymentDraft";
+import PaymentFields from "./PaymentFields";
 import ServiceSearch from "./ServiceSearch";
-
-type PaymentTab = "dinheiro" | "pix" | "cartao" | "crediario";
 
 type CartItem = {
   service: Service;
@@ -44,58 +32,19 @@ type SalePanelProps = {
   machines: CardMachine[];
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
   onChanged: () => Promise<void> | void;
+  onPrint: (sale: CashSale) => void;
 };
 
-const TABS: { value: PaymentTab; label: string; icon: ReactNode }[] = [
-  { value: "dinheiro", label: "Dinheiro", icon: <Banknote size={20} /> },
-  { value: "pix", label: "Pix", icon: <PixIcon size={20} /> },
-  { value: "cartao", label: "Cartão", icon: <CreditCard size={20} /> },
-  { value: "crediario", label: "Crediário", icon: <CalendarClock size={20} /> }
-];
-
-const MAX_CREDIARIO = 60;
-
-const toCents = (value: number) => Math.round(value * 100);
-
-/** Valor de cada parcela, em centavos: o que sobra fica na 1ª (igual ao banco de dados). */
-function splitCents(total: number, count: number) {
-  const each = Math.floor(total / count);
-  return Array.from({ length: count }, (_, index) => (index === 0 ? total - each * (count - 1) : each));
-}
-
-function installmentLabel(total: number, count: number) {
-  const [first, second] = splitCents(total, count);
-
-  if (count === 1) {
-    return `1x de ${formatCurrency(first / 100)}`;
-  }
-
-  return first === second
-    ? `${count}x de ${formatCurrency(first / 100)}`
-    : `1x de ${formatCurrency(first / 100)} + ${count - 1}x de ${formatCurrency(second / 100)}`;
-}
-
-function formatDate(date: string) {
-  const [year, month, day] = date.split("-");
-  return `${day}/${month}/${year}`;
-}
-
-function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged, onPrint }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [clientId, setClientId] = useState("");
   const [discount, setDiscount] = useState(0);
 
-  const [tab, setTab] = useState<PaymentTab>("dinheiro");
-  const [received, setReceived] = useState(0);
-  const [bankAccountId, setBankAccountId] = useState(onlyBank);
-  const [cardKind, setCardKind] = useState<"debito" | "credito">("credito");
-  const [brand, setBrand] = useState("");
-  const [machineId, setMachineId] = useState("");
-  const [creditCount, setCreditCount] = useState(1);
-  const [crediarioCount, setCrediarioCount] = useState(1);
-  const [firstDue, setFirstDue] = useState(() => addMonthsToDate(todayISO(), 1));
+  // Venda paga em mais de uma forma: as já adicionadas e a que está sendo preenchida
+  const [payments, setPayments] = useState<SalePaymentData[]>([]);
+  const [draft, setDraft] = useState<PaymentDraft>(() => emptyDraft(onlyBank));
 
   // Muda a cada venda: os campos de valor recomeçam vazios, mesmo finalizando com Enter
   const [round, setRound] = useState(0);
@@ -107,14 +56,19 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
   // Código da tentativa: a mesma venda enviada de novo não duplica
   const attempt = useRef<{ payload: string; id: string } | null>(null);
 
+  const usesCrediario = draft.tab === "crediario" || payments.some(payment => payment.method === "crediario");
+  const client = clients.find(option => option.id === clientId);
+  const hasClient = Boolean(client) && !isFinalConsumer(client?.name ?? "");
+
+  // No crediário a venda é sempre de um cliente: "Consumidor final" sai da lista
   const clientOptions = useMemo(
     () => [
-      { value: "", label: "Consumidor final" },
+      ...(usesCrediario ? [] : [{ value: "", label: "Consumidor final" }]),
       ...clients
-        .filter(client => client.active !== false)
-        .map(client => ({ value: client.id, label: client.name }))
+        .filter(option => option.active !== false && !(usesCrediario && isFinalConsumer(option.name)))
+        .map(option => ({ value: option.id, label: option.name }))
     ],
-    [clients]
+    [clients, usesCrediario]
   );
 
   // O preço vale o do cadastro mais recente
@@ -125,20 +79,10 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
 
   const subtotal = items.reduce((sum, item) => sum + toCents(item.service.unit_price) * item.quantity, 0);
   const total = subtotal - toCents(discount);
-  const change = toCents(received) - total;
-  const canSplit = Math.max(total, 1);
-
-  // Com uma máquina só, ela já fica escolhida
-  const machine = machines.length === 1 ? machines[0] : machines.find(option => option.id === machineId);
-  const hasRate = machine && findCardRate(machine, cardKind, brand, cardKind === "credito" ? creditCount : 1);
-  const machineBank = bankAccounts.find(account => account.id === machine?.bankAccountId);
-
-  const machineHint = machine && (
-    <small>
-      {machines.length === 1 && `Maquininha ${machine.name} · `}Recebe em {formatAccountLabel(machineBank)}
-      {brand && !hasRate && " · Sem taxa cadastrada para esta venda: entra pelo valor cheio."}
-    </small>
-  );
+  const remaining = total - payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
+  const cents = draft.amount === null ? Math.max(remaining, 0) : toCents(draft.amount);
+  const usedTabs = payments.flatMap<PaymentTab>(({ method }) =>
+    method === "dinheiro" || method === "crediario" ? [method] : []);
 
   function touch() {
     setErrorMessage("");
@@ -174,58 +118,68 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
     setCart([]);
     setClientId("");
     setDiscount(0);
-    setTab("dinheiro");
-    setReceived(0);
-    setBankAccountId(onlyBank);
-    setCardKind("credito");
-    setBrand("");
-    setMachineId("");
-    setCreditCount(1);
-    setCrediarioCount(1);
-    setFirstDue(addMonthsToDate(todayISO(), 1));
+    setPayments([]);
+    setDraft(emptyDraft(onlyBank));
     setErrorMessage("");
   }
 
-  function validate(): string {
+  function changeDraft(changes: Partial<PaymentDraft>) {
+    touch();
+    setDraft(current => ({ ...current, ...changes }));
+  }
+
+  function validateCart(): string {
     if (items.length === 0) {
       return "Coloque pelo menos um serviço na venda.";
     }
 
-    if (total <= 0) {
-      return "O desconto precisa ser menor que o total da venda.";
+    return total <= 0 ? "O desconto precisa ser menor que o total da venda." : "";
+  }
+
+  function validate(): string {
+    const problem = validateCart();
+
+    if (problem) {
+      return problem;
     }
 
-    if (tab === "dinheiro" && change < 0) {
-      return `Falta dinheiro: o valor recebido é menor que o total de ${formatCurrency(total / 100)}.`;
+    if (usesCrediario && !hasClient) {
+      return "No crediário, escolha o cliente em Venda atual (não pode ser Consumidor final).";
     }
 
-    if (tab === "pix" && !bankAccountId) {
-      return "Escolha a conta que recebe o Pix.";
+    if (remaining < 0) {
+      return "Os pagamentos adicionados passam do total. Tire um deles.";
     }
 
-    if (tab === "cartao" && !brand) {
-      return "Escolha a bandeira do cartão.";
+    if (remaining === 0) {
+      return "";
     }
 
-    if (tab === "cartao" && machines.length > 1 && !machine) {
-      return "Escolha a maquininha.";
+    if (cents > remaining) {
+      return `O valor nesta forma passa do que falta pagar (${formatCurrency(remaining / 100)}).`;
     }
 
-    if (tab === "crediario") {
-      if (!clientId) {
-        return "No crediário, escolha o cliente em Venda atual.";
-      }
-
-      if (!firstDue) {
-        return "Informe a data do primeiro vencimento.";
-      }
-
-      if (firstDue < todayISO()) {
-        return "O primeiro vencimento não pode ser antes de hoje.";
-      }
+    if (cents < remaining) {
+      return `Ainda faltam ${formatCurrency((remaining - cents) / 100)}. Toque em "Adicionar outra forma" para completar.`;
     }
 
-    return "";
+    return validateDraft(draft, cents, machines, hasClient);
+  }
+
+  // Guarda esta forma e começa a próxima, com o que falta pagar
+  function addPayment() {
+    const problem = validateCart()
+      || (cents <= 0 ? "Informe quanto vai ser pago nesta forma." : validateDraft(draft, cents, machines, hasClient));
+
+    if (problem) {
+      setErrorMessage(problem);
+      return;
+    }
+
+    touch();
+    setPayments([...payments, draftToPayment(draft, cents, machines)]);
+    setRound(current => current + 1);
+    setDraft(emptyDraft(onlyBank, draft.tab === "dinheiro" || usedTabs.includes("dinheiro") ? "pix" : "dinheiro"));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -242,21 +196,13 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
       return;
     }
 
-    const method: SalePaymentMethod = tab === "cartao" ? cardKind : tab;
-
     const data: CashSaleData = {
       cashAccountId: cash.id,
       items: items.map(item => ({ serviceId: item.service.id, quantity: item.quantity })),
       expectedTotal: total / 100,
       discount,
       clientId: clientId || null,
-      paymentMethod: method,
-      received: method === "dinheiro" ? received : null,
-      bankAccountId: method === "pix" ? bankAccountId : null,
-      cardBrand: tab === "cartao" ? brand : null,
-      cardMachineId: tab === "cartao" ? machine?.id ?? null : null,
-      installments: method === "credito" ? creditCount : method === "crediario" ? crediarioCount : 1,
-      firstDueDate: method === "crediario" ? firstDue : null
+      payments: remaining === 0 ? payments : [...payments, draftToPayment(draft, cents, machines)]
     };
 
     const payload = JSON.stringify(data);
@@ -272,6 +218,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
       attempt.current = null;
       resetSale();
       setFinished(sale);
+      onPrint(sale);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível finalizar a venda.");
     } finally {
@@ -332,11 +279,16 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
               Venda nº {finished.number} finalizada: {formatCurrency(finished.total)}
               {finished.change_amount > 0 && <strong>Troco: {formatCurrency(finished.change_amount)}</strong>}
             </span>
+            <button type="button" className="cash-action" onClick={() => onPrint(finished)}>
+              <Printer size={14} /> Recibo
+            </button>
           </div>
         )}
 
         <div className="pos-field">
-          <span>Cliente</span>
+          <span className={usesCrediario && !hasClient ? "is-required" : ""}>
+            {usesCrediario ? "Cliente (obrigatório no crediário)" : "Cliente"}
+          </span>
           <SearchSelect
             label="Cliente"
             value={clientId}
@@ -345,7 +297,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
               touch();
               setClientId(value);
             }}
-            placeholder="Consumidor final"
+            placeholder={usesCrediario ? "Escolha o cliente" : "Consumidor final"}
             searchPlaceholder="Digite o nome do cliente..."
             emptyText="Nenhum cliente encontrado."
           />
@@ -369,185 +321,49 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged 
           <strong>{formatCurrency(Math.max(total, 0) / 100)}</strong>
         </div>
 
-        <div className="pos-tabs" role="group" aria-label="Forma de pagamento">
-          {TABS.map(option => (
-            <button
-              key={option.value}
-              type="button"
-              className={`pos-tab pos-tab-${option.value} ${tab === option.value ? "is-selected" : ""}`}
-              aria-pressed={tab === option.value}
-              onClick={() => {
-                touch();
-                setTab(option.value);
-              }}
-            >
-              {option.icon}
-              {option.label}
-            </button>
-          ))}
-        </div>
-
-        {tab === "dinheiro" && (
-          <>
-            <div className="pos-field">
-              <label htmlFor="pos-received">Valor recebido (R$)</label>
-              <CurrencyInput
-                key={`recebido-${round}`}
-                id="pos-received"
-                value={received}
-                onChange={value => {
-                  touch();
-                  setReceived(value);
-                }}
-              />
+        {payments.length > 0 && (
+          <div className="pos-payments">
+            {payments.map((payment, index) => (
+              <div key={index}>
+                <span>{paymentLabel({ method: payment.method, brand: payment.cardBrand, installments: payment.installments })}</span>
+                <strong>{formatCurrency(payment.amount)}</strong>
+                <button
+                  type="button"
+                  onClick={() => {
+                    touch();
+                    setPayments(payments.filter((_, position) => position !== index));
+                    setDraft(current => ({ ...current, amount: null }));
+                  }}
+                  aria-label={`Tirar pagamento ${index + 1}`}
+                  title="Tirar pagamento"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+            <div className="pos-remaining">
+              <span>Falta pagar</span>
+              <strong>{formatCurrency(Math.max(remaining, 0) / 100)}</strong>
             </div>
-            <div className="pos-change">
-              <span>Troco</span>
-              <strong>{formatCurrency(items.length > 0 ? Math.max(change, 0) / 100 : 0)}</strong>
-            </div>
-          </>
-        )}
-
-        {tab === "pix" && (
-          <div className="pos-field">
-            <label htmlFor="pos-pix-account">Conta que recebe o Pix</label>
-            <select
-              id="pos-pix-account"
-              value={bankAccountId}
-              onChange={event => {
-                touch();
-                setBankAccountId(event.target.value);
-              }}
-            >
-              <option value="">
-                {bankAccounts.length === 0 ? "Nenhuma conta bancária cadastrada" : "Selecione a conta"}
-              </option>
-              {bankAccounts.map(account => (
-                <option key={account.id} value={account.id}>{formatAccountLabel(account)}</option>
-              ))}
-            </select>
-            <small>Confira no app do banco se o Pix caiu antes de finalizar.</small>
           </div>
         )}
 
-        {tab === "cartao" && (
-          <>
-            <div className="pos-card-kind" role="group" aria-label="Tipo do cartão">
-              {(["debito", "credito"] as const).map(kind => (
-                <button
-                  key={kind}
-                  type="button"
-                  className={cardKind === kind ? "is-selected" : ""}
-                  aria-pressed={cardKind === kind}
-                  onClick={() => {
-                    touch();
-                    setCardKind(kind);
-                  }}
-                >
-                  {kind === "debito" ? "Débito" : "Crédito"}
-                </button>
-              ))}
-            </div>
-
-            <div className="pos-field">
-              <span>Bandeira</span>
-              <BrandSelect
-                value={brand}
-                onChange={value => {
-                  touch();
-                  setBrand(value);
-                }}
-              />
-              {machines.length === 0 && <small>Sem máquina cadastrada: a venda entra pelo valor cheio.</small>}
-              {machines.length === 1 && machineHint}
-            </div>
-
-            {machines.length > 1 && (
-              <div className="pos-field">
-                <label htmlFor="pos-machine">Maquininha</label>
-                <select
-                  id="pos-machine"
-                  value={machine?.id ?? ""}
-                  onChange={event => {
-                    touch();
-                    setMachineId(event.target.value);
-                  }}
-                >
-                  <option value="">Selecione a maquininha</option>
-                  {machines.map(option => (
-                    <option key={option.id} value={option.id}>{option.name}</option>
-                  ))}
-                </select>
-                {machineHint}
-              </div>
-            )}
-
-            {cardKind === "credito" && (
-              <div className="pos-field">
-                <label htmlFor="pos-credit-count">Parcelas</label>
-                <select
-                  id="pos-credit-count"
-                  value={creditCount}
-                  onChange={event => {
-                    touch();
-                    setCreditCount(Number(event.target.value));
-                  }}
-                >
-                  {Array.from({ length: MAX_CARD_INSTALLMENTS }, (_, index) => index + 1).map(count => (
-                    <option key={count} value={count}>
-                      {total > 0 ? installmentLabel(canSplit, count) : `${count}x`}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </>
+        {(payments.length === 0 || remaining > 0) && (
+          <PaymentFields
+            key={`pagamento-${round}`}
+            draft={draft}
+            cents={cents}
+            bankAccounts={bankAccounts}
+            machines={machines}
+            usedTabs={usedTabs}
+            onChange={changeDraft}
+          />
         )}
 
-        {tab === "crediario" && (
-          <>
-            <div className="pos-two">
-              <div className="pos-field">
-                <label htmlFor="pos-first-due">Primeiro vencimento</label>
-                <input
-                  id="pos-first-due"
-                  type="date"
-                  min={todayISO()}
-                  value={firstDue}
-                  onChange={event => {
-                    touch();
-                    setFirstDue(event.target.value);
-                  }}
-                />
-              </div>
-              <div className="pos-field">
-                <label htmlFor="pos-crediario-count">Parcelas</label>
-                <select
-                  id="pos-crediario-count"
-                  value={crediarioCount}
-                  onChange={event => {
-                    touch();
-                    setCrediarioCount(Number(event.target.value));
-                  }}
-                >
-                  {Array.from({ length: MAX_CREDIARIO }, (_, index) => index + 1).map(count => (
-                    <option key={count} value={count}>{count}x</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {firstDue && total > 0 && (
-              <ul className="pos-installments">
-                {splitCents(total, crediarioCount).map((value, index) => (
-                  <li key={index}>
-                    <span>{index + 1}ª · {formatDate(addMonthsToDate(firstDue, index))}</span>
-                    <span>{formatCurrency(value / 100)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+        {cents > 0 && cents < remaining && (
+          <button type="button" className="pos-add-payment" onClick={addPayment}>
+            <Plus size={15} /> Adicionar outra forma (faltam {formatCurrency((remaining - cents) / 100)})
+          </button>
         )}
 
         {errorMessage && <div className="arc-form-error" role="alert">{errorMessage}</div>}
