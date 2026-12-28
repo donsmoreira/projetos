@@ -4,6 +4,11 @@ import type { ServiceInvoiceFormData } from "../types/serviceInvoice";
 
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
+/** A empresa habilitou a NFS-e e tem série de emissão (Configurações → Empresas)? */
+export function hasInvoiceSeries(company: Company | null | undefined): boolean {
+  return Boolean(company?.nfse_enabled && company.nfse_series?.trim());
+}
+
 /** O que falta no cadastro da EMPRESA (prestador) para emitir a NFS-e. */
 export function providerMissing(company: Company | null | undefined): string[] {
   if (!company) return ["Abra uma empresa."];

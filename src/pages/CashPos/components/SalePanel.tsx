@@ -33,9 +33,11 @@ type SalePanelProps = {
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
   onChanged: () => Promise<void> | void;
   onPrint: (sale: CashSale) => void;
+  /** Venda gravada: pergunta qual documento emitir */
+  onFinished: (sale: CashSale, client: Client | null) => void;
 };
 
-function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged, onPrint }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged, onPrint, onFinished }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -53,7 +55,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
   const [errorMessage, setErrorMessage] = useState("");
   const [finished, setFinished] = useState<CashSale | null>(null);
 
-  // Clique duplo: a segunda chamada para aqui, sem imprimir de novo
+  // Clique duplo: a segunda chamada para aqui, sem finalizar de novo
   const sending = useRef(false);
 
   // Código da tentativa: a mesma venda enviada de novo não duplica
@@ -222,7 +224,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
       attempt.current = null;
       resetSale();
       setFinished(sale);
-      onPrint(sale);
+      onFinished(sale, client ?? null);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível finalizar a venda.");
     } finally {

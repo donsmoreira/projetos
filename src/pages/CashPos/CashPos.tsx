@@ -35,6 +35,7 @@ import type { MovementKind } from "../Cash/components/CashMovementForm";
 import CloseCashForm from "../Cash/components/CloseCashForm";
 import OpenCashForm from "../Cash/components/OpenCashForm";
 import CancelSaleForm from "./components/CancelSaleForm";
+import SaleDocumentForm from "./components/SaleDocumentForm";
 import SalePanel from "./components/SalePanel";
 import SalesTable from "./components/SalesTable";
 
@@ -55,6 +56,7 @@ type ModalState =
   | { kind: "open" }
   | { kind: "close" }
   | { kind: "sales" }
+  | { kind: "document"; sale: CashSale; client: Client | null }
   | { kind: "cancel"; sale: CashSale }
   | null;
 
@@ -318,7 +320,27 @@ function CashPos() {
           machines={data.machines}
           onChanged={load}
           onPrint={handlePrint}
+          onFinished={(sale, client) => setModal({ kind: "document", sale, client })}
         />
+      )}
+
+      {modal?.kind === "document" && (
+        <Modal
+          title={`Venda nº ${modal.sale.number} finalizada`}
+          subtitle={modal.sale.client_name ?? "Consumidor final"}
+          width={480}
+          onClose={() => setModal(null)}
+        >
+          <SaleDocumentForm
+            sale={modal.sale}
+            client={modal.client}
+            company={company}
+            onPrint={() => {
+              handlePrint(modal.sale);
+              setModal(null);
+            }}
+          />
+        </Modal>
       )}
 
       {modal?.kind === "sales" && session && (

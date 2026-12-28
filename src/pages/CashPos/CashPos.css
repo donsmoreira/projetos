@@ -541,6 +541,77 @@
   font-size: 18px;
 }
 
+/* Depois da venda: NFS-e ou DAV */
+.pos-document {
+  display: grid;
+  gap: 14px;
+
+  color: var(--text);
+  font-size: 14px;
+}
+
+.pos-document p {
+  margin: 0;
+}
+
+.pos-document-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+
+.pos-document-total strong {
+  font-size: 18px;
+}
+
+.pos-document-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pos-document-options button {
+  min-height: 112px;
+
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+
+  padding: 10px;
+
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--primary);
+
+  cursor: pointer;
+
+  font-size: 16px;
+}
+
+.pos-document-options button:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+
+.pos-document-options button:disabled {
+  border-color: var(--border);
+  color: var(--text-light);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pos-document-options small {
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.pos-document ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
 @media (max-width: 1000px) {
   .pos-grid {
     grid-template-columns: minmax(0, 1fr);
