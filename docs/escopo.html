@@ -230,12 +230,12 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
     <div class="hero-top">
       <span class="brand-mark">ARC · Análises Reais e Computacionais · D&amp;C</span>
       <h1>Razão Finance <span>ARC</span></h1>
-      <p class="hero-lead">O gestor financeiro do ARC: contas, caixa, agenda e relatórios, por empresa e com permissões por usuário. Feito para o computador, se adapta ao celular e pode ser instalado como app. Mais adiante vai ser a base de dados do Assessor Financeiro ARC no WhatsApp.</p>
+      <p class="hero-lead">O gestor financeiro do ARC: contas, caixa, agenda, notas de serviço, psicologia e relatórios, por empresa e com permissões por usuário. Feito para o computador, se adapta ao celular e pode ser instalado como app. Mais adiante vai ser a base de dados do Assessor Financeiro ARC no WhatsApp.</p>
     </div>
     <div class="hero-stats">
       <div class="stat"><strong class="num">v0.1.0+</strong><small>versão atual · alpha (a v0.2.0 sai ao fechar a Fase 0)</small></div>
       <div class="stat"><strong class="num" id="stat-modules">10</strong><small>módulos mapeados</small></div>
-      <div class="stat"><strong class="num">7</strong><small>fases no roteiro</small></div>
+      <div class="stat"><strong class="num" id="stat-phases">9</strong><small>fases no roteiro</small></div>
       <div class="overall">
         <small>Progresso geral das funcionalidades: <b class="num" id="overall-pct">—</b></small>
         <div class="overall-bar"><i id="overall-bar" style="width:0%"></i></div>
@@ -333,7 +333,7 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
       <div class="sec-head">
         <span class="eyebrow">Pontos de atenção</span>
         <h2>O que precisa ser arrumado no caminho</h2>
-        <p>O que ainda falta acertar, por prioridade (revisado em 19/12/2026).</p>
+        <p>O que ainda falta acertar, por prioridade (revisado em 29/12/2026).</p>
       </div>
       <div class="debts" id="debts"></div>
     </section>
@@ -350,6 +350,9 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
         <div class="q"><h3>✓ Agenda no banco</h3><p>Decidido: a tabela de agendamentos é do Razão.</p></div>
         <div class="q"><h3>✓ ID 1</h3><p>Decidido: é a conta master do sistema. Cuida dos planos e dos clientes, mas não vê o financeiro deles.</p></div>
         <div class="q"><h3>✓ Google Agenda</h3><p>Decidido: nos dois sentidos, com a agenda da empresa e a agenda de cada usuário (os agendamentos em que ele é o responsável).</p></div>
+        <div class="q"><h3>✓ Nota de serviço</h3><p>Decidido: sempre em nome da empresa, direto no portal nacional. Série e número ficam no cadastro do prestador.</p></div>
+        <div class="q"><h3>✓ Psicologia</h3><p>Decidido: o prontuário só é visto pelo psicólogo do paciente. Cobrança por sessão, mês ou pacote. Sem Receita Saúde por enquanto.</p></div>
+        <div class="q"><h3>Onde emitir a NFS-e</h3><p>Em qual plataforma vai rodar o envio ao portal? Recomendação: manter o Supabase e fazer só o envio numa função na Vercel.</p></div>
         <div class="q"><h3>Cadastro público</h3><p>Quando reabrir o “Criar conta” para qualquer pessoa? Depende do e-mail próprio (SMTP).</p></div>
         <div class="q"><h3>Assessor no WhatsApp</h3><p>Usa qual tecnologia (API oficial da Meta, Z-API, Evolution API)? Usa o mesmo Supabase?</p></div>
         <div class="q"><h3>Login único ARC</h3><p>Todos os produtos ARC vão compartilhar a mesma conta de usuário?</p></div>
@@ -362,7 +365,7 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
 <footer>
   <div class="wrap">
     <span>Razão Finance ARC · documento vivo</span>
-    <span>Última revisão: 19/12/2026</span>
+    <span>Última revisão: 29/12/2026</span>
   </div>
 </footer>
 
@@ -394,19 +397,25 @@ const modules = [
     ["Mês, semana, dia e lista", 1], ["Cliente (opcional), serviço, valor e responsável", 1], ["Aviso de conflito do responsável", 1],
     ["Status: agendado, confirmado, concluído, cancelado, faltou", 1], ["Concluir gera a conta a receber", 1],
     ["Arrastar para outro dia/horário (cartão que balança)", 1], ["Concluído travado", 1], ["Cor por agendamento (sugestões e RGB)", 1],
-    ["Vencimentos a pagar (vermelho) e a receber (verde)", 1], ["Integração com o Google Agenda (dois sentidos)", 1] ] },
+    ["Vencimentos a pagar (vermelho) e a receber (verde)", 1], ["Integração com o Google Agenda (dois sentidos)", 1],
+    ["Marcar consulta de psicologia direto na agenda", 1] ] },
   { name: "Clientes", route: "/clientes", items: [
     ["Cadastro PF/PJ com tipo automático pelo documento", 1], ["Busca do CNPJ na Receita", 1], ["Razão social, nome fantasia, enquadramento e IE", 1],
     ["Busca na lista", 1], ["Endereço com CEP automático (ViaCEP)", 1], ["Filtro por estado e cidade", 1], ["Inativar / reativar", 1], ["Exclusão bloqueada com movimentação", 1] ] },
   { name: "Fornecedores", route: "/fornecedores", items: [
     ["Cadastro PF/PJ com tipo automático pelo documento", 1], ["Busca do CNPJ na Receita", 1], ["Razão social, nome fantasia, enquadramento e IE", 1],
     ["Busca na lista", 1], ["Endereço com CEP automático (ViaCEP)", 1], ["Filtro por estado e cidade", 1], ["Inativar / reativar", 1], ["Exclusão bloqueada com movimentação", 1] ] },
-  { name: "Contas gerenciais", route: "/contas-gerenciais", items: [
+  { name: "Colaboradores", route: "/colaboradores", items: [
+    ["Cadastro de colaboradores", 1], ["Marcar como prestador de serviço", 1], ["Série, número e ambiente da NFS-e no cadastro do prestador", 1] ] },
+  { name: "Cadastros gerenciais", route: "/contas-gerenciais", items: [
     ["Plano de contas de receita e despesa", 1], ["Fixa ou variável", 1], ["Conta pai e subcontas em vários níveis", 1],
-    ["Busca, filtro por tipo, expandir/recolher", 1], ["Bloqueios no banco (tipo, nome repetido, conta em uso)", 1] ] },
-  { name: "Controle Bancário", route: "/bancos", items: [
+    ["Busca, filtro por tipo, expandir/recolher", 1], ["Bloqueios no banco (tipo, nome repetido, conta em uso)", 1],
+    ["Centro de custos, centro de lucros e unidade de negócios", 1, "em contas, compras do cartão e relatórios"],
+    ["Centro e unidade nas movimentações manuais", 0] ] },
+  { name: "Gestão Bancária", route: "/bancos", items: [
     ["Cadastro de contas com saldo atual", 1], ["Banco escolhido numa lista com código", 1], ["Extrato da conta com saldo linha a linha", 1, "na Conciliação Bancária"],
-    ["Lançamento manual", 0.5, "pela conciliação; falta tela livre"], ["Transferência entre contas", 0.5, "banco ↔ caixa pronto; falta banco ↔ banco"], ["Importar extrato (OFX/CSV)", 1],
+    ["Lançamento manual", 0.5, "pela conciliação; falta tela livre"], ["Transferência entre contas (banco e caixa)", 1], ["Movimento Financeiro: todas as entradas e saídas, com filtros", 1],
+    ["Máquinas de cartão com bandeiras e taxas por faixa de parcelas", 1], ["Importar extrato (OFX/CSV)", 1],
     ["Conciliação bancária com sugestão automática e Conciliar todos", 1], ["Open Finance (Pluggy)", 0.5, "pronto em sandbox; produção depois"] ] },
   { name: "Caixa (dinheiro físico)", route: "/caixa", items: [
     ["Caixa de operação e de retaguarda (cofre)", 1], ["Abertura conferindo o troco", 1],
@@ -414,25 +423,43 @@ const modules = [
     ["Envio para a retaguarda e depósito no banco; reserva para a próxima abertura", 1],
     ["Trava do turno fechado; reabertura só pelo administrador", 1], ["Vários turnos por dia, com histórico", 1],
     ["Entradas e saídas avulsas; saque e depósito", 1], ["Pagar e receber em dinheiro", 1], ["Fluxo de caixa por período", 1],
-    ["Saldo nunca fica negativo", 1, "regra no banco"] ] },
+    ["Imprimir o fechamento antes de fechar (80mm ou A4)", 1], ["Saldo nunca fica negativo", 1, "regra no banco"] ] },
+  { name: "Caixa PDV (vendas)", route: "/caixa/pdv", items: [
+    ["Vender serviços, com desconto e preço editável", 1], ["Dinheiro, Pix, débito, crédito e crediário", 1], ["Uma venda em várias formas de pagamento", 1],
+    ["Crediário com primeiro vencimento e parcelas editáveis", 1], ["Cartão com máquina, bandeira e taxa", 1],
+    ["Abertura, fechamento, suprimento e sangria na mesma tela", 1], ["Vendas do turno, com cancelamento", 1], ["Recibo em 80mm", 1],
+    ["Escolher NFS-e ou DAV ao finalizar", 1, "a nota já vem com a forma de pagamento usada na venda"], ["Receber consultas de psicologia em aberto", 1],
+    ["Pix com QR Code", 0], ["Cancelar venda de turno já fechado", 0] ] },
+  { name: "Notas de serviço (NFS-e)", route: "/servicos/notas", items: [
+    ["Cadastro de serviços com todos os impostos", 1, "ISS, retenções, NBS, PIS/COFINS, Simples, IBS/CBS"], ["Montar a nota como rascunho", 1], ["Cálculo de ISS, retenções e líquido", 1],
+    ["Forma de pagamento à vista ou a prazo, gerando Contas a Receber", 1], ["Prévia no layout do portal nacional", 1], ["Exportar o XML do rascunho", 1],
+    ["Certificado digital A1 guardado criptografado", 1, "sem certificado válido, o Emitir fica bloqueado"],
+    ["Assinar e enviar ao portal nacional", 0.5, "programado; falta decidir onde o envio vai rodar e testar com uma empresa que emite"],
+    ["Cancelar a nota no portal", 0], ["PDF oficial da nota (DANFSe)", 0], ["Enviar a nota por e-mail", 0], ["Emissão em produção", 0, "bloqueada até você pedir"] ] },
+  { name: "Psicologia", route: "/psicologia", items: [
+    ["Pacientes a partir do cadastro de clientes", 1], ["Prontuário sigiloso", 1, "só o psicólogo do paciente vê, nem o administrador"], ["Sessões ligadas à Agenda", 1],
+    ["Cobrança por sessão, mês ou pacote", 1], ["Formas de pagamento iguais às da NFS-e, e \"Ainda não pago\"", 1], ["Recibo numerado", 1],
+    ["Avaliações, plano terapêutico, tarefas e humor", 1], ["Painel da psicologia", 1], ["Relatórios de sessões e financeiro", 1, "no menu Relatórios"],
+    ["Receita Saúde", 0, "deixado para depois"], ["Paciente registrar o próprio humor", 0] ] },
   { name: "Contas a pagar", route: "/contas-pagar", items: [
     ["Cadastro e edição", 1], ["Parcelamento", 1], ["Contrato em meses (uma conta por mês)", 1], ["Juros e multa", 1], ["Pagamento pela conta ou pelo caixa", 1], ["Estorno", 1],
     ["Conta gerencial opcional (só despesa)", 1], ["Não aceita pagamento com cartão (compras ficam em Cartões)", 1],
-    ["Pagamento parcial (restante em aberto ou desconto)", 1], ["Pagar várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Status vencido", 0], ["Contas recorrentes", 0], ["Anexos (boleto, comprovante)", 0] ] },
+    ["Pagamento parcial (restante em aberto ou desconto)", 1], ["Pagar várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 0], ["Anexos (boleto, comprovante)", 0] ] },
   { name: "Contas a receber", route: "/contas-receber", items: [
     ["Cadastro e edição", 1], ["Parcelamento", 1], ["Contrato em meses (uma conta por mês)", 1], ["Juros e multa", 1], ["Recebimento na conta ou no caixa", 1], ["Estorno", 1],
     ["Conta gerencial opcional (só receita)", 1], ["Criada ao concluir atendimento na Agenda", 1],
-    ["Recebimento parcial (restante em aberto ou desconto)", 1], ["Receber várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Status vencido", 0], ["Contas recorrentes", 0] ] },
+    ["Recebimento parcial (restante em aberto ou desconto)", 1], ["Receber várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 0] ] },
   { name: "Cartões de crédito", route: "/cartoes", items: [
     ["Cadastro de cartões", 1], ["Banco e bandeira em listas, nome automático", 1], ["Desativar cartão", 1],
     ["Lançar compras à vista e parceladas (até 24x)", 1], ["Parcelas nas faturas certas pelo dia de fechamento", 1],
     ["Faturas mês a mês com histórico (parcela 3/10, total da compra)", 1], ["Pagar fatura pela conta ou caixa, e estornar", 1], ["Antecipar só a fatura do mês seguinte", 1], ["Extrato detalhado: limite em gráfico, gastos por conta, parcelamentos", 1],
     ["Previsão das próximas faturas", 1], ["Limite usado = parcelas não pagas", 1],
-    ["Pagamento parcial da fatura", 0], ["Compras do cartão nos relatórios por conta gerencial", 0] ] },
+    ["Compras do cartão nos relatórios por conta gerencial", 1, "entram quando a fatura é paga"], ["Pagamento parcial da fatura", 0], ["Editar uma compra já lançada", 0] ] },
   { name: "Relatórios", route: "/relatorios", items: [
     ["Descritivo (tabela) com resumo", 1], ["Torres (barras)", 1], ["Curvas (linhas e acumulado)", 1], ["Pizza", 1],
     ["Filtros: conta, caixa, conta gerencial, fornecedor/cliente, origem", 1], ["Filtro e gráficos por estado e cidade", 1], ["Atalhos de período", 1],
-    ["Relatório de quebra de caixa", 1], ["Fluxo de caixa projetado", 0], ["Exportar PDF/Excel", 0] ] },
+    ["Relatório de quebra de caixa", 1], ["Fechamento de caixa por forma de pagamento", 1], ["Sessões e financeiro da psicologia", 1],
+    ["Botão Imprimir em todos os relatórios", 1, "dá para salvar em PDF pela impressão"], ["Fluxo de caixa projetado", 0], ["Exportar para Excel", 0] ] },
   { name: "Visual e celular", route: "todas as telas", items: [
     ["Identidade visual ARC", 1], ["Modo claro (padrão) e escuro, chave no topo", 1], ["Menu agrupado; telas sem permissão somem", 1],
     ["Pílula animada no menu", 1], ["Menu recolhível no computador e gaveta no celular", 1],
@@ -443,21 +470,21 @@ const modules = [
 const phases = [
   { n: 0, v: "v0.2.0", title: "Fundação", desc: "Arrumar a casa e fechar a segurança", next: true, groups: [
     ["Base", ["✓ Repositório git e GitHub", "✓ Levantar a estrutura real do banco", "✓ Revisar as regras de acesso (RLS) de todas as tabelas", "✓ Corrigir a tela de Cartões e rodar os SQLs pendentes", "Gerar os tipos TypeScript a partir do banco"]],
-    ["Correções", ["✓ Pagamento, recebimento e estorno atômicos (funções no Postgres)", "✓ Corrigir vencimento das parcelas no fim do mês", "✓ Juntar o código repetido do usuário logado", "✓ README e versão do app no menu", "Juntar formatação de moeda e data e a barra de busca", "Corrigir os avisos do lint que sobraram"]],
+    ["Correções", ["✓ Pagamento, recebimento e estorno atômicos (funções no Postgres)", "✓ Corrigir vencimento das parcelas no fim do mês", "✓ Juntar o código repetido do usuário logado", "✓ README e versão do app no menu", "Juntar formatação de moeda e data e a barra de busca", "✓ Corrigir os avisos do lint que sobraram"]],
     ["Segurança", ["✓ Diagnóstico de segurança", "✓ Regras de proteção do navegador no vercel.json", "✓ Cadastro público fechado; usuários criados pelo administrador", "✓ Atualizar as ferramentas de desenvolvimento", "E-mail próprio (SMTP) no Supabase", "Senha mínima de 8 no Supabase", "Verificação em duas etapas no Supabase, GitHub, Vercel e e-mail", "Revisar o Security Advisor do Supabase"]],
     ["Publicação e testes", ["✓ Site na Vercel ligado ao GitHub (razao-finance-arc.vercel.app)", "✓ vercel.json, variáveis e endereços no Supabase", "Testar cada módulo com um usuário de acesso limitado"]] ] },
   { n: 1, v: "v0.3.0", title: "Celular", desc: "Funcionar bem em qualquer tamanho de tela", groups: [
     ["Telas", ["✓ Menu recolhível (gaveta no celular, só ícones no computador)", "✓ Instalar como app (PWA)", "Tabelas viram lista de cartões", "Formulários em tela cheia", "Botões e campos do tamanho certo para o dedo"]] ] },
   { n: 2, v: "v0.4 → v0.7", title: "Completar os módulos", desc: "Fechar o que ficou pela metade", groups: [
-    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa"]],
+    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "Pix com QR Code", "Cancelar venda de turno já fechado"]],
     ["Agenda (adiantado)", ["✓ Mês, semana, dia e lista; responsável, conflito e status", "✓ Concluir gera conta a receber; concluído travado", "✓ Arrastar com cartão que balança; cor por agendamento (sugestões e RGB)", "✓ Vencimentos de contas a pagar e a receber na agenda", "✓ Google Agenda nos dois sentidos (empresa e cada usuário)", "✓ Google Agenda sincroniza sozinho a cada 10 minutos", "Publicar o app no Google (sair do modo teste)"]],
-    ["Bancos · v0.4.0", ["✓ Transferência banco ↔ caixa", "✓ Tela de extrato", "✓ Importar OFX/CSV e conciliação", "✓ Open Finance (sandbox)", "Open Finance em produção", "Lançamento manual para bancos", "Transferência banco ↔ banco", "Saldo calculado no banco de dados"]],
-    ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "Status vencido", "Contas recorrentes", "Filtros por período, status e conta gerencial"]],
-    ["Contas gerenciais · v0.6.0", ["✓ Plano de contas de receita e despesa, com subcontas", "✓ Conta gerencial nos lançamentos (opcional)"]],
-    ["Cartões · v0.7.0", ["✓ Limite calculado sozinho", "✓ Lançar compras à vista e parceladas", "✓ Faturas com histórico, pagamento e estorno", "✓ Previsão das próximas faturas", "✓ Antecipar fatura e extrato detalhado", "Pagamento parcial da fatura", "Compras do cartão nos relatórios por conta gerencial"]] ] },
+    ["Bancos · v0.4.0", ["✓ Transferência banco ↔ caixa", "✓ Tela de extrato", "✓ Importar OFX/CSV e conciliação", "✓ Open Finance (sandbox)", "Open Finance em produção", "Lançamento manual para bancos", "✓ Transferência banco ↔ banco", "✓ Movimento Financeiro", "Saldo calculado no banco de dados"]],
+    ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "✓ Situação vencida", "✓ Filtros por período, status e conta gerencial", "Contas recorrentes", "Anexos (boleto, comprovante)"]],
+    ["Contas gerenciais · v0.6.0", ["✓ Plano de contas de receita e despesa, com subcontas", "✓ Conta gerencial nos lançamentos (opcional)", "✓ Centro de custos, centro de lucros e unidade de negócios"]],
+    ["Cartões · v0.7.0", ["✓ Limite calculado sozinho", "✓ Lançar compras à vista e parceladas", "✓ Faturas com histórico, pagamento e estorno", "✓ Previsão das próximas faturas", "✓ Antecipar fatura e extrato detalhado", "✓ Compras do cartão nos relatórios por conta gerencial", "Pagamento parcial da fatura", "Editar uma compra já lançada"]] ] },
   { n: 3, v: "v0.8.0", title: "Painel e relatórios", desc: "Ver o dinheiro de um jeito claro", groups: [
     ["Painel", ["Contas vencidas e de hoje em destaque", "Gráficos no painel inicial"]],
-    ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "Fluxo de caixa projetado", "Exportar PDF e Excel"]] ] },
+    ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "✓ Fechamento de caixa por forma de pagamento", "✓ Imprimir em todos os relatórios", "Fluxo de caixa projetado", "Exportar para Excel"]] ] },
   { n: 4, v: "v0.9.0", title: "Conta, empresas e usuários", desc: "Quem usa, em qual empresa e com que permissão", groups: [
     ["Itens", ["✓ Criar conta e recuperar senha com código no e-mail (telas)", "✓ Meu perfil com telefone/WhatsApp", "✓ Multiempresa e multiusuário", "✓ ID EMPRESA, login com ID, escolha da empresa e primeiro acesso", "✓ Cadastro da empresa com busca do CNPJ na Receita", "✓ Permissões por tela", "✓ Cadastrar e editar usuário; convite por código", "✓ Registro de atividades (auditoria)", "✓ Conta master (ID 1): Painel Master com clientes, planos, telas por cliente e certificado A1", "Conta master: aplicar os limites de empresas e usuários do plano", "Convite por e-mail (depois do SMTP)", "Logo da empresa"]] ] },
   { n: 5, v: "v1.0.0", title: "Qualidade e publicação", desc: "Beta com convidados e lançamento da 1.0", groups: [
@@ -466,22 +493,27 @@ const phases = [
   { n: 6, v: "v1.1.0", title: "Assessor no WhatsApp", desc: "Integração com o Assessor Financeiro ARC Wpp", groups: [
     ["Base", ["API de regras usada pelo app e pelo Assessor", "Vincular número de WhatsApp com código (respeitando ID EMPRESA e permissões)", "Marcar a origem de cada lançamento (app ou WhatsApp)"]],
     ["Conversas", ["Registrar despesa por mensagem", "Consultar saldo", "Listar o que vence na semana", "Marcar conta como paga", "Lembretes de vencimento e de agendamentos", "Resumo diário, semanal e mensal"]] ] },
-  { n: 7, v: "NFS-e", title: "Nota fiscal de serviço", desc: "Emitir NFS-e pelo sistema, via API de emissão", groups: [
-    ["Cadastros", ["✓ Código IBGE da cidade pelo CEP", "✓ Empresa: CNAE, regime especial, série, número e ambiente", "✓ Cliente PJ: inscrição municipal", "✓ Cadastro de serviços (ISS, retenções, NBS)", "✓ Serviço completo: unidade, NBS com busca, PIS/COFINS e retenções, tributos aproximados, Simples Nacional, IBS/CBS (cIndOp, CST, cClassTrib)", "✓ Forma de pagamento na nota: à vista (dinheiro, Pix, débito) ou a prazo (crediário, cartão em X vezes) → Contas a Receber", "Juros do parcelamento no cartão (campos prontos)"]],
-    ["Notas", ["✓ Menu SERVIÇOS e tela Nota de serviço", "✓ Montar NFS-e (prestador, tomador, serviço) como rascunho", "✓ Cálculo de ISS, retenções e líquido", "Relatórios de NFS-e emitidas"]],
-    ["Emissão", ["✓ Habilitar emissão na empresa e importar o certificado A1 (criptografado)", "Escolher a API de emissão e repassar o certificado", "Emitir, consultar e cancelar", "Guardar XML e PDF por 5 anos; enviar e-mail", "Ambientes homolog e prod do sistema"]] ] }
+  { n: 7, v: "NFS-e", title: "Nota fiscal de serviço", desc: "Emitir NFS-e pelo sistema, direto no portal nacional", groups: [
+    ["Cadastros", ["✓ Código IBGE da cidade pelo CEP", "✓ Empresa: CNAE e regime especial", "✓ Colaborador prestador de serviço: série, número e ambiente", "✓ Cliente PJ: inscrição municipal", "✓ Cadastro de serviços (ISS, retenções, NBS)", "✓ Serviço completo: unidade, NBS com busca, PIS/COFINS e retenções, tributos aproximados, Simples Nacional, IBS/CBS (cIndOp, CST, cClassTrib)", "✓ Forma de pagamento na nota: à vista (dinheiro, Pix, débito) ou a prazo (crediário, cartão em X vezes) → Contas a Receber", "Juros do parcelamento no cartão (campos prontos)"]],
+    ["Notas", ["✓ Menu SERVIÇOS e tela Nota de serviço", "✓ Montar NFS-e (prestador, tomador, serviço) como rascunho", "✓ Cálculo de ISS, retenções e líquido", "✓ Prévia no layout do portal nacional e XML do rascunho", "✓ Nota criada a partir da venda do Caixa", "Relatórios de NFS-e emitidas"]],
+    ["Emissão", ["✓ Habilitar emissão na empresa e importar o certificado A1 (criptografado)", "✓ Emitir direto no portal nacional, sem API paga", "✓ Programar a assinatura e o envio (ambiente de teste)", "Decidir onde o envio vai rodar", "Testar com uma empresa que emite de verdade", "Cancelar a nota no portal", "PDF oficial da nota (DANFSe) e envio por e-mail", "Liberar a emissão em produção", "Ambientes homolog e prod do sistema"]] ] },
+  { n: 8, v: "Psicologia", title: "Módulo Psicologia", desc: "Pacientes, sessões, prontuário e cobrança", groups: [
+    ["Etapa 1", ["✓ Pacientes, sessões e prontuário sigiloso", "✓ Cobrança por sessão, mês e pacote, com recibo", "✓ Ligação com a Agenda, o Caixa e o Contas a Receber"]],
+    ["Etapa 2", ["✓ Avaliações, plano terapêutico, tarefas e humor"]],
+    ["Etapa 3", ["✓ Painel da psicologia", "✓ Relatórios de sessões e financeiro no menu Relatórios"]],
+    ["Depois", ["Conferir o sigilo com um segundo usuário de verdade", "Receita Saúde", "Paciente registrar o próprio humor"]] ] }
 ];
 
 const debts = [
   ["alta", "E-mail próprio (SMTP) não configurado: códigos de recuperação de senha só chegam a quem é da equipe do Supabase", "Supabase · Authentication"],
-  ["media", "Usuário com acesso limitado ainda não foi testado com uma segunda conta de verdade", "permissões por tela"],
+  ["alta", "A NFS-e ainda não sai: falta decidir onde roda o envio ao portal nacional e testar com uma empresa que emite", "nfse-emit"],
+  ["media", "Acesso limitado e sigilo da psicologia ainda não foram testados com uma segunda conta de verdade", "permissões por tela · psicologia"],
   ["media", "Painel baixa todas as movimentações para calcular o saldo, e vai ficar lento com o tempo", "dashboardService.ts"],
   ["media", "Testes automáticos só nas regras de cálculo, rodados à parte; nenhum teste de tela", "—"],
-  ["baixa", "A função admin-users é publicada à mão no painel do Supabase: cada mudança precisa ser republicada", "supabase/functions/admin-users"],
+  ["baixa", "As funções do Supabase são publicadas à mão no painel: cada mudança precisa ser republicada", "supabase/functions"],
   ["baixa", "\"Ver\" controla a tela; pela API a leitura dos dados continua liberada a quem é da empresa", "RLS"],
   ["baixa", "Ferramenta de checagem de código (ESLint) com 10 vulnerabilidades moderadas. Só roda no computador, não vai para o site", "package.json · ESLint"],
-  ["baixa", "Um cadastro poderia apontar para fornecedor/conta de outra empresa (identificadores impossíveis de adivinhar; risco quase nulo)", "Supabase · chaves estrangeiras"],
-  ["baixa", "O verificador de código (lint) acusa 15 avisos antigos de um padrão que o React 19 desaconselha. Não quebra o app", "páginas e formulários"]
+  ["baixa", "Um cadastro poderia apontar para fornecedor/conta de outra empresa (identificadores impossíveis de adivinhar; risco quase nulo)", "Supabase · chaves estrangeiras"]
 ];
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dotClass = v => v === 1 ? "ok" : v === 0.5 ? "part" : "no";
@@ -510,6 +542,7 @@ const overall = Math.round(sumAll / countAll * 100);
 document.getElementById("overall-pct").textContent = overall + "%";
 document.getElementById("overall-bar").style.width = overall + "%";
 document.getElementById("stat-modules").textContent = modules.length;
+document.getElementById("stat-phases").textContent = phases.length;
 
 document.getElementById("road").innerHTML = phases.map(p => {
   const tasks = p.groups.reduce((s, g) => s + g[1].length, 0);
