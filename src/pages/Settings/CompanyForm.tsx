@@ -222,17 +222,6 @@ function CompanyForm({
                       onChange={event => update("stateRegistration", event.target.value)}
                     />
                   </div>
-
-                  <div className="settings-field">
-                    <label htmlFor="company-im">Inscrição municipal</label>
-                    <input
-                      id="company-im"
-                      type="text"
-                      value={form.municipalRegistration}
-                      onChange={event => update("municipalRegistration", event.target.value)}
-                    />
-                    <small>Necessária para emitir nota de serviço (NFS-e).</small>
-                  </div>
                 </>
               )}
             </div>
@@ -362,6 +351,18 @@ function CompanyForm({
               )}
 
               <div className="settings-field">
+                <label htmlFor="company-im">Inscrição municipal (opcional)</label>
+                <input
+                  id="company-im"
+                  type="text"
+                  value={form.municipalRegistration}
+                  onChange={event => update("municipalRegistration", event.target.value)}
+                />
+                <small>Preencha só se a prefeitura cadastrou você no CNC, o cadastro da NFS-e nacional.</small>
+              </div>
+
+              {form.municipalRegistration.trim() && (
+              <div className="settings-field">
                 <label htmlFor="company-send-im">Inscrição municipal na nota</label>
                 <select
                   id="company-send-im"
@@ -371,8 +372,9 @@ function CompanyForm({
                   <option value="sim">Enviar</option>
                   <option value="nao">Não enviar</option>
                 </select>
-                <small>Use "Não enviar" só se a prefeitura não tiver a inscrição no cadastro nacional.</small>
+                <small>Use "Não enviar" se a prefeitura não tiver a inscrição no cadastro nacional.</small>
               </div>
+              )}
 
               <div className="settings-field">
                 <label htmlFor="company-city-agreement">Prefeitura conveniada ao sistema nacional</label>

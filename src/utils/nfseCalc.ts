@@ -50,7 +50,6 @@ export function providerMissing(company: Company | null | undefined): string[] {
 
   if (doc.length !== 11 && doc.length !== 14) missing.push("CPF ou CNPJ da empresa");
   if (!company.nfse_enabled) missing.push('marcar "Emissão de NFS-e"');
-  if (company.nfse_send_im !== false && !company.municipal_registration?.trim()) missing.push("inscrição municipal");
   if (!company.tax_regime && doc.length === 14) missing.push("enquadramento (regime tributário)");
   if (company.tax_regime === "simples" && !company.simples_tax_mode) missing.push("apuração do Simples (ME/EPP)");
   if (hasSpecialRegime(company) && (company.tax_regime === "simples_mei" || (company.tax_regime === "simples" && company.simples_tax_mode === 1))) {

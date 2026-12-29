@@ -47,7 +47,7 @@ function ProviderCompanyData({ company, onLeave }: ProviderCompanyDataProps) {
     ...(certificate === null ? ["certificado digital A1"] : []),
     ...(certificate?.startsWith("Venceu") ? ["certificado digital A1 válido (o atual venceu)"] : [])
   ];
-  const sendsIm = company.nfse_send_im !== false;
+  const sendsIm = company.nfse_send_im !== false && Boolean(company.municipal_registration?.trim());
   const status = simplesStatus(company);
 
   return (
@@ -58,7 +58,6 @@ function ProviderCompanyData({ company, onLeave }: ProviderCompanyDataProps) {
         <PartyField
           label="Inscrição municipal"
           value={sendsIm ? company.municipal_registration : "Não vai na nota"}
-          missing={sendsIm && !company.municipal_registration}
         />
         <PartyField label="Enquadramento" value={company.tax_regime ? TAX_REGIME_LABELS[company.tax_regime] : ""} />
         <PartyField label="Situação no Simples Nacional" value={status ? SIMPLES_STATUS_LABELS[status] : ""} missing={!status} />

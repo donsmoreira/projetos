@@ -74,7 +74,7 @@ export interface Company extends AddressFields {
   special_tax_regime?: SpecialTaxRegime;
   /** Só ME/EPP do Simples */
   simples_tax_mode?: SimplesTaxMode | null;
-  /** A inscrição municipal vai na nota (padrão: sim) */
+  /** A inscrição municipal, quando preenchida, vai na nota (padrão: sim) */
   nfse_send_im?: boolean;
   /** Prefeitura conveniada ao sistema nacional (null = não sei) */
   nfse_city_agreement?: boolean | null;
