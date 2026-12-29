@@ -430,6 +430,7 @@ const modules = [
     ["Crediário com primeiro vencimento e parcelas editáveis", 1], ["Cartão com máquina, bandeira e taxa", 1],
     ["Abertura, fechamento, suprimento e sangria na mesma tela", 1], ["Vendas do turno, com cancelamento", 1], ["Recibo em 80mm", 1],
     ["Escolher NFS-e ou DAV ao finalizar", 1, "a nota já vem com a forma de pagamento usada na venda"], ["Receber consultas de psicologia em aberto", 1],
+    ["Receber crediário em dinheiro, Pix ou cartão, um cliente por vez", 1], ["CPF/CNPJ na venda, que já encontra o cliente", 1],
     ["Pix com QR Code", 0, "em espera"] ] },
   { name: "Notas de serviço (NFS-e)", route: "/servicos/notas", items: [
     ["Cadastro de serviços com todos os impostos", 1, "ISS, retenções, NBS, PIS/COFINS, Simples, IBS/CBS"], ["Montar a nota como rascunho", 1], ["Cálculo de ISS, retenções e líquido", 1],
@@ -459,7 +460,7 @@ const modules = [
   { name: "Relatórios", route: "/relatorios", items: [
     ["Descritivo (tabela) com resumo", 1], ["Torres (barras)", 1], ["Curvas (linhas e acumulado)", 1], ["Pizza", 1],
     ["Filtros: conta, caixa, conta gerencial, fornecedor/cliente, origem", 1], ["Filtro e gráficos por estado e cidade", 1], ["Atalhos de período", 1],
-    ["Relatório de quebra de caixa", 1], ["Fechamento de caixa por forma de pagamento", 1], ["Sessões e financeiro da psicologia", 1],
+    ["Relatório de quebra de caixa", 1], ["Fechamento de caixa por forma de pagamento", 1, "vendas e recebimentos de crediário separados"], ["Sessões e financeiro da psicologia", 1],
     ["Botão Imprimir em todos os relatórios", 1, "dá para salvar em PDF pela impressão"], ["Fluxo de caixa projetado", 1, "contas a pagar e a receber, sem cartões"], ["Exportar para Excel", 1, "em todos os relatórios"] ] },
   { name: "Visual e celular", route: "todas as telas", items: [
     ["Identidade visual ARC", 1], ["Modo claro (padrão) e escuro, chave no topo", 1], ["Menu agrupado; telas sem permissão somem", 1],
@@ -477,7 +478,7 @@ const phases = [
   { n: 1, v: "v0.3.0", title: "Celular", desc: "Funcionar bem em qualquer tamanho de tela", groups: [
     ["Telas", ["✓ Menu recolhível (gaveta no celular, só ícones no computador)", "✓ Instalar como app (PWA)", "Tabelas viram lista de cartões", "✓ Formulários em tela cheia", "Botões e campos do tamanho certo para o dedo"]] ] },
   { n: 2, v: "v0.4 → v0.7", title: "Completar os módulos", desc: "Fechar o que ficou pela metade", groups: [
-    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "Pix com QR Code"]],
+    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "✓ Receber crediário no Caixa, por forma de pagamento", "Pix com QR Code"]],
     ["Agenda (adiantado)", ["✓ Mês, semana, dia e lista; responsável, conflito e status", "✓ Concluir gera conta a receber; concluído travado", "✓ Arrastar com cartão que balança; cor por agendamento (sugestões e RGB)", "✓ Vencimentos de contas a pagar e a receber na agenda", "✓ Google Agenda nos dois sentidos (empresa e cada usuário)", "✓ Google Agenda sincroniza sozinho a cada 10 minutos", "Publicar o app no Google (sair do modo teste)"]],
     ["Bancos · v0.4.0", ["✓ Transferência banco ↔ caixa", "✓ Tela de extrato", "✓ Importar OFX/CSV e conciliação", "✓ Open Finance (sandbox)", "Open Finance em produção", "Lançamento manual para bancos", "✓ Transferência banco ↔ banco", "✓ Movimento Financeiro", "Saldo calculado no banco de dados"]],
     ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "✓ Situação vencida", "✓ Filtros por período, status e conta gerencial", "✓ Contas recorrentes (contrato)", "Anexos (boleto, comprovante)"]],
