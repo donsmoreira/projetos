@@ -17,6 +17,7 @@ import {
   listProfessionals,
   listSessions
 } from "../../services/psychologyService";
+import { getClinicalData } from "../../services/psychClinicalService";
 import { BILLING_MODE_LABELS, PATIENT_STATUS_LABELS } from "../../types/psychology";
 import type { Appointment } from "../../types/appointment";
 import type { ChargeResult, SessionPackage } from "../../types/psychology";
@@ -25,7 +26,10 @@ import { formatDateBR, todayISO } from "../../utils/entryBatch";
 import { addDays, fromISO, toISO } from "../Agenda/agendaUtils";
 
 import AgendaWaiting from "./components/AgendaWaiting";
+import AssessmentsTab from "./components/AssessmentsTab";
 import ChargesTable from "./components/ChargesTable";
+import GoalsTab from "./components/GoalsTab";
+import MoodTab from "./components/MoodTab";
 import NewSession from "./components/NewSession";
 import PackageForm from "./components/PackageForm";
 import PatientForm from "./components/PatientForm";
@@ -34,6 +38,7 @@ import ScheduleForm from "./components/ScheduleForm";
 import SessionForm from "./components/SessionForm";
 import SessionsTable from "./components/SessionsTable";
 import SettleCharge from "./components/SettleCharge";
+import TasksTab from "./components/TasksTab";
 import { useGuardedClose } from "./useGuardedClose";
 import { useChargeFollowUp } from "./useChargeFollowUp";
 import { useLoad } from "./useLoad";
@@ -41,10 +46,10 @@ import { useLoad } from "./useLoad";
 import "../Suppliers/Suppliers.css";
 import "./Psychology.css";
 
-type Tab = "prontuario" | "sessoes" | "pacotes" | "cobrancas";
+type Tab = "prontuario" | "avaliacoes" | "plano" | "tarefas" | "humor" | "sessoes" | "pacotes" | "cobrancas";
 type OpenModal = "editar" | "sessao" | "agendar" | "pacote" | null;
 
-/** Página do paciente: prontuário (só o psicólogo dele), sessões, pacotes e cobranças. */
+/** Página do paciente: prontuário, avaliações, plano, tarefas e humor (só o psicólogo dele), sessões, pacotes e cobranças. */
 function PatientPage({ id }: { id: string }) {
   const { user } = useAuth();
   const permissions = usePermissions("psicologia");
@@ -56,17 +61,19 @@ function PatientPage({ id }: { id: string }) {
     if (!patient) return null;
 
     const today = fromISO(todayISO());
-    const [professionals, sessions, packages, charges, record, waiting] = await Promise.all([
+    const mine = patient.psychologist_id === userId;
+    const [professionals, sessions, packages, charges, record, clinical, waiting] = await Promise.all([
       listProfessionals(),
       listSessions({ patientId: id }),
       listPackages(id),
       listCharges(id),
-      patient.psychologist_id === userId ? getRecord(id) : Promise.resolve(null),
+      mine ? getRecord(id) : Promise.resolve(null),
+      mine ? getClinicalData(id) : Promise.resolve(null),
       // Um ano para trás, para não esquecer nenhuma; 60 dias para a frente
       listAppointmentsToRegister(toISO(addDays(today, -365)), toISO(addDays(today, 60)), patient.client_id)
     ]);
 
-    return { patient, professionals, sessions, packages, charges, record, waiting };
+    return { patient, professionals, sessions, packages, charges, record, clinical, waiting };
   }, [id, userId]));
 
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
@@ -91,7 +98,7 @@ function PatientPage({ id }: { id: string }) {
     );
   }
 
-  const { patient, professionals, sessions, packages, charges, record, waiting } = data;
+  const { patient, professionals, sessions, packages, charges, record, clinical, waiting } = data;
   const tab = chosenTab ?? (record ? "prontuario" : "sessoes");
   const name = patient.clients?.name ?? "Paciente";
   const psychologist = professionals.find(item => item.user_id === patient.psychologist_id)?.name ?? "Sem acesso à tela";
@@ -136,6 +143,12 @@ function PatientPage({ id }: { id: string }) {
 
   const tabs: [Tab, string][] = [
     ["prontuario", "Prontuário"],
+    ...(clinical ? [
+      ["avaliacoes", `Avaliações (${clinical.assessments.length})`],
+      ["plano", `Plano terapêutico (${clinical.goals.length})`],
+      ["tarefas", `Tarefas (${clinical.tasks.length})`],
+      ["humor", `Humor (${clinical.moods.length})`]
+    ] as [Tab, string][] : []),
     ["sessoes", `Sessões (${sessions.length})`],
     ["pacotes", `Pacotes (${packages.length})`],
     ["cobrancas", `Cobranças (${charges.length})`]
@@ -200,9 +213,20 @@ function PatientPage({ id }: { id: string }) {
         {tab === "prontuario" && !record && (
           <div className="suppliers-empty">
             <h3>Prontuário sigiloso</h3>
-            <p>Só {psychologist}, psicólogo responsável, tem acesso ao prontuário e às anotações.</p>
+            <p>Só {psychologist}, psicólogo responsável, tem acesso ao prontuário, às avaliações, ao plano, às tarefas, ao humor e às anotações.</p>
           </div>
         )}
+
+        {clinical && tab === "avaliacoes" && (
+          <AssessmentsTab patientId={patient.id} assessments={clinical.assessments} onChanged={reload} />
+        )}
+        {clinical && tab === "plano" && (
+          <GoalsTab patientId={patient.id} goals={clinical.goals} tasks={clinical.tasks} onChanged={reload} />
+        )}
+        {clinical && tab === "tarefas" && (
+          <TasksTab patientId={patient.id} tasks={clinical.tasks} goals={clinical.goals} onChanged={reload} />
+        )}
+        {clinical && tab === "humor" && <MoodTab patientId={patient.id} moods={clinical.moods} onChanged={reload} />}
 
         {tab === "sessoes" && waiting.length > 0 && (
           <>

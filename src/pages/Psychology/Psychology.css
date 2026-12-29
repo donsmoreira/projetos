@@ -1,8 +1,7 @@
 .psych-tabs {
   display: flex;
-  gap: 4px;
-
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 0 4px;
 
   border-bottom: 1px solid var(--border);
 }
@@ -184,4 +183,118 @@
 /* "Puxar da Agenda" fica separado do formulário da sessão */
 .psych-from-agenda {
   margin-bottom: 16px;
+}
+
+/* Avaliações, objetivos e tarefas */
+.psych-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.psych-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  padding: 14px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 14px;
+}
+
+.psych-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.psych-card header > div:first-child {
+  min-width: 0;
+}
+
+.psych-card strong,
+.psych-card small {
+  display: block;
+
+  overflow-wrap: anywhere;
+}
+
+.psych-card small {
+  margin-top: 2px;
+
+  color: var(--text-light);
+
+  font-size: 12px;
+}
+
+.psych-card p,
+.psych-long-text {
+  margin: 0;
+
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.psych-row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  gap: 6px;
+}
+
+.psych-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.psych-progress progress {
+  flex: 1 1 140px;
+
+  max-width: 320px;
+  height: 10px;
+
+  accent-color: var(--primary);
+}
+
+.psych-mood-chart {
+  margin: 0;
+  padding: 12px;
+
+  border: 1px solid var(--border);
+  border-radius: 8px;
+
+  background: var(--surface);
+}
+
+.psych-mood-chart figcaption {
+  margin-bottom: 8px;
+
+  color: var(--text);
+
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.psych-mood-tip {
+  display: flex;
+  flex-direction: column;
+
+  padding: 8px 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 12px;
 }
