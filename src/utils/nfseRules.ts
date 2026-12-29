@@ -11,6 +11,9 @@ export const SIMPLES_STATUS_LABELS: Record<SimplesStatus, string> = {
   3: "Optante - ME/EPP"
 };
 
+/** CST do IBS/CBS em que há imposto a calcular (400 = isenção; 410 = imunidade e não incidência) */
+export const ibsCbsTaxed = (cst: string | null) => cst !== "400" && cst !== "410";
+
 /** Vem do enquadramento da empresa. null = CNPJ sem enquadramento (não dá para saber). */
 export function simplesStatus(company: Pick<Company, "tax_regime" | "document"> | null | undefined): SimplesStatus | null {
   if (company?.tax_regime === "simples") return 3;

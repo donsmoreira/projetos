@@ -6,6 +6,7 @@ import {
   Eye,
   FileCode2,
   Mail,
+  MessageSquareWarning,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -19,7 +20,12 @@ import FilterSearchButton from "../../components/FilterSearchButton/FilterSearch
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { listClients } from "../../services/clientsService";
 import { listServiceProviders } from "../../services/collaboratorsService";
-import { deleteServiceInvoice, listServiceInvoices } from "../../services/serviceInvoicesService";
+import {
+  deleteServiceInvoice,
+  emitServiceInvoice,
+  getAuthorizedXml,
+  listServiceInvoices
+} from "../../services/serviceInvoicesService";
 import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 
@@ -31,7 +37,7 @@ import { INVOICE_STATUS_LABELS } from "../../types/serviceInvoice";
 import { formatCurrency } from "../../utils/currency";
 import { addMonthsClamped, formatDateBR, todayISO } from "../../utils/entryBatch";
 import { emissionProblems } from "../../utils/nfseCalc";
-import { downloadDpsXml } from "../../utils/nfseXml";
+import { downloadDpsXml, downloadXml } from "../../utils/nfseXml";
 
 import InvoiceFormModal from "./components/InvoiceFormModal";
 import InvoicePreviewModal from "./components/InvoicePreviewModal";
@@ -58,6 +64,7 @@ function ServiceInvoices() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceInvoice | null>(null);
   const [previewing, setPreviewing] = useState<ServiceInvoice | null>(null);
+  const [emitting, setEmitting] = useState("");
   const [menuFor, setMenuFor] = useState("");
   // Posição da janelinha "mais opções" na tela (fica por cima, sem ser cortada pela tabela)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
@@ -169,7 +176,11 @@ function ServiceInvoices() {
   }
 
   async function handleEmit(invoice: ServiceInvoice) {
-    const problems = [
+    // Envio que ficou sem resposta: os dados já foram, é só saber no que deu
+    const resuming = invoice.status === "processando";
+    const provider = providers.find(item => item.id === invoice.provider_id);
+
+    const problems = resuming ? [] : [
       ...emissionProblems(invoice, company, clientOf(invoice)),
       ...(invoice.sale_id || invoice.payment_account_id ? [] : ["Forma de pagamento: a conta ou o caixa que recebe"])
     ];
@@ -179,15 +190,78 @@ function ServiceInvoices() {
       return;
     }
 
+    if (!resuming && provider?.nfse_environment === "producao") {
+      await appAlert(
+        "A emissão de notas reais ainda não está ligada. Para testar, coloque o ambiente do prestador em Homologação (Cadastros > Colaboradores).",
+        { title: "Produção ainda não ligada", tone: "info" }
+      );
+      return;
+    }
+
+    if (!resuming && !(await appConfirm(
+      `Enviar a nota de ${invoice.clients?.name ?? "cliente"} (${formatCurrency(invoice.amount)}) para o ambiente de teste do governo?\n\nEla não tem valor fiscal e não lança nada no financeiro.`,
+      { title: "Emitir nota de teste", confirmLabel: "Emitir", tone: "info" }
+    ))) {
+      return;
+    }
+
+    try {
+      setEmitting(invoice.id);
+      const result = await emitServiceInvoice(invoice.id);
+
+      await load();
+
+      if (result.status === "autorizada") {
+        await appAlert(
+          `Nota de teste autorizada${result.nfseNumber ? `: NFS-e nº ${result.nfseNumber}` : ""}.\n\nChave de acesso:\n${result.accessKey ?? ""}`,
+          { title: "Nota autorizada", tone: "info" }
+        );
+      } else if (result.status === "rejeitada") {
+        await showRejection(result.reason);
+      } else {
+        await appAlert(
+          `O portal ainda não confirmou esta nota. Espere um pouco e clique em Continuar: o sistema consulta antes de reenviar, para não sair duas vezes.\n\n${result.reason ?? ""}`,
+          { title: "Nota em processamento" }
+        );
+      }
+    } catch (error) {
+      await load();
+      await appAlert(error instanceof Error ? error.message : "Não foi possível emitir.", { title: "Nota não emitida" });
+    } finally {
+      setEmitting("");
+    }
+  }
+
+  async function showRejection(reason: string | null) {
+    setMenuFor("");
     await appAlert(
-      "A nota está com os dados completos. O envio para a prefeitura (Sefin Nacional) será ligado quando escolhermos o emissor de NFS-e (a API). Por enquanto ela fica como rascunho.",
-      { title: "Emissão ainda não ligada", tone: "info" }
+      `O portal recusou a nota:\n\n${reason ?? "Motivo não informado."}\n\nCorrija e clique em Emitir de novo.`,
+      { title: "Nota rejeitada" }
     );
   }
 
-  async function handleCancel() {
+  async function handleAuthorizedXml(invoice: ServiceInvoice) {
+    setMenuFor("");
+
+    try {
+      const xml = await getAuthorizedXml(invoice.id);
+
+      if (!xml) {
+        await appAlert("O portal autorizou a nota, mas o XML não veio na resposta.", { title: "XML não encontrado" });
+        return;
+      }
+
+      downloadXml(xml, `NFSe-${invoice.nfse_number ?? invoice.access_key}.xml`);
+    } catch (error) {
+      await appAlert(error instanceof Error ? error.message : "Não foi possível baixar o XML.");
+    }
+  }
+
+  async function handleCancel(invoice: ServiceInvoice) {
     await appAlert(
-      "O cancelamento da NFS-e será ligado junto com a emissão, quando escolhermos o emissor (a API).",
+      invoice.environment === "homologacao"
+        ? "O cancelamento no portal ainda não está ligado. Como esta nota é de teste e não tem valor fiscal, você pode excluir ela em Mais opções (...)."
+        : "O cancelamento no portal ainda não está ligado.",
       { title: "Cancelamento ainda não ligado", tone: "info" }
     );
   }
@@ -195,7 +269,9 @@ function ServiceInvoices() {
   async function handleDelete(invoice: ServiceInvoice) {
     setMenuFor("");
 
-    if (!(await appConfirm(`Tem certeza que deseja excluir o rascunho da nota de ${invoice.clients?.name ?? "cliente"}?`))) {
+    const draft = invoice.status === "rascunho" || invoice.status === "rejeitada";
+
+    if (!(await appConfirm(`Tem certeza que deseja excluir ${draft ? "o rascunho da nota" : "a nota de teste"} de ${invoice.clients?.name ?? "cliente"}?`))) {
       return;
     }
 
@@ -323,6 +399,7 @@ function ServiceInvoices() {
                           <td>
                             <span className={`svc-status svc-status-${invoice.status}`}>{INVOICE_STATUS_LABELS[invoice.status]}</span>
                             <small>{invoice.environment === "producao" ? "Produção" : "Homologação (teste)"}</small>
+                            {invoice.dps_number !== null && invoice.status !== "rascunho" && <small>Série {invoice.series} nº {invoice.dps_number}</small>}
                           </td>
                           <td className="svc-actions-col">
                             <div className="svc-actions">
@@ -330,9 +407,9 @@ function ServiceInvoices() {
                                 <button
                                   type="button"
                                   className="svc-icon-button"
-                                  title={invoice.status === "rascunho" ? "Editar nota" : "Só rascunho pode ser editado"}
+                                  title={isDraft ? "Editar nota" : "Só rascunho pode ser editado"}
                                   aria-label="Editar nota"
-                                  disabled={invoice.status !== "rascunho"}
+                                  disabled={!isDraft || Boolean(emitting)}
                                   onClick={() => {
                                     setEditing(invoice);
                                     setFormOpen(true);
@@ -355,17 +432,17 @@ function ServiceInvoices() {
                               )}
 
                               {permissions.canSettle && (isAuthorized ? (
-                                <button type="button" className="svc-text-button is-danger" onClick={() => void handleCancel()}>
+                                <button type="button" className="svc-text-button is-danger" onClick={() => void handleCancel(invoice)}>
                                   <Ban size={14} /> Cancelar
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   className="svc-text-button is-primary"
-                                  disabled={!isDraft}
+                                  disabled={(!isDraft && invoice.status !== "processando") || Boolean(emitting)}
                                   onClick={() => void handleEmit(invoice)}
                                 >
-                                  <Send size={14} /> Emitir
+                                  <Send size={14} /> {emitting === invoice.id ? "Enviando..." : invoice.status === "processando" ? "Continuar" : "Emitir"}
                                 </button>
                               ))}
 
@@ -414,6 +491,11 @@ function ServiceInvoices() {
           ref={menuRef}
           style={{ position: "fixed", top: menuPos.top, right: menuPos.right }}
         >
+          {menuInvoice.status === "rejeitada" && (
+            <button type="button" role="menuitem" onClick={() => void showRejection(menuInvoice.rejection_reason)}>
+              <MessageSquareWarning size={15} /> Ver motivo da recusa
+            </button>
+          )}
           {(menuInvoice.status === "rascunho" || menuInvoice.status === "rejeitada") && (
             <>
               <button
@@ -437,20 +519,23 @@ function ServiceInvoices() {
           <button type="button" role="menuitem" disabled={!menuInvoice.pdf_url} onClick={() => openFile(menuInvoice.pdf_url)}>
             <Download size={15} /> Baixar PDF
           </button>
-          <button type="button" role="menuitem" disabled={!menuInvoice.xml_url} onClick={() => openFile(menuInvoice.xml_url)}>
+          <button type="button" role="menuitem" disabled={menuInvoice.status !== "autorizada"} onClick={() => void handleAuthorizedXml(menuInvoice)}>
             <FileCode2 size={15} /> Baixar XML
           </button>
-          <button type="button" role="menuitem" disabled={menuInvoice.status !== "autorizada"}>
+          <button type="button" role="menuitem" disabled>
             <Mail size={15} /> Enviar e-mail
           </button>
 
-          {menuInvoice.status !== "autorizada" && (
-            <small>Os botões apagados ficam disponíveis depois que a nota for emitida.</small>
-          )}
+          <small>
+            {menuInvoice.status === "autorizada"
+              ? "O PDF e o e-mail da nota emitida ainda serão ligados."
+              : "Os botões apagados são para depois que a nota for emitida."}
+          </small>
 
-          {menuInvoice.status === "rascunho" && permissions.canDelete && (
+          {permissions.canDelete && menuInvoice.id !== emitting
+            && (menuInvoice.status === "rascunho" || menuInvoice.status === "rejeitada" || menuInvoice.environment === "homologacao") && (
             <button type="button" role="menuitem" onClick={() => void handleDelete(menuInvoice)}>
-              <Trash2 size={15} /> Excluir rascunho
+              <Trash2 size={15} /> {menuInvoice.status === "rascunho" || menuInvoice.status === "rejeitada" ? "Excluir rascunho" : "Excluir nota de teste"}
             </button>
           )}
         </div>

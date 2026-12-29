@@ -1,3 +1,5 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
+
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
@@ -163,6 +165,50 @@ export async function postInvoiceReceivables(id: string): Promise<number> {
   }
 
   return Number(data ?? 0);
+}
+
+export interface EmissionResult {
+  status: ServiceInvoiceStatus;
+  /** Motivo da recusa, ou por que ainda está processando */
+  reason: string | null;
+  nfseNumber: string | null;
+  accessKey: string | null;
+}
+
+/** Envia a nota ao portal nacional (ou continua um envio que ficou sem resposta). */
+export async function emitServiceInvoice(id: string): Promise<EmissionResult> {
+  const { data, error } = await supabase.functions.invoke("nfse-emit", { body: { action: "emitir", invoiceId: id } });
+
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const payload = await error.context.json().catch(() => null) as { error?: string } | null;
+
+      if (payload?.error) {
+        throw new Error(translateCompanyError(payload.error));
+      }
+    }
+
+    throw new Error(
+      "Não foi possível falar com a função de emissão. Veja o status da nota na lista: se estiver \"Processando\", clique em Continuar. Se for a primeira vez, confira se a função \"nfse-emit\" foi publicada no Supabase."
+    );
+  }
+
+  return data as EmissionResult;
+}
+
+/** XML da NFS-e autorizada, como o portal devolveu. */
+export async function getAuthorizedXml(id: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("service_invoice_emissions")
+    .select("nfse_xml")
+    .eq("invoice_id", id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(translateCompanyError(error.message));
+  }
+
+  return data?.nfse_xml ?? null;
 }
 
 export async function deleteServiceInvoice(id: string): Promise<void> {

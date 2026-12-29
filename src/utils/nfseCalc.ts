@@ -2,7 +2,7 @@ import type { AddressFields } from "../types/address";
 import type { Client } from "../types/client";
 import type { Company } from "../types/company";
 import type { ServiceInvoice, ServiceInvoiceFormData } from "../types/serviceInvoice";
-import { approxTaxMissing, cityAgreementMatters, hasSpecialRegime, issRateNeeded, simplesStatus, withholdingBlock } from "./nfseRules";
+import { approxTaxMissing, cityAgreementMatters, hasSpecialRegime, ibsCbsTaxed, issRateNeeded, simplesStatus, withholdingBlock } from "./nfseRules";
 import { taxFieldsFromRow } from "./serviceTax";
 
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
@@ -18,12 +18,41 @@ export function locationFrom(place: Partial<AddressFields> | null): ServiceLocat
   };
 }
 
+/** Maior série que o portal aceita de quem emite pelo próprio sistema (as outras são dos emissores do governo) */
+export const MAX_API_SERIES = 49999;
+
+/** Notas com competência a partir daqui precisam dos dados de IBS/CBS (regra E0855 do portal) */
+const IBS_CBS_REQUIRED_FROM = "2026-10-01";
+
+/** Hoje no horário de Brasília (AAAA-MM-DD), igual no navegador e no servidor */
+const todayInBrazil = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+
 /** O que falta na NOTA para emitir (fora os dados da empresa, do cliente e do pagamento). */
 export function invoiceMissing(invoice: ServiceInvoice, company: Company | null | undefined): string[] {
   const missing: string[] = [];
 
   if (!invoice.provider_id) missing.push("prestador de serviço");
+  if (Number(invoice.series) > MAX_API_SERIES) {
+    missing.push(`série de 1 a ${MAX_API_SERIES} no cadastro do prestador (as maiores são só dos emissores do governo)`);
+  }
   if (!invoice.service_city_code) missing.push("cidade onde o serviço foi feito");
+  if (invoice.issue_date > todayInBrazil()) missing.push("data de emissão de hoje ou anterior");
+  if (invoice.competence_date > invoice.issue_date) missing.push("competência igual ou anterior à data de emissão");
+
+  const hasIbsCbs = Boolean(
+    invoice.ibs_cbs_cst && invoice.ibs_cbs_class_trib && (invoice.ibs_cbs_ind_op || !ibsCbsTaxed(invoice.ibs_cbs_cst))
+  );
+  if (!hasIbsCbs && invoice.competence_date >= IBS_CBS_REQUIRED_FROM) {
+    missing.push("dados de IBS/CBS: indicador da operação, CST e classificação (obrigatórios desde 01/10/2026)");
+  }
+  if (hasIbsCbs && !invoice.nbs_code) missing.push("código NBS (obrigatório com os dados de IBS/CBS)");
+
+  if (invoice.deductions > 0 && (invoice.iss_taxation !== "tributavel" || hasSpecialRegime(company) || simplesStatus(company) === 2)) {
+    missing.push("tirar as deduções (não valem para MEI, regime especial ou serviço sem ISS)");
+  }
+  if (invoice.national_tax_code.startsWith("99") && invoice.iss_taxation !== "nao_incidencia") {
+    missing.push('tributação do ISS como "Não incidência" (códigos que começam com 99)');
+  }
   if (invoice.iss_taxation === "imunidade" && !invoice.iss_immunity_type) missing.push("tipo de imunidade do ISS");
   if (invoice.iss_withheld && withholdingBlock(company, invoice.iss_taxation)) {
     missing.push('retenção do ISS como "Não retido"');

@@ -4,16 +4,16 @@ import type { Company, SpecialTaxRegime } from "../types/company";
 import type { IssTaxation } from "../types/service";
 import type { ServiceInvoice } from "../types/serviceInvoice";
 
-import { issRateGoesInXml, simplesStatus } from "./nfseRules";
+import { ibsCbsTaxed, issRateGoesInXml, simplesStatus } from "./nfseRules";
 import { pisCofinsRetentionCode, taxFieldsFromRow } from "./serviceTax";
 
 /**
- * XML da DPS (o pedido da NFS-e), no leiaute nacional 1.01.
- * Formato conferido nos esquemas XSD publicados pela Receita Federal em
- * github.com/ReceitaFederal/calculadora-rtc-regime-regular (xml/nfse/originais).
+ * XML da DPS (o pedido da NFS-e), no leiaute nacional 1.02 (NT 009), em
+ * produção desde 08/12/2026 e o único aceito no ambiente de teste do governo.
+ * Formato conferido nos esquemas XSD de 08/12/2026 do Portal da NFS-e.
  * A ordem dos campos faz parte do formato: não trocar.
  */
-const LAYOUT_VERSION = "1.01";
+const LAYOUT_VERSION = "1.02";
 const APP_VERSION = "RazaoFinanceARC_0.1";
 
 const TAXATION_CODES: Record<IssTaxation, number> = { tributavel: 1, imunidade: 2, exportacao: 3, nao_incidencia: 4 };
@@ -67,10 +67,10 @@ function phone(value: string | null) {
   return tag("fone", number.length >= 6 && number.length <= 20 ? number : "");
 }
 
-/** Data e hora da emissão no horário de Brasília: agora, ou meio-dia quando a nota é de outro dia */
+/** Data e hora da emissão no horário de Brasília: agora, ou meio-dia quando a nota é de um dia anterior */
 function emissionMoment(issueDate: string, now: Date) {
   const [today, time] = now.toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo" }).split(" ");
-  return `${issueDate}T${issueDate === today ? time : "12:00:00"}-03:00`;
+  return `${issueDate}T${issueDate === today ? time : issueDate > today ? "00:00:00" : "12:00:00"}-03:00`;
 }
 
 function takerXml(client: Client) {
@@ -94,6 +94,13 @@ function federalTaxesXml(invoice: ServiceInvoice) {
   const hasRates = invoice.pis_rate > 0 || invoice.cofins_rate > 0;
   const amount = (name: string, value: number) => tag(name, value > 0 ? decimal(value) : "");
 
+  // Apesar do nome, vRetCSLL é a soma do PIS, da COFINS e da CSLL retidos
+  const contributions = [
+    invoice.pis_withheld ? invoice.pis_amount : 0,
+    invoice.cofins_withheld ? invoice.cofins_amount : 0,
+    invoice.csll_withheld ? invoice.csll_amount : 0
+  ].reduce((cents, value) => cents + Math.round(value * 100), 0) / 100;
+
   return group("tribFed",
     invoice.pis_cofins_cst
       ? group("piscofins",
@@ -112,7 +119,7 @@ function federalTaxesXml(invoice: ServiceInvoice) {
       : "",
     amount("vRetCP", invoice.inss_amount),
     amount("vRetIRRF", invoice.irrf_amount),
-    amount("vRetCSLL", invoice.csll_withheld ? invoice.csll_amount : 0)
+    amount("vRetCSLL", contributions)
   );
 }
 
@@ -171,6 +178,7 @@ export function buildDpsXml({ invoice, company, client, provider }: DpsData, now
     tag("nDPS", number),
     tag("dCompet", invoice.competence_date),
     tag("tpEmit", 1),
+    tag("finNFSe", 0),
     tag("cLocEmi", digits(company.city_code)),
 
     // Quem emite é o próprio prestador: nome e endereço o portal já tem, e recusa se forem enviados
@@ -187,15 +195,17 @@ export function buildDpsXml({ invoice, company, client, provider }: DpsData, now
     ),
 
     takerXml(client),
+    tag("indDest", 0),
 
     group("serv",
       group("locPrest", tag("cLocPrestacao", invoice.service_city_code)),
       group("cServ",
         tag("cTribNac", digits(invoice.national_tax_code)),
-        tag("cTribMun", digits(invoice.municipal_tax_code)),
-        tag("xDescServ", clean(invoice.description, 2000, true)),
+        // MEI não pode informar o código municipal
+        tag("cTribMun", status === 2 ? "" : digits(invoice.municipal_tax_code)),
         tag("cNBS", digits(invoice.nbs_code)),
-        tag("cIntContrib", invoice.service_code.replace(/[^a-zA-Z0-9]/g, "").slice(0, 20))
+        tag("cIntContrib", invoice.service_code.replace(/[^a-zA-Z0-9]/g, "").slice(0, 20)),
+        tag("xDescServ", clean(invoice.description, 2000, true))
       ),
       group("infoCompl", tag("xInfComp", clean(invoice.notes, 2000)))
     ),
@@ -203,7 +213,7 @@ export function buildDpsXml({ invoice, company, client, provider }: DpsData, now
     group("valores",
       group("vServPrest", tag("vServ", decimal(invoice.amount))),
       group("vDescCondIncond", tag("vDescIncond", invoice.unconditional_discount > 0 ? decimal(invoice.unconditional_discount) : "")),
-      group("vDedRed", tag("vDR", invoice.deductions > 0 ? decimal(invoice.deductions) : "")),
+      group("vAjusteBC", tag("vAjusteBCISSQN", invoice.deductions > 0 ? decimal(invoice.deductions) : "")),
       group("trib",
         group("tribMun",
           tag("tribISSQN", TAXATION_CODES[invoice.iss_taxation]),
@@ -217,15 +227,14 @@ export function buildDpsXml({ invoice, company, client, provider }: DpsData, now
       )
     ),
 
-    invoice.ibs_cbs_ind_op && invoice.ibs_cbs_cst && invoice.ibs_cbs_class_trib
+    invoice.ibs_cbs_cst && invoice.ibs_cbs_class_trib
       ? group("IBSCBS",
-          tag("finNFSe", 0),
-          tag("cIndOp", invoice.ibs_cbs_ind_op),
-          tag("indDest", 0),
-          group("valores", group("trib", group("gIBSCBS",
+          // Isenção, imunidade e não incidência: o portal recusa o indicador da operação
+          tag("cIndOp", ibsCbsTaxed(invoice.ibs_cbs_cst) ? invoice.ibs_cbs_ind_op : ""),
+          group("valores", group("trib",
             tag("CST", invoice.ibs_cbs_cst),
             tag("cClassTrib", invoice.ibs_cbs_class_trib)
-          )))
+          ))
         )
       : ""
   ].join("");
@@ -233,13 +242,20 @@ export function buildDpsXml({ invoice, company, client, provider }: DpsData, now
   return `<?xml version="1.0" encoding="UTF-8"?>\n<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="${LAYOUT_VERSION}"><infDPS Id="${id}">${body}</infDPS></DPS>`;
 }
 
-/** Baixa o XML do rascunho, para conferência. */
-export function downloadDpsXml(data: DpsData) {
-  const url = URL.createObjectURL(new Blob([buildDpsXml(data)], { type: "application/xml" }));
+export function downloadXml(xml: string, fileName: string) {
+  const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
   const link = window.document.createElement("a");
 
   link.href = url;
-  link.download = `rascunho-DPS-serie-${data.provider.nfse_series}-${data.invoice.issue_date}-${data.invoice.id.slice(0, 8)}.xml`;
+  link.download = fileName;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Baixa o XML do rascunho, para conferência. */
+export function downloadDpsXml(data: DpsData) {
+  downloadXml(
+    buildDpsXml(data),
+    `rascunho-DPS-serie-${data.provider.nfse_series}-${data.invoice.issue_date}-${data.invoice.id.slice(0, 8)}.xml`
+  );
 }

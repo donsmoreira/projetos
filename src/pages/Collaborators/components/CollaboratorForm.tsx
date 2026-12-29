@@ -15,6 +15,7 @@ import { addressFromDb, validateAddress } from "../../../utils/address";
 import { documentKind, formatDocument, validateDocument } from "../../../utils/document";
 
 import ProviderCompanyData from "../../ServiceInvoices/components/ProviderCompanyData";
+import { MAX_API_SERIES } from "../../../utils/nfseCalc";
 
 import "../../Services/Services.css";
 import "../../Settings/Settings.css";
@@ -52,7 +53,7 @@ function formProblem(form: CollaboratorFormData): string {
 
   if (form.isServiceProvider) {
     if (!form.nfseSeries) return "Informe a série da nota do prestador de serviço.";
-    if (Number(form.nfseSeries) > 89999) return "A série da nota vai de 1 a 89999.";
+    if (Number(form.nfseSeries) > MAX_API_SERIES) return `A série da nota vai de 1 a ${MAX_API_SERIES}. As maiores são só dos emissores do governo.`;
     if (!Number.isInteger(form.nfseNextNumber) || form.nfseNextNumber < 1 || form.nfseNextNumber > 999999999) {
       return "O próximo número da nota precisa ser 1 ou maior.";
     }
