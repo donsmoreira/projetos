@@ -17,6 +17,7 @@ import Dashboard from "../pages/Dashboard/Dashboard";
 import Clients from "../pages/Clients/Clients";
 import Agenda from "../pages/Agenda/Agenda";
 import Suppliers from "../pages/Suppliers/Suppliers";
+import Collaborators from "../pages/Collaborators/Collaborators";
 import BankAccounts from "../pages/BankAccounts/BankAccounts";
 import BankReconciliation from "../pages/BankReconciliation/BankReconciliation";
 import FinancialMovements from "../pages/FinancialMovements/FinancialMovements";
@@ -87,6 +88,11 @@ function AppRoutes() {
             <Route
               path="fornecedores"
               element={<ModuleRoute module="fornecedores"><Suppliers /></ModuleRoute>}
+            />
+
+            <Route
+              path="colaboradores"
+              element={<ModuleRoute module="colaboradores"><Collaborators /></ModuleRoute>}
             />
 
             <Route

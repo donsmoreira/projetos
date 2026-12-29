@@ -4,6 +4,7 @@ export type ModuleKey =
   | "relatorios"
   | "clientes"
   | "fornecedores"
+  | "colaboradores"
   | "contas_pagar"
   | "contas_receber"
   | "caixa"
@@ -81,7 +82,8 @@ export const MODULE_GROUPS: ModuleGroup[] = [
         title: null,
         modules: [
           { key: "clientes", label: "Clientes", actions: CRUD },
-          { key: "fornecedores", label: "Fornecedores", actions: CRUD }
+          { key: "fornecedores", label: "Fornecedores", actions: CRUD },
+          { key: "colaboradores", label: "Colaboradores", actions: CRUD }
         ]
       }
     ]

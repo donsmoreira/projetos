@@ -12,12 +12,14 @@ import { listServices } from "../../../services/servicesService";
 import { listBankAccounts } from "../../../services/bankAccountsService";
 import { saveServiceInvoice } from "../../../services/serviceInvoicesService";
 
+import { listServiceProviders } from "../../../services/collaboratorsService";
+
 import type { CashSale, CashSaleItem } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
+import type { ServiceProvider } from "../../../types/collaborator";
 import type { Company } from "../../../types/company";
-import { SPECIAL_TAX_REGIME_LABELS, TAX_REGIME_LABELS } from "../../../types/company";
 import type { IssTaxation, Service } from "../../../types/service";
-import { ISS_TAXATION_LABELS } from "../../../types/service";
+import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS } from "../../../types/service";
 import type { BankAccount } from "../../../types/bankAccount";
 import type { PaymentTerm, ServiceInvoice, ServiceInvoiceFormData } from "../../../types/serviceInvoice";
 import { PAYMENT_METHODS } from "../../../types/serviceInvoice";
@@ -28,12 +30,15 @@ import { formatCurrency } from "../../../utils/currency";
 import { formatDocument } from "../../../utils/document";
 import { formatCityState } from "../../../utils/address";
 import { todayISO } from "../../../utils/entryBatch";
-import { computeInvoiceTotals, providerMissing, takerMissing } from "../../../utils/nfseCalc";
+import { computeInvoiceTotals, locationFrom, providerMissing, takerMissing } from "../../../utils/nfseCalc";
 import { formatNationalCode, formatNbs } from "../../../utils/serviceFormat";
 import { taxFieldsFromRow, taxFieldsProblem } from "../../../utils/serviceTax";
 import { saleItemDiscount } from "../../../utils/salePayment";
 
+import PartyField from "./PartyField";
+import ProviderCompanyData from "./ProviderCompanyData";
 import SalePaymentSummary from "./SalePaymentSummary";
+import ServiceLocationField from "./ServiceLocationField";
 
 import "../../Services/Services.css";
 
@@ -49,11 +54,20 @@ type InvoiceFormModalProps = {
   onSaved: () => Promise<void> | void;
 };
 
-function formFromInvoice(invoice: ServiceInvoice | null): ServiceInvoiceFormData {
+function formFromInvoice(invoice: ServiceInvoice | null, company: Company): ServiceInvoiceFormData {
   return {
     issueDate: invoice?.issue_date ?? todayISO(),
     competenceDate: invoice?.competence_date ?? todayISO(),
     clientId: invoice?.client_id ?? "",
+    providerId: invoice?.provider_id ?? "",
+    // Começa na cidade da empresa; quem monta a nota confere e troca
+    ...(invoice?.service_city_code
+      ? {
+          serviceCity: invoice.service_city ?? "",
+          serviceState: invoice.service_state ?? "",
+          serviceCityCode: invoice.service_city_code
+        }
+      : locationFrom(company)),
     serviceId: invoice?.service_id ?? "",
     serviceCode: invoice?.service_code ?? "",
     nationalTaxCode: formatNationalCode(invoice?.national_tax_code),
@@ -96,17 +110,6 @@ function fillFromService(form: ServiceInvoiceFormData, service: Service): Servic
   };
 }
 
-function Field({ label, value, missing }: { label: string; value: string | null | undefined; missing?: boolean }) {
-  return (
-    <div>
-      <span>{label}</span>
-      <strong className={missing ? "is-missing" : ""} title={value ?? ""}>
-        {value?.trim() ? value : missing ? "Falta preencher" : "—"}
-      </strong>
-    </div>
-  );
-}
-
 /** [alíquota, rótulo, marcação de retido (quando é opcional)] */
 const RATES: [keyof ServiceInvoiceFormData, string, (keyof ServiceInvoiceFormData) | null][] = [
   ["pisRate", "PIS", "pisWithheld"],
@@ -120,12 +123,13 @@ const RATES: [keyof ServiceInvoiceFormData, string, (keyof ServiceInvoiceFormDat
 function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }: InvoiceFormModalProps) {
   const [tab, setTab] = useState<Tab>(invoice || sale?.client_id ? "servico" : "tomador");
   const [form, setForm] = useState<ServiceInvoiceFormData>(() => ({
-    ...formFromInvoice(invoice),
+    ...formFromInvoice(invoice, company),
     ...(sale?.client_id && { clientId: sale.client_id })
   }));
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
+  const [providers, setProviders] = useState<ServiceProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -133,12 +137,20 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   useEffect(() => {
     let active = true;
 
-    Promise.all([listClients(), listServices(), listBankAccounts()])
-      .then(([clientData, serviceData, accountData]) => {
+    Promise.all([listClients(), listServices(), listBankAccounts(), listServiceProviders()])
+      .then(([clientData, serviceData, accountData, providerData]) => {
         if (!active) return;
         setClients(clientData);
         setServices(serviceData);
         setAccounts(accountData);
+        setProviders(providerData);
+
+        const available = providerData.filter(item => item.active);
+
+        // Só um prestador: já vem escolhido
+        if (available.length === 1) {
+          setForm(current => ({ ...current, providerId: current.providerId || available[0].id }));
+        }
 
         const sold = serviceData.find(item => item.id === saleItem?.service_id);
 
@@ -171,6 +183,8 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   const client = clients.find(item => item.id === form.clientId) ?? null;
   const totals = useMemo(() => computeInvoiceTotals(form), [form]);
   const providerProblems = providerMissing(company);
+  const provider = providers.find(item => item.id === form.providerId) ?? null;
+  const activeProviders = providers.filter(item => item.active || item.id === form.providerId);
   const takerProblems = form.clientId ? takerMissing(client) : [];
   const paymentProblems = loading || linkedSale ? [] : paymentMissing(form, accounts);
   const paymentPlan = previewPaymentPlan(form, totals.net);
@@ -231,6 +245,11 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (!provider) {
+      setTab("prestador");
+      return setErrorMessage("Escolha o prestador de serviço.");
+    }
+
     if (!form.clientId) {
       setTab("tomador");
       return setErrorMessage("Escolha o cliente (tomador).");
@@ -248,6 +267,11 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
     if (!form.issueDate || !form.competenceDate) {
       return setErrorMessage("Informe a data de emissão e a competência.");
+    }
+
+    if (form.issTaxation === "imunidade" && !form.issImmunityType) {
+      setTab("servico");
+      return setErrorMessage("Escolha o tipo de imunidade do ISS.");
     }
 
     if (totals.problem) {
@@ -271,7 +295,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
     try {
       setSaving(true);
       setErrorMessage("");
-      await saveServiceInvoice(invoice?.id ?? null, form, company.nfse_environment ?? "homologacao",
+      await saveServiceInvoice(invoice?.id ?? null, form,
         sale && saleItem ? { saleId: sale.id, saleItemId: saleItem.id } : undefined);
       await onSaved();
     } catch (error) {
@@ -287,7 +311,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   return (
     <Modal
       title={invoice ? "Editar NFS-e (rascunho)" : "Montar NFS-e"}
-      subtitle={`${linkedSale ? `Venda nº ${linkedSale.number} do Caixa · ` : ""}Ambiente: ${company.nfse_environment === "producao" ? "Produção (notas reais)" : "Homologação (testes, sem valor fiscal)"}`}
+      subtitle={`${linkedSale ? `Venda nº ${linkedSale.number} do Caixa · ` : ""}${provider ? `Ambiente: ${provider.nfse_environment === "producao" ? "Produção (notas reais)" : "Homologação (testes, sem valor fiscal)"}` : "Escolha o prestador de serviço"}`}
       onClose={onClose}
       width={820}
     >
@@ -311,7 +335,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
         <div className="nfse-tabs" role="tablist">
           {([
-            ["prestador", "Prestador", <Building2 key="p" size={15} />, providerProblems.length > 0],
+            ["prestador", "Prestador", <Building2 key="p" size={15} />, (!loading && !provider) || providerProblems.length > 0],
             ["tomador", "Tomador", <UserRound key="t" size={15} />, !form.clientId || takerProblems.length > 0],
             ["servico", "Serviço", <FileText key="s" size={15} />, !form.serviceCode],
             ["pagamento", "Forma de pagamento", <Wallet key="f" size={15} />, paymentProblems.length > 0]
@@ -331,43 +355,37 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
         {loading && <small className="arc-hint">Carregando cadastros...</small>}
 
-        {/* PRESTADOR: vem do cadastro da empresa */}
+        {/* PRESTADOR: o colaborador (série) e os dados da empresa */}
         {tab === "prestador" && (
           <>
-            <div className="nfse-party">
-              <Field label="Razão social / nome" value={company.name} />
-              <Field label="CPF / CNPJ" value={formatDocument(company.document)} missing={!company.document} />
-              <Field label="Inscrição municipal" value={company.municipal_registration} missing={!company.municipal_registration} />
-              <Field label="Enquadramento" value={company.tax_regime ? TAX_REGIME_LABELS[company.tax_regime] : ""} />
-              <Field
-                label="Regime especial"
-                value={company.special_tax_regime ? SPECIAL_TAX_REGIME_LABELS[company.special_tax_regime] : "Nenhum"}
-              />
-              <Field label="CNAE principal" value={company.cnae} />
-              <Field
-                label="Endereço"
-                value={[company.street, company.address_number, company.neighborhood].filter(Boolean).join(", ")}
-                missing={!company.street}
-              />
-              <Field
-                label="Cidade (código IBGE)"
-                value={`${formatCityState(company.city, company.state)}${company.city_code ? ` · ${company.city_code}` : ""}`}
-                missing={!company.city_code}
-              />
-              <Field label="Série / próximo número" value={`${company.nfse_series ?? "1"} / ${company.nfse_next_number ?? 1}`} />
-              <Field label="E-mail" value={company.email} />
+            <div className="arc-form-grid">
+              <div className="arc-field">
+                <label htmlFor="nfse-provider">
+                  Prestador de serviço <span className="svc-required">obrigatório</span>
+                </label>
+                <select id="nfse-provider" value={form.providerId} onChange={event => update("providerId", event.target.value)}>
+                  <option value="">{loading ? "Carregando..." : "Selecione o prestador"}</option>
+                  {activeProviders.map(item => (
+                    <option key={item.id} value={item.id}>{item.name} · série {item.nfse_series}</option>
+                  ))}
+                </select>
+                {!loading && activeProviders.length === 0 && (
+                  <small className="arc-hint">
+                    Nenhum prestador cadastrado. Marque "Prestador de serviço" em{" "}
+                    <Link to="/colaboradores" onClick={onClose}>Cadastros → Colaboradores</Link>.
+                  </small>
+                )}
+              </div>
+              <div className="nfse-party">
+                <PartyField
+                  label="Série / próximo número"
+                  value={provider ? `${provider.nfse_series} / ${provider.nfse_next_number}` : ""}
+                  missing={!provider}
+                />
+              </div>
             </div>
 
-            {providerProblems.length > 0 ? (
-              <ul className="nfse-warnings">
-                <li>
-                  Para emitir, complete no cadastro da empresa: <strong>{providerProblems.join(", ")}</strong>.{" "}
-                  <Link to={`/configuracoes/empresas/${company.id}`} onClick={onClose}>Abrir o cadastro da empresa</Link>
-                </li>
-              </ul>
-            ) : (
-              <small className="arc-hint">Os dados do prestador vêm do cadastro da empresa e vão na nota como estiverem na hora da emissão.</small>
-            )}
+            <ProviderCompanyData company={company} onLeave={onClose} />
           </>
         )}
 
@@ -390,15 +408,15 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
             {client && (
               <div className="nfse-party">
-                <Field label="Nome / razão social" value={client.name} />
-                <Field label="CPF / CNPJ" value={formatDocument(client.document)} missing={!client.document} />
-                <Field label="Inscrição municipal" value={client.municipal_registration} />
-                <Field label="E-mail" value={client.email} missing={!client.email} />
-                <Field
+                <PartyField label="Nome / razão social" value={client.name} />
+                <PartyField label="CPF / CNPJ" value={formatDocument(client.document)} missing={!client.document} />
+                <PartyField label="Inscrição municipal" value={client.municipal_registration} />
+                <PartyField label="E-mail" value={client.email} missing={!client.email} />
+                <PartyField
                   label="Endereço"
                   value={[client.street, client.address_number, client.neighborhood].filter(Boolean).join(", ")}
                 />
-                <Field
+                <PartyField
                   label="Cidade (código IBGE)"
                   value={`${formatCityState(client.city, client.state)}${client.city_code ? ` · ${client.city_code}` : ""}`}
                   missing={!client.city_code}
@@ -451,7 +469,6 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
                 {form.pisCofinsCst && <span>CST PIS/COFINS {form.pisCofinsCst}</span>}
                 {form.ibsCbsIndOp && <span>cIndOp {form.ibsCbsIndOp}</span>}
                 {form.ibsCbsClassTrib && <span>IBS/CBS: CST {form.ibsCbsCst} · cClassTrib {form.ibsCbsClassTrib}</span>}
-                {form.simplesOptant && <span>Simples Nacional {form.simplesRate.toLocaleString("pt-BR")}%</span>}
                 {(form.approxTaxFederal > 0 || form.approxTaxState > 0 || form.approxTaxMunicipal > 0) && (
                   <span>
                     Tributos aproximados: fed. {form.approxTaxFederal.toLocaleString("pt-BR")}% · est.{" "}
@@ -474,6 +491,16 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
               />
               <small className="arc-hint">Vem do cadastro e pode ser alterada só nesta nota.</small>
             </div>
+
+            <ServiceLocationField
+              value={form}
+              company={company}
+              client={client}
+              onChange={location => {
+                setErrorMessage("");
+                setForm(current => ({ ...current, ...location }));
+              }}
+            />
 
             <div className="arc-form-grid svc-grid-3">
               <div className="arc-field">
@@ -515,10 +542,30 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
                 </select>
               </div>
 
+              {form.issTaxation === "imunidade" && (
+                <div className="arc-field">
+                  <label htmlFor="nfse-immunity">Tipo de imunidade</label>
+                  <select id="nfse-immunity" value={form.issImmunityType} onChange={event => update("issImmunityType", event.target.value)}>
+                    <option value="">Selecione</option>
+                    {ISS_IMMUNITY_TYPES.map(([code, label]) => <option key={code} value={code}>{code} - {label}</option>)}
+                  </select>
+                </div>
+              )}
+
               <div className="arc-field">
                 <label htmlFor="nfse-issRate">Alíquota do ISS (%)</label>
                 {rateInput("issRate", 5)}
+                {company.nfse_city_agreement && (
+                  <small className="arc-hint">Prefeitura conveniada: em geral o portal usa a alíquota dela. A daqui serve para o cálculo.</small>
+                )}
               </div>
+
+              {company.tax_regime === "simples" && (
+                <div className="arc-field">
+                  <label htmlFor="nfse-simplesRate">Alíquota do Simples (%)</label>
+                  {rateInput("simplesRate", 100)}
+                </div>
+              )}
 
               <label className="svc-check">
                 <input type="checkbox" checked={form.issWithheld} onChange={event => update("issWithheld", event.target.checked)} />

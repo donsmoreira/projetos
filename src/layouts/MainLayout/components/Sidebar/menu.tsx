@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   SmartphoneNfc,
   House,
+  IdCard,
   Landmark,
   LineChart,
   ListChecks,
@@ -84,7 +85,8 @@ export const MENU: MenuEntry[] = [
     icon: <ClipboardList size={18} />,
     items: [
       { title: "Clientes", to: "/clientes", icon: <Users size={17} />, module: "clientes" },
-      { title: "Fornecedores", to: "/fornecedores", icon: <Truck size={17} />, module: "fornecedores" }
+      { title: "Fornecedores", to: "/fornecedores", icon: <Truck size={17} />, module: "fornecedores" },
+      { title: "Colaboradores", to: "/colaboradores", icon: <IdCard size={17} />, module: "colaboradores" }
     ]
   },
   {

@@ -71,6 +71,13 @@ export interface ServiceInvoice {
   sale_item_id: string | null;
   sale: InvoiceSale | null;
 
+  /** Colaborador que presta o serviço (a série vem dele) */
+  provider_id: string | null;
+  /** Onde o serviço foi feito */
+  service_city: string | null;
+  service_state: string | null;
+  service_city_code: string | null;
+
   service_id: string | null;
   service_code: string;
   national_tax_code: string;
@@ -85,6 +92,7 @@ export interface ServiceInvoice {
   iss_taxation: IssTaxation;
   iss_rate: number;
   iss_withheld: boolean;
+  iss_immunity_type: string | null;
   pis_rate: number;
   cofins_rate: number;
   csll_rate: number;
@@ -139,6 +147,10 @@ export interface ServiceInvoiceFormData extends ServiceTaxFields {
   issueDate: string;
   competenceDate: string;
   clientId: string;
+  providerId: string;
+  serviceCity: string;
+  serviceState: string;
+  serviceCityCode: string;
 
   serviceId: string;
   serviceCode: string;

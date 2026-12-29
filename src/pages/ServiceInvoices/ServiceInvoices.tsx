@@ -17,17 +17,19 @@ import {
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { listClients } from "../../services/clientsService";
+import { listServiceProviders } from "../../services/collaboratorsService";
 import { deleteServiceInvoice, listServiceInvoices } from "../../services/serviceInvoicesService";
 import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 
 import type { Client } from "../../types/client";
+import type { ServiceProvider } from "../../types/collaborator";
 import type { ServiceInvoice, ServiceInvoiceStatus } from "../../types/serviceInvoice";
 import { INVOICE_STATUS_LABELS } from "../../types/serviceInvoice";
 
 import { formatCurrency } from "../../utils/currency";
 import { addMonthsClamped, formatDateBR, todayISO } from "../../utils/entryBatch";
-import { providerMissing, takerMissing } from "../../utils/nfseCalc";
+import { invoiceMissing, providerMissing, takerMissing } from "../../utils/nfseCalc";
 
 import InvoiceFormModal from "./components/InvoiceFormModal";
 
@@ -43,6 +45,7 @@ function ServiceInvoices() {
 
   const [invoices, setInvoices] = useState<ServiceInvoice[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [providers, setProviders] = useState<ServiceProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [from, setFrom] = useState(() => addMonthsClamped(todayISO(), -3));
@@ -65,9 +68,14 @@ function ServiceInvoices() {
     try {
       setLoading(true);
       setErrorMessage("");
-      const [invoiceData, clientData] = await Promise.all([listServiceInvoices(appliedFrom, appliedTo), listClients()]);
+      const [invoiceData, clientData, providerData] = await Promise.all([
+        listServiceInvoices(appliedFrom, appliedTo),
+        listClients(),
+        listServiceProviders()
+      ]);
       setInvoices(invoiceData);
       setClients(clientData);
+      setProviders(providerData);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível carregar as notas.");
     } finally {
@@ -138,6 +146,7 @@ function ServiceInvoices() {
   async function handleEmit(invoice: ServiceInvoice) {
     const client = clients.find(item => item.id === invoice.client_id) ?? null;
     const problems = [
+      ...invoiceMissing(invoice, company).map(item => `Nota: ${item}`),
       ...providerMissing(company).map(item => `Empresa: ${item}`),
       ...takerMissing(client)
         .filter(item => !item.startsWith("e-mail"))
@@ -191,10 +200,7 @@ function ServiceInvoices() {
       <section className="svc-header">
         <div>
           <h2>Nota de serviço</h2>
-          <p>
-            NFS-e padrão nacional · ambiente{" "}
-            <strong>{company?.nfse_environment === "producao" ? "Produção" : "Homologação (testes)"}</strong>
-          </p>
+          <p>NFS-e padrão nacional. A série e o ambiente são os do prestador de serviço.</p>
         </div>
 
         {permissions.canCreate && company && (
@@ -285,6 +291,9 @@ function ServiceInvoices() {
                           </td>
                           <td>
                             {invoice.clients?.name ?? "—"}
+                            {invoice.provider_id && (
+                              <small>Prestador: {providers.find(item => item.id === invoice.provider_id)?.name ?? "—"} · série {invoice.series}</small>
+                            )}
                             {invoice.sale && <small>Venda nº {invoice.sale.number} do Caixa</small>}
                           </td>
                           <td className="svc-number">
@@ -293,6 +302,7 @@ function ServiceInvoices() {
                           </td>
                           <td>
                             <span className={`svc-status svc-status-${invoice.status}`}>{INVOICE_STATUS_LABELS[invoice.status]}</span>
+                            <small>{invoice.environment === "producao" ? "Produção" : "Homologação (teste)"}</small>
                           </td>
                           <td className="svc-actions-col">
                             <div className="svc-actions">

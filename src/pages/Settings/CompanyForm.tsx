@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Link } from "react-router-dom";
 
 import AddressSection from "../../components/AddressSection/AddressSection";
 import {
@@ -14,12 +15,12 @@ import CertificateBox from "./CertificateBox";
 import type { AddressFormData } from "../../types/address";
 import type {
   CompanyFormData,
-  NfseEnvironment,
   PersonType,
+  SimplesTaxMode,
   SpecialTaxRegime,
   TaxRegime
 } from "../../types/company";
-import { SPECIAL_TAX_REGIME_LABELS, TAX_REGIME_LABELS } from "../../types/company";
+import { SIMPLES_TAX_MODE_LABELS, SPECIAL_TAX_REGIME_LABELS, TAX_REGIME_LABELS } from "../../types/company";
 
 import "./Settings.css";
 
@@ -330,54 +331,55 @@ function CompanyForm({
                 <small>Regime municipal do ISS. Na dúvida, confirme com o contador.</small>
               </div>
 
+              {!isPf && form.taxRegime === "simples" && (
+                <div className="settings-field">
+                  <label htmlFor="company-simples-mode">Apuração do Simples (ME/EPP)</label>
+                  <select
+                    id="company-simples-mode"
+                    value={form.simplesTaxMode ?? ""}
+                    onChange={event => update("simplesTaxMode", (Number(event.target.value) || null) as SimplesTaxMode | null)}
+                  >
+                    <option value="">Selecione</option>
+                    {([1, 2, 3] as SimplesTaxMode[]).map(mode => (
+                      <option key={mode} value={mode}>{SIMPLES_TAX_MODE_LABELS[mode]}</option>
+                    ))}
+                  </select>
+                  <small>O mais comum é tudo pelo Simples. Muda quando a empresa passa do sublimite: confirme com o contador.</small>
+                </div>
+              )}
+
               <div className="settings-field">
-                <label htmlFor="company-nfse-series">Série da nota</label>
-                <input
-                  id="company-nfse-series"
-                  type="text"
-                  value={form.nfseSeries}
-                  onChange={event => update("nfseSeries", event.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 5))}
-                  maxLength={5}
-                />
+                <label htmlFor="company-send-im">Inscrição municipal na nota</label>
+                <select
+                  id="company-send-im"
+                  value={form.nfseSendIm ? "sim" : "nao"}
+                  onChange={event => update("nfseSendIm", event.target.value === "sim")}
+                >
+                  <option value="sim">Enviar</option>
+                  <option value="nao">Não enviar</option>
+                </select>
+                <small>Use "Não enviar" só se a prefeitura não tiver a inscrição no cadastro nacional.</small>
               </div>
 
               <div className="settings-field">
-                <label htmlFor="company-nfse-number">Próximo número da nota</label>
-                <input
-                  id="company-nfse-number"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={form.nfseNextNumber}
-                  onChange={event => update("nfseNextNumber", Math.floor(Number(event.target.value) || 0))}
-                />
-                <small>Se a empresa já emitia notas em outro sistema, continue a numeração de lá.</small>
+                <label htmlFor="company-city-agreement">Prefeitura conveniada ao sistema nacional</label>
+                <select
+                  id="company-city-agreement"
+                  value={form.nfseCityAgreement === null ? "" : form.nfseCityAgreement ? "sim" : "nao"}
+                  onChange={event => update("nfseCityAgreement", event.target.value ? event.target.value === "sim" : null)}
+                >
+                  <option value="">Não sei</option>
+                  <option value="sim">Sim</option>
+                  <option value="nao">Não</option>
+                </select>
+                <small>Define se a alíquota do ISS vai na nota ou se o portal usa a da prefeitura.</small>
               </div>
 
               <div className="settings-field settings-field-full">
-                <label>Ambiente de emissão</label>
-                <div className="settings-env-choice" role="radiogroup" aria-label="Ambiente de emissão">
-                  {([
-                    ["homologacao", "Homologação", "Testes: notas sem valor fiscal."],
-                    ["producao", "Produção", "Notas reais, com valor fiscal."]
-                  ] as [NfseEnvironment, string, string][]).map(([value, label, hint]) => (
-                    <label
-                      key={value}
-                      className={`settings-env-option${form.nfseEnvironment === value ? " is-selected" : ""}${value === "producao" ? " is-production" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="company-nfse-environment"
-                        checked={form.nfseEnvironment === value}
-                        onChange={() => update("nfseEnvironment", value)}
-                      />
-                      <span>
-                        <strong>{label}</strong>
-                        <small>{hint}</small>
-                      </span>
-                    </label>
-                  ))}
-                </div>
+                <small>
+                  A série, o próximo número e o ambiente da nota ficam no prestador de serviço, em{" "}
+                  <Link to="/colaboradores">Cadastros → Colaboradores</Link>.
+                </small>
               </div>
 
               <div className="settings-field settings-field-full">

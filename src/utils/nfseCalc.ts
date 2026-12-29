@@ -1,12 +1,32 @@
+import type { AddressFields } from "../types/address";
 import type { Client } from "../types/client";
 import type { Company } from "../types/company";
-import type { ServiceInvoiceFormData } from "../types/serviceInvoice";
+import type { ServiceInvoice, ServiceInvoiceFormData } from "../types/serviceInvoice";
 
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
-/** A empresa habilitou a NFS-e e tem série de emissão (Configurações → Empresas)? */
-export function hasInvoiceSeries(company: Company | null | undefined): boolean {
-  return Boolean(company?.nfse_enabled && company.nfse_series?.trim());
+/** Cidade onde o serviço foi feito, no formato do formulário da nota */
+export type ServiceLocation = Pick<ServiceInvoiceFormData, "serviceCity" | "serviceState" | "serviceCityCode">;
+
+export function locationFrom(place: Partial<AddressFields> | null): ServiceLocation {
+  return {
+    serviceCity: place?.city ?? "",
+    serviceState: place?.state ?? "",
+    serviceCityCode: place?.city_code ?? ""
+  };
+}
+
+/** O que falta na NOTA para emitir (fora os dados da empresa, do cliente e do pagamento). */
+export function invoiceMissing(invoice: ServiceInvoice, company: Company | null | undefined): string[] {
+  const missing: string[] = [];
+
+  if (!invoice.provider_id) missing.push("prestador de serviço");
+  if (!invoice.service_city_code) missing.push("cidade onde o serviço foi feito");
+  if (invoice.iss_taxation === "imunidade" && !invoice.iss_immunity_type) missing.push("tipo de imunidade do ISS");
+  if (invoice.iss_taxation !== "tributavel" && invoice.iss_withheld) missing.push("desmarcar o ISS retido (só vale para operação tributável)");
+  if (company?.tax_regime === "simples" && !(invoice.simples_rate > 0)) missing.push("alíquota do Simples Nacional");
+
+  return missing;
 }
 
 /** O que falta no cadastro da EMPRESA (prestador) para emitir a NFS-e. */
@@ -17,8 +37,10 @@ export function providerMissing(company: Company | null | undefined): string[] {
   const doc = onlyDigits(company.document);
 
   if (doc.length !== 11 && doc.length !== 14) missing.push("CPF ou CNPJ da empresa");
-  if (!company.municipal_registration?.trim()) missing.push("inscrição municipal");
+  if (!company.nfse_enabled) missing.push('marcar "Emissão de NFS-e"');
+  if (company.nfse_send_im !== false && !company.municipal_registration?.trim()) missing.push("inscrição municipal");
   if (!company.tax_regime && doc.length === 14) missing.push("enquadramento (regime tributário)");
+  if (company.tax_regime === "simples" && !company.simples_tax_mode) missing.push("apuração do Simples (ME/EPP)");
   if (onlyDigits(company.zip_code).length !== 8) missing.push("CEP");
   if (!company.street?.trim()) missing.push("rua do endereço");
   if (!company.address_number?.trim()) missing.push("número do endereço");

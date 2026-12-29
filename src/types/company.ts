@@ -36,6 +36,15 @@ export const SPECIAL_TAX_REGIME_LABELS: Record<SpecialTaxRegime, string> = {
   sociedade_profissionais: "Sociedade de profissionais"
 };
 
+/** Como a ME/EPP do Simples apura os impostos (regApTribSN da NFS-e nacional) */
+export type SimplesTaxMode = 1 | 2 | 3;
+
+export const SIMPLES_TAX_MODE_LABELS: Record<SimplesTaxMode, string> = {
+  1: "Tudo pelo Simples (federais e ISS)",
+  2: "Federais pelo Simples e ISS por fora",
+  3: "Federais e ISS por fora do Simples"
+};
+
 /** Ambiente da nota: homologação = testes sem valor fiscal */
 export type NfseEnvironment = "homologacao" | "producao";
 
@@ -63,9 +72,12 @@ export interface Company extends AddressFields {
   cnae?: string | null;
   cnae_description?: string | null;
   special_tax_regime?: SpecialTaxRegime;
-  nfse_series?: string;
-  nfse_next_number?: number;
-  nfse_environment?: NfseEnvironment;
+  /** Só ME/EPP do Simples */
+  simples_tax_mode?: SimplesTaxMode | null;
+  /** A inscrição municipal vai na nota (padrão: sim) */
+  nfse_send_im?: boolean;
+  /** Prefeitura conveniada ao sistema nacional (null = não sei) */
+  nfse_city_agreement?: boolean | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -87,9 +99,9 @@ export interface CompanyFormData {
   cnae: string;
   cnaeDescription: string;
   specialTaxRegime: SpecialTaxRegime;
-  nfseSeries: string;
-  nfseNextNumber: number;
-  nfseEnvironment: NfseEnvironment;
+  simplesTaxMode: SimplesTaxMode | null;
+  nfseSendIm: boolean;
+  nfseCityAgreement: boolean | null;
 }
 
 /** O que o usuário pode fazer na empresa */

@@ -8,6 +8,15 @@ export const ISS_TAXATION_LABELS: Record<IssTaxation, string> = {
   nao_incidencia: "Não incidência"
 };
 
+/** Tipo de imunidade (tpImunidade): obrigatório quando a tributação é "Imunidade" */
+export const ISS_IMMUNITY_TYPES: [string, string][] = [
+  ["1", "Patrimônio, renda ou serviços entre entes públicos"],
+  ["2", "Entidades religiosas e templos"],
+  ["3", "Partidos, sindicatos, educação e assistência social"],
+  ["4", "Livros, jornais, periódicos e o papel para impressão"],
+  ["5", "Fonogramas e videofonogramas musicais"]
+];
+
 /** Unidades de medida mais usadas em serviços (padrão: UN) */
 export const SERVICE_UNITS: [string, string][] = [
   ["UN", "Unidade"],
@@ -98,6 +107,7 @@ export interface Service {
   iss_taxation: IssTaxation;
   iss_rate: number;
   iss_withheld: boolean;
+  iss_immunity_type: string | null;
 
   pis_cofins_cst: string | null;
   pis_rate: number;
@@ -134,6 +144,9 @@ export interface Service {
 /** Campos de tributação que o serviço passa para a nota */
 export interface ServiceTaxFields {
   unit: string;
+
+  /** "" quando a tributação não é imunidade */
+  issImmunityType: string;
 
   pisCofinsCst: string;
   pisRate: number;

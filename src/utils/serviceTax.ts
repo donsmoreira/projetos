@@ -1,8 +1,9 @@
-import type { ServiceTaxFields } from "../types/service";
+import type { IssTaxation, ServiceTaxFields } from "../types/service";
 
 /** Colunas de tributação iguais no serviço e na nota (service_invoices) */
 export type TaxRow = {
   unit?: string | null;
+  iss_immunity_type?: string | null;
   pis_cofins_cst?: string | null;
   pis_rate?: number | null;
   cofins_rate?: number | null;
@@ -34,6 +35,7 @@ const rate = (value: number) => Math.round(Number(value || 0) * 100) / 100;
 export function taxFieldsFromRow(row: TaxRow | null | undefined, defaults?: Partial<ServiceTaxFields>): ServiceTaxFields {
   return {
     unit: row?.unit || defaults?.unit || "UN",
+    issImmunityType: row?.iss_immunity_type ?? "",
     pisCofinsCst: row?.pis_cofins_cst ?? defaults?.pisCofinsCst ?? "",
     pisRate: num(row?.pis_rate),
     cofinsRate: num(row?.cofins_rate),
@@ -54,9 +56,10 @@ export function taxFieldsFromRow(row: TaxRow | null | undefined, defaults?: Part
   };
 }
 
-export function taxFieldsToDb(form: ServiceTaxFields) {
+export function taxFieldsToDb(form: ServiceTaxFields & { issTaxation: IssTaxation }) {
   return {
     unit: (form.unit || "UN").toUpperCase(),
+    iss_immunity_type: form.issTaxation === "imunidade" ? form.issImmunityType || null : null,
     pis_cofins_cst: digits(form.pisCofinsCst) || null,
     pis_rate: rate(form.pisRate),
     cofins_rate: rate(form.cofinsRate),
@@ -70,7 +73,7 @@ export function taxFieldsToDb(form: ServiceTaxFields) {
     approx_tax_state: rate(form.approxTaxState),
     approx_tax_municipal: rate(form.approxTaxMunicipal),
     simples_optant: form.simplesOptant,
-    simples_rate: form.simplesOptant ? rate(form.simplesRate) : 0,
+    simples_rate: rate(form.simplesRate),
     ibs_cbs_ind_op: digits(form.ibsCbsIndOp) || null,
     ibs_cbs_cst: digits(form.ibsCbsCst) || null,
     ibs_cbs_class_trib: digits(form.ibsCbsClassTrib) || null
@@ -94,7 +97,6 @@ export function taxFieldsProblem(form: ServiceTaxFields): string {
   if (form.cofinsWithheld && !(form.cofinsRate > 0)) return "Marcou COFINS retida: informe a alíquota da COFINS.";
   if (form.csllWithheld && !(form.csllRate > 0)) return "Marcou CSLL retida: informe a alíquota da CSLL.";
   if (!form.csllWithheld && form.csllRate > 0) return "A CSLL só vai na nota quando é retida: marque a retenção da CSLL ou zere a alíquota.";
-  if (form.simplesOptant && !(form.simplesRate > 0)) return "Informe a alíquota do Simples Nacional.";
 
   if (form.ibsCbsClassTrib && form.ibsCbsCst && !form.ibsCbsClassTrib.startsWith(form.ibsCbsCst)) {
     return "A classificação tributária precisa ser do CST escolhido.";

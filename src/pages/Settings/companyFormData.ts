@@ -32,9 +32,9 @@ export function emptyCompanyForm(): CompanyFormData {
     cnae: "",
     cnaeDescription: "",
     specialTaxRegime: "nenhum",
-    nfseSeries: "1",
-    nfseNextNumber: 1,
-    nfseEnvironment: "homologacao"
+    simplesTaxMode: null,
+    nfseSendIm: true,
+    nfseCityAgreement: null
   };
 }
 
@@ -56,9 +56,9 @@ export function formFromCompany(company: Company): CompanyFormData {
     cnae: formatCnae(company.cnae),
     cnaeDescription: company.cnae_description ?? "",
     specialTaxRegime: company.special_tax_regime ?? "nenhum",
-    nfseSeries: company.nfse_series ?? "1",
-    nfseNextNumber: company.nfse_next_number ?? 1,
-    nfseEnvironment: company.nfse_environment ?? "homologacao"
+    simplesTaxMode: company.simples_tax_mode ?? null,
+    nfseSendIm: company.nfse_send_im !== false,
+    nfseCityAgreement: company.nfse_city_agreement ?? null
   };
 }
 
@@ -89,14 +89,6 @@ export function validateCompanyForm(form: CompanyFormData): string {
 
   if (cnae.length > 0 && cnae.length !== 7) {
     return "O CNAE precisa ter 7 números (ex.: 6201-5/01).";
-  }
-
-  if (!/^[0-9A-Za-z]{1,5}$/.test(form.nfseSeries.trim())) {
-    return "A série da nota deve ter de 1 a 5 letras ou números (ex.: 1).";
-  }
-
-  if (!Number.isInteger(form.nfseNextNumber) || form.nfseNextNumber < 1) {
-    return "O próximo número da nota precisa ser 1 ou maior.";
   }
 
   return validateAddress(form.address);

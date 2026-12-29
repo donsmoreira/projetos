@@ -42,6 +42,10 @@ function toDb(form: ServiceInvoiceFormData) {
     issue_date: form.issueDate,
     competence_date: form.competenceDate,
     client_id: form.clientId,
+    provider_id: form.providerId || null,
+    service_city: form.serviceCity || null,
+    service_state: form.serviceState || null,
+    service_city_code: form.serviceCityCode || null,
     service_id: form.serviceId || null,
     service_code: form.serviceCode.trim(),
     national_tax_code: digits(form.nationalTaxCode),
@@ -103,14 +107,14 @@ export async function listSaleInvoices(
 }
 
 /**
- * Salva a nota como rascunho (os valores são calculados pelo banco).
+ * Salva a nota como rascunho (os valores são calculados pelo banco; a série e o
+ * ambiente vêm do prestador).
  * "origin" liga a nota nova à venda do Caixa: o banco usa o valor, o desconto e
  * a forma de pagamento da venda, e a nota não lança de novo no Contas a Receber.
  */
 export async function saveServiceInvoice(
   id: string | null,
   form: ServiceInvoiceFormData,
-  environment: "homologacao" | "producao",
   origin?: { saleId: string; saleItemId: string }
 ): Promise<ServiceInvoice> {
   const query = id
@@ -118,7 +122,6 @@ export async function saveServiceInvoice(
     : supabase.from("service_invoices").insert({
         ...toDb(form),
         status: "rascunho",
-        environment,
         ...(origin && { sale_id: origin.saleId, sale_item_id: origin.saleItemId })
       });
 

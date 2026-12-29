@@ -6,6 +6,7 @@ import { appAlert, appConfirm } from "../components/Dialog/dialog";
 export type GuardedTable =
   | "clients"
   | "suppliers"
+  | "collaborators"
   | "bank_accounts"
   | "credit_cards";
 

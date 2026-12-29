@@ -11,7 +11,7 @@ import { loadNfseTables } from "../../../data/nfse";
 import type { NfseTables } from "../../../data/nfse";
 import { createService, updateService } from "../../../services/servicesService";
 import type { IssTaxation, Service, ServiceFormData } from "../../../types/service";
-import { ISS_TAXATION_LABELS, PIS_COFINS_CST, SERVICE_UNITS } from "../../../types/service";
+import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS, PIS_COFINS_CST, SERVICE_UNITS } from "../../../types/service";
 import { formatCnaeCode, formatNationalCode, formatNbs } from "../../../utils/serviceFormat";
 import { taxFieldsFromRow, taxFieldsProblem } from "../../../utils/serviceTax";
 import { classTribOptions, cstOptions, indOpOptions, lc116Item, nbsMatchesItem, nbsOptions } from "../../../utils/nfseOptions";
@@ -34,7 +34,9 @@ function emptyForm(service: Service | null, companyIsSimples: boolean): ServiceF
     issTaxation: service?.iss_taxation ?? "tributavel",
     issRate: service?.iss_rate ?? 0,
     issWithheld: service?.iss_withheld ?? false,
-    ...taxFieldsFromRow(service, { simplesOptant: companyIsSimples }),
+    ...taxFieldsFromRow(service),
+    // Quem diz se é optante é o cadastro da empresa
+    simplesOptant: companyIsSimples,
     managementAccountId: service?.management_account_id ?? "",
     category: service?.category ?? "",
     notes: service?.notes ?? ""
@@ -143,6 +145,7 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
     if (form.issRate < 0 || form.issRate > 5) {
       return setErrorMessage("A alíquota do ISS vai de 0% a 5%.");
     }
+    if (form.issTaxation === "imunidade" && !form.issImmunityType) return setErrorMessage("Escolha o tipo de imunidade.");
     if (!form.ibsCbsIndOp) return setErrorMessage("Escolha o código indicador de operação (IBS/CBS).");
     if (!form.ibsCbsCst) return setErrorMessage("Escolha o CST do IBS/CBS.");
     if (!form.ibsCbsClassTrib) return setErrorMessage("Escolha a classificação tributária do IBS/CBS.");
@@ -289,6 +292,16 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
             </select>
           </div>
 
+          {form.issTaxation === "imunidade" && (
+            <div className="arc-field">
+              <Label htmlFor="svc-immunity" required>Tipo de imunidade</Label>
+              <select id="svc-immunity" value={form.issImmunityType} onChange={event => update("issImmunityType", event.target.value)}>
+                <option value="">Selecione</option>
+                {ISS_IMMUNITY_TYPES.map(([code, label]) => <option key={code} value={code}>{code} - {label}</option>)}
+              </select>
+            </div>
+          )}
+
           <div className="arc-field">
             <Label htmlFor="svc-issRate" required>Alíquota do ISS (%)</Label>
             {rateInput("issRate", 5)}
@@ -386,25 +399,17 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
 
         <div className="svc-section-title">Simples Nacional</div>
         <div className="arc-form-grid svc-grid-3">
-          <label className="svc-check svc-span-2">
-            <input
-              type="checkbox"
-              checked={form.simplesOptant}
-              onChange={event => update("simplesOptant", event.target.checked)}
-            />
-            O prestador é optante pelo Simples Nacional
-          </label>
-
           <div className="arc-field">
-            <Label htmlFor="svc-simplesRate" required={form.simplesOptant}>Alíquota do Simples Nacional (%)</Label>
-            {rateInput("simplesRate", 100, !form.simplesOptant)}
+            <Label htmlFor="svc-simplesRate">Alíquota do Simples Nacional (%)</Label>
+            {rateInput("simplesRate", 100, companyRegime !== "simples")}
           </div>
         </div>
         <small className="arc-hint">
-          {companyRegime
-            ? `No cadastro da empresa o enquadramento é "${companyIsSimples ? "Simples Nacional" : "fora do Simples"}". `
-            : ""}
-          A alíquota efetiva do Simples é a da faixa informada pelo contador.
+          {companyRegime === "simples"
+            ? "A empresa é optante do Simples Nacional: informe a alíquota efetiva da faixa, com o contador. Ela é obrigatória para emitir a nota."
+            : companyRegime === "simples_mei"
+              ? "A empresa é MEI: a alíquota não vai na nota."
+              : "A empresa não está como Simples Nacional. O enquadramento é alterado em Configurações → Empresas."}
         </small>
 
         <div className="svc-section-title">Reforma tributária (IBS/CBS)</div>

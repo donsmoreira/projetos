@@ -728,6 +728,29 @@
   font-weight: 700;
 }
 
+.nfse-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nfse-location strong {
+  margin-right: 4px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.nfse-location .is-missing {
+  color: var(--danger);
+}
+
+.nfse-location input {
+  flex: 1 1 170px;
+  width: auto;
+  max-width: 220px;
+}
+
 .nfse-warnings {
   margin: 0;
   padding: 10px 12px 10px 28px;

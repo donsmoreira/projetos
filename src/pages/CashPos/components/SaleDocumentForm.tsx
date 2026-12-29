@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 
 import { FileText, Printer } from "lucide-react";
 
+import { listServiceProviders } from "../../../services/collaboratorsService";
 import { listSaleInvoices } from "../../../services/serviceInvoicesService";
 import type { CashSale, CashSaleItem } from "../../../types/cashSale";
 import type { Company } from "../../../types/company";
 import { INVOICE_STATUS_LABELS } from "../../../types/serviceInvoice";
 import type { ServiceInvoiceStatus } from "../../../types/serviceInvoice";
 import { formatCurrency } from "../../../utils/currency";
-import { hasInvoiceSeries } from "../../../utils/nfseCalc";
 
 type SaleDocumentFormProps = {
   sale: CashSale;
@@ -24,24 +24,30 @@ type SaleDocumentFormProps = {
 /** Depois de finalizar a venda: emitir a NFS-e (uma por serviço) ou a DAV (recibo). */
 function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice }: SaleDocumentFormProps) {
   const [invoices, setInvoices] = useState<Map<string, ServiceInvoiceStatus> | null>(null);
+  // Algum prestador de serviço com série? (null = conferindo)
+  const [hasProvider, setHasProvider] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const blocked = !hasInvoiceSeries(company)
-    ? "NFS-e bloqueada: a série de emissão não está configurada. Configure em Configurações → Empresas, na parte Nota fiscal de serviço (NFS-e)."
-    : !canCreateInvoice
-      ? "NFS-e bloqueada: seu usuário não tem permissão para montar notas de serviço."
+  const refused = !canCreateInvoice
+    ? "NFS-e bloqueada: seu usuário não tem permissão para montar notas de serviço."
+    : !company?.nfse_enabled
+      ? 'NFS-e bloqueada: marque "Emissão de NFS-e" em Configurações → Empresas.'
       : "";
+  const blocked = refused || (hasProvider === false
+    ? 'NFS-e bloqueada: a série de emissão não está configurada. Marque "Prestador de serviço" e informe a série em Cadastros → Colaboradores.'
+    : "");
 
   useEffect(() => {
     let current = true;
 
-    if (blocked) {
+    if (refused) {
       return;
     }
 
-    listSaleInvoices(sale.id)
-      .then(rows => {
+    Promise.all([listSaleInvoices(sale.id), listServiceProviders()])
+      .then(([rows, providers]) => {
         if (current) {
+          setHasProvider(providers.some(item => item.active));
           setInvoices(new Map(rows.map(row => [row.sale_item_id, row.status])));
         }
       })
@@ -54,7 +60,7 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
     return () => {
       current = false;
     };
-  }, [sale.id, blocked]);
+  }, [sale.id, refused]);
 
   const next = invoices ? sale.items.find(item => !invoices.has(item.id)) : undefined;
 
