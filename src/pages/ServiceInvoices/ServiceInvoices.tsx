@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Ban,
   Download,
+  Eye,
   FileCode2,
   Mail,
   MoreHorizontal,
@@ -29,9 +30,11 @@ import { INVOICE_STATUS_LABELS } from "../../types/serviceInvoice";
 
 import { formatCurrency } from "../../utils/currency";
 import { addMonthsClamped, formatDateBR, todayISO } from "../../utils/entryBatch";
-import { invoiceMissing, providerMissing, takerMissing } from "../../utils/nfseCalc";
+import { emissionProblems } from "../../utils/nfseCalc";
+import { downloadDpsXml } from "../../utils/nfseXml";
 
 import InvoiceFormModal from "./components/InvoiceFormModal";
+import InvoicePreviewModal from "./components/InvoicePreviewModal";
 
 import "../Services/Services.css";
 
@@ -54,6 +57,7 @@ function ServiceInvoices() {
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceInvoice | null>(null);
+  const [previewing, setPreviewing] = useState<ServiceInvoice | null>(null);
   const [menuFor, setMenuFor] = useState("");
   // Posição da janelinha "mais opções" na tela (fica por cima, sem ser cortada pela tabela)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
@@ -143,14 +147,30 @@ function ServiceInvoices() {
     return { count: valid.length, amount: sum("amount"), net: sum("net_amount") };
   }, [visible]);
 
+  const clientOf = (invoice: ServiceInvoice) => clients.find(item => item.id === invoice.client_id) ?? null;
+
+  async function handleDraftXml(invoice: ServiceInvoice) {
+    setMenuFor("");
+
+    const client = clientOf(invoice);
+    const provider = providers.find(item => item.id === invoice.provider_id);
+    const problems = emissionProblems(invoice, company, client);
+
+    if (problems.length > 0 || !company || !client || !provider) {
+      await appAlert(`Antes de gerar o XML, complete:\n• ${problems.join("\n• ")}`, { title: "Faltam dados para o XML" });
+      return;
+    }
+
+    downloadDpsXml({ invoice, company, client, provider });
+    await appAlert(
+      "O arquivo foi baixado. Ele é só para conferência: não vale como nota fiscal, ainda não tem a assinatura digital e não gasta o número da série.",
+      { title: "XML do rascunho", tone: "info" }
+    );
+  }
+
   async function handleEmit(invoice: ServiceInvoice) {
-    const client = clients.find(item => item.id === invoice.client_id) ?? null;
     const problems = [
-      ...invoiceMissing(invoice, company).map(item => `Nota: ${item}`),
-      ...providerMissing(company).map(item => `Empresa: ${item}`),
-      ...takerMissing(client)
-        .filter(item => !item.startsWith("e-mail"))
-        .map(item => `Cliente: ${item}`),
+      ...emissionProblems(invoice, company, clientOf(invoice)),
       ...(invoice.sale_id || invoice.payment_account_id ? [] : ["Forma de pagamento: a conta ou o caixa que recebe"])
     ];
 
@@ -322,6 +342,18 @@ function ServiceInvoices() {
                                 </button>
                               )}
 
+                              {isDraft && (
+                                <button
+                                  type="button"
+                                  className="svc-icon-button"
+                                  title="Ver prévia da nota"
+                                  aria-label="Ver prévia da nota"
+                                  onClick={() => setPreviewing(invoice)}
+                                >
+                                  <Eye size={16} />
+                                </button>
+                              )}
+
                               {permissions.canSettle && (isAuthorized ? (
                                 <button type="button" className="svc-text-button is-danger" onClick={() => void handleCancel()}>
                                   <Ban size={14} /> Cancelar
@@ -352,7 +384,7 @@ function ServiceInvoices() {
                                     Math.max(window.innerWidth - rect.right, 8),
                                     Math.max(window.innerWidth - 268, 8)
                                   );
-                                  setMenuPos({ top: Math.min(rect.bottom + 4, window.innerHeight - 260), right });
+                                  setMenuPos({ top: Math.min(rect.bottom + 4, window.innerHeight - 340), right });
                                   setMenuFor(current => (current === invoice.id ? "" : invoice.id));
                                 }}
                               >
@@ -382,6 +414,23 @@ function ServiceInvoices() {
           ref={menuRef}
           style={{ position: "fixed", top: menuPos.top, right: menuPos.right }}
         >
+          {(menuInvoice.status === "rascunho" || menuInvoice.status === "rejeitada") && (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuFor("");
+                  setPreviewing(menuInvoice);
+                }}
+              >
+                <Eye size={15} /> Prévia da nota (PDF)
+              </button>
+              <button type="button" role="menuitem" onClick={() => void handleDraftXml(menuInvoice)}>
+                <FileCode2 size={15} /> Baixar XML do rascunho
+              </button>
+            </>
+          )}
           <button type="button" role="menuitem" disabled={!menuInvoice.pdf_url} onClick={() => openFile(menuInvoice.pdf_url)}>
             <Printer size={15} /> Imprimir NFS-e
           </button>
@@ -396,7 +445,7 @@ function ServiceInvoices() {
           </button>
 
           {menuInvoice.status !== "autorizada" && (
-            <small>Imprimir, PDF, XML e e-mail ficam disponíveis depois que a nota for emitida.</small>
+            <small>Os botões apagados ficam disponíveis depois que a nota for emitida.</small>
           )}
 
           {menuInvoice.status === "rascunho" && permissions.canDelete && (
@@ -405,6 +454,15 @@ function ServiceInvoices() {
             </button>
           )}
         </div>
+      )}
+
+      {previewing && company && (
+        <InvoicePreviewModal
+          invoice={previewing}
+          company={company}
+          client={clientOf(previewing)}
+          onClose={() => setPreviewing(null)}
+        />
       )}
 
       {formOpen && company && (

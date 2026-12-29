@@ -73,12 +73,30 @@ export function hasSpecialRegime(company: Company | null | undefined): boolean {
   return Boolean(company?.special_tax_regime) && company?.special_tax_regime !== "nenhum";
 }
 
+/** ISS pago dentro do Simples: MEI, ou ME/EPP que apura tudo pelo Simples */
+function issInsideSimples(company: Company | null | undefined): boolean {
+  return company?.tax_regime === "simples_mei" || (company?.tax_regime === "simples" && company.simples_tax_mode === 1);
+}
+
+/**
+ * A alíquota do ISS vai no XML? Com a prefeitura conveniada o portal usa a dela
+ * e recusa a nossa; na ME/EPP com tudo pelo Simples, só vai quando há retenção.
+ */
+export function issRateGoesInXml(company: Company | null | undefined, taxation: IssTaxation, withheld: boolean): boolean {
+  if (taxation !== "tributavel" || hasSpecialRegime(company) || company?.tax_regime === "simples_mei") return false;
+  return issInsideSimples(company) ? withheld : company?.nfse_city_agreement === false;
+}
+
+/** Saber se a prefeitura é conveniada muda o XML desta nota */
+export function cityAgreementMatters(company: Company | null | undefined, taxation: IssTaxation): boolean {
+  return taxation === "tributavel" && !hasSpecialRegime(company) && !issInsideSimples(company);
+}
+
 /** A nota precisa da alíquota do ISS (em branco não serve) */
 export function issRateNeeded(company: Company | null | undefined, taxation: IssTaxation, withheld: boolean): boolean {
   if (withholdingBlock(company, taxation)) return false;
   if (withheld) return true;
 
   // Sem convênio, o portal não tem a alíquota da prefeitura
-  const issInsideSimples = company?.tax_regime === "simples" && company.simples_tax_mode === 1;
-  return company?.nfse_city_agreement === false && !issInsideSimples;
+  return company?.nfse_city_agreement === false && !issInsideSimples(company);
 }

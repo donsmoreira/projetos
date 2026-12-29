@@ -2,7 +2,7 @@ import type { AddressFields } from "../types/address";
 import type { Client } from "../types/client";
 import type { Company } from "../types/company";
 import type { ServiceInvoice, ServiceInvoiceFormData } from "../types/serviceInvoice";
-import { approxTaxMissing, hasSpecialRegime, issRateNeeded, simplesStatus, withholdingBlock } from "./nfseRules";
+import { approxTaxMissing, cityAgreementMatters, hasSpecialRegime, issRateNeeded, simplesStatus, withholdingBlock } from "./nfseRules";
 import { taxFieldsFromRow } from "./serviceTax";
 
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
@@ -35,6 +35,16 @@ export function invoiceMissing(invoice: ServiceInvoice, company: Company | null 
     missing.push('regime especial "Nenhum" na empresa (os outros só valem para operação tributável)');
   }
 
+  if (cityAgreementMatters(company, invoice.iss_taxation) && company?.nfse_city_agreement == null) {
+    missing.push("se a prefeitura é conveniada (responder no cadastro da empresa)");
+  }
+  if (invoice.iss_taxation === "exportacao") {
+    missing.push("dados do exterior (a exportação de serviço ainda não está pronta no sistema)");
+  }
+  if (!invoice.pis_cofins_cst && (invoice.pis_rate > 0 || invoice.cofins_rate > 0 || invoice.csll_withheld)) {
+    missing.push("CST do PIS/COFINS");
+  }
+
   const approx = approxTaxMissing(taxFieldsFromRow(invoice), simplesStatus(company));
   if (approx) missing.push(approx);
 
@@ -63,6 +73,21 @@ export function providerMissing(company: Company | null | undefined): string[] {
   return missing;
 }
 
+/** Tudo o que falta para gerar o XML ou emitir (fora o certificado e o pagamento) */
+export function emissionProblems(
+  invoice: ServiceInvoice,
+  company: Company | null | undefined,
+  client: Client | null | undefined
+): string[] {
+  return [
+    ...invoiceMissing(invoice, company).map(item => `Nota: ${item}`),
+    ...providerMissing(company).map(item => `Empresa: ${item}`),
+    ...takerMissing(client)
+      .filter(item => !item.startsWith("e-mail"))
+      .map(item => `Cliente: ${item}`)
+  ];
+}
+
 /** O que falta no cadastro do CLIENTE (tomador). */
 export function takerMissing(client: Client | null | undefined): string[] {
   if (!client) return ["escolha o cliente (tomador)"];
@@ -72,6 +97,9 @@ export function takerMissing(client: Client | null | undefined): string[] {
 
   if (doc.length !== 11 && doc.length !== 14) missing.push("CPF ou CNPJ do cliente");
   if (onlyDigits(client.zip_code).length !== 8) missing.push("CEP do cliente");
+  if (!client.street?.trim()) missing.push("rua do cliente");
+  if (!client.address_number?.trim()) missing.push("número do endereço do cliente");
+  if (!client.neighborhood?.trim()) missing.push("bairro do cliente");
   if (onlyDigits(client.city_code).length !== 7) missing.push("código IBGE da cidade do cliente");
   if (!client.email?.trim()) missing.push("e-mail do cliente (para enviar a nota)");
 

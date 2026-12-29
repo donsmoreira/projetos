@@ -818,3 +818,26 @@
   font-size: 12px;
   text-align: right;
 }
+
+/* Prévia da nota */
+.nfse-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nfse-preview .arc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.nfse-preview iframe {
+  width: 100%;
+  height: min(60vh, 720px);
+
+  border: 1px solid var(--border);
+
+  background: #ffffff;
+}
