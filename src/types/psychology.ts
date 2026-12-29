@@ -160,6 +160,21 @@ export interface Charge {
   card_fee: number | null;
 }
 
+/** Valores de um paciente, do ponto de vista dele (igual aos recibos) */
+export interface FinancialRow {
+  patient_id: string;
+  /** No período; cartão pelo valor cheio */
+  charged: number;
+  /** No período; cartão no dia em que o paciente pagou */
+  paid: number;
+  /** Hoje */
+  open_amount: number;
+  overdue: number;
+  renegotiated: number;
+  /** Sessões feitas que ainda não viraram cobrança */
+  to_charge: number;
+}
+
 export interface PsychReceipt {
   number: number;
   issued_at: string;

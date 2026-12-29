@@ -144,9 +144,11 @@ export const MENU: MenuEntry[] = [
     title: "Psicologia",
     icon: <Brain size={18} />,
     items: [
+      { title: "Painel", to: "/psicologia/painel", icon: <PieChart size={17} />, module: "psicologia" },
       { title: "Pacientes", to: "/psicologia/pacientes", icon: <HeartHandshake size={17} />, module: "psicologia" },
       { title: "Sessões", to: "/psicologia/sessoes", icon: <CalendarCheck size={17} />, module: "psicologia" },
-      { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" }
+      { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" },
+      { title: "Relatórios", to: "/psicologia/relatorios", icon: <BarChart3 size={17} />, module: "psicologia" }
     ]
   },
   {

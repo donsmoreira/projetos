@@ -6,6 +6,7 @@ import type {
   Charge,
   ChargeChoice,
   ChargeResult,
+  FinancialRow,
   Patient,
   PatientFormData,
   PatientRecord,
@@ -344,6 +345,23 @@ export async function listCharges(patientId?: string): Promise<Charge[]> {
     receipt_amount: row.receipt_amount === null ? null : Number(row.receipt_amount),
     card_fee: row.card_fee === null ? null : Number(row.card_fee),
     received_value: row.received_value === null ? null : Number(row.received_value)
+  }));
+}
+
+/** Valores de cada paciente: cobrado e recebido no período; o resto é a posição de hoje */
+export async function getFinancialReport(start: string, end: string): Promise<FinancialRow[]> {
+  const rows = await fetchAll<FinancialRow>((from, to) =>
+    supabase.rpc("psych_financial_report", { p_start: start, p_end: end }).order("patient_id").range(from, to)
+  );
+
+  return rows.map(row => ({
+    patient_id: row.patient_id,
+    charged: Number(row.charged),
+    paid: Number(row.paid),
+    open_amount: Number(row.open_amount),
+    overdue: Number(row.overdue),
+    renegotiated: Number(row.renegotiated),
+    to_charge: Number(row.to_charge)
   }));
 }
 

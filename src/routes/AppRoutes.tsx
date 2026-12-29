@@ -22,6 +22,8 @@ import Patients from "../pages/Psychology/Patients";
 import PatientDetail from "../pages/Psychology/PatientDetail";
 import TherapySessions from "../pages/Psychology/TherapySessions";
 import PsychCharges from "../pages/Psychology/PsychCharges";
+import PsychDashboard from "../pages/Psychology/PsychDashboard";
+import PsychReports from "../pages/Psychology/PsychReports";
 import BankAccounts from "../pages/BankAccounts/BankAccounts";
 import BankReconciliation from "../pages/BankReconciliation/BankReconciliation";
 import FinancialMovements from "../pages/FinancialMovements/FinancialMovements";
@@ -97,6 +99,16 @@ function AppRoutes() {
             <Route
               path="colaboradores"
               element={<ModuleRoute module="colaboradores"><Collaborators /></ModuleRoute>}
+            />
+
+            <Route
+              path="psicologia/painel"
+              element={<ModuleRoute module="psicologia"><PsychDashboard /></ModuleRoute>}
+            />
+
+            <Route
+              path="psicologia/relatorios"
+              element={<ModuleRoute module="psicologia"><PsychReports /></ModuleRoute>}
             />
 
             <Route

@@ -19,7 +19,6 @@ import { todayISO } from "../../utils/entryBatch";
 import { addDays, fromISO, toISO } from "../Agenda/agendaUtils";
 
 import AgendaWaiting from "./components/AgendaWaiting";
-import type { WaitingRow } from "./components/AgendaWaiting";
 import NewSession from "./components/NewSession";
 import PatientForm from "./components/PatientForm";
 import SessionForm from "./components/SessionForm";
@@ -28,6 +27,7 @@ import SettleCharge from "./components/SettleCharge";
 import { useGuardedClose } from "./useGuardedClose";
 import { useChargeFollowUp } from "./useChargeFollowUp";
 import { useLoad } from "./useLoad";
+import { waitingRows } from "./waitingRows";
 
 import "../Suppliers/Suppliers.css";
 import "./Psychology.css";
@@ -71,20 +71,9 @@ function TherapySessions() {
       && (!term || (item.clients?.name ?? "").toLowerCase().includes(term))
     );
     const byId = new Set(patients.map(item => item.id));
-    const byClient = new Map(patients.map(item => [item.client_id, item]));
-    const known = new Set((data?.patients ?? []).map(item => item.client_id));
 
     return {
-      waiting: (data?.appointments ?? []).flatMap((appointment): WaitingRow[] => {
-        const patient = byClient.get(appointment.client_id ?? "");
-        if (patient) return [{ appointment, patient }];
-
-        const isNew = appointment.is_consultation && !known.has(appointment.client_id ?? "")
-          && (!psychologist || appointment.responsible_id === psychologist)
-          && (!term || (appointment.clients?.name ?? "").toLowerCase().includes(term));
-
-        return isNew ? [{ appointment, patient: null }] : [];
-      }),
+      waiting: waitingRows(data?.appointments ?? [], data?.patients ?? [], { psychologist, search }),
       sessions: (data?.sessions ?? []).filter(item => byId.has(item.patient_id))
     };
   }, [data, filters.applied]);
