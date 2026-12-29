@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 
 import {
   Ban,
@@ -18,6 +19,7 @@ import {
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
+import { getCertificateInfo } from "../../services/certificateService";
 import { listClients } from "../../services/clientsService";
 import { listServiceProviders } from "../../services/collaboratorsService";
 import {
@@ -46,10 +48,27 @@ import "../Services/Services.css";
 
 type StatusFilter = ServiceInvoiceStatus | "todos";
 
+/** Por que a empresa não pode emitir agora ("" = certificado digital em dia) */
+async function certificateProblem(companyId: string): Promise<string> {
+  try {
+    const info = await getCertificateInfo(companyId);
+
+    if (!info) return "Falta importar o certificado digital A1 da empresa.";
+
+    const until = new Date(info.valid_until);
+    return until.getTime() < Date.now()
+      ? `O certificado digital da empresa venceu em ${until.toLocaleDateString("pt-BR")}. Importe o novo.`
+      : "";
+  } catch {
+    return "Não foi possível conferir o certificado digital da empresa. Atualize a tela.";
+  }
+}
+
 /** SERVIÇOS → Nota de serviço */
 function ServiceInvoices() {
   const { active } = useCompany();
   const company = active?.company ?? null;
+  const companyId = company?.id;
   const permissions = usePermissions("notas_servico");
 
   const [invoices, setInvoices] = useState<ServiceInvoice[]>([]);
@@ -65,6 +84,9 @@ function ServiceInvoices() {
   const [editing, setEditing] = useState<ServiceInvoice | null>(null);
   const [previewing, setPreviewing] = useState<ServiceInvoice | null>(null);
   const [emitting, setEmitting] = useState("");
+  // Sem certificado digital válido, o botão Emitir fica bloqueado (enquanto confere, também)
+  const [certificate, setCertificate] = useState<{ checked: boolean; problem: string }>({ checked: false, problem: "" });
+  const canEmit = certificate.checked && !certificate.problem;
   const [menuFor, setMenuFor] = useState("");
   // Posição da janelinha "mais opções" na tela (fica por cima, sem ser cortada pela tabela)
   const [menuPos, setMenuPos] = useState({ top: 0, right: 0 });
@@ -79,11 +101,14 @@ function ServiceInvoices() {
     try {
       setLoading(true);
       setErrorMessage("");
-      const [invoiceData, clientData, providerData] = await Promise.all([
+      setCertificate({ checked: false, problem: "" });
+      const [invoiceData, clientData, providerData, problem] = await Promise.all([
         listServiceInvoices(appliedFrom, appliedTo),
         listClients(),
-        listServiceProviders()
+        listServiceProviders(),
+        companyId ? certificateProblem(companyId) : ""
       ]);
+      setCertificate({ checked: Boolean(companyId), problem });
       setInvoices(invoiceData);
       setClients(clientData);
       setProviders(providerData);
@@ -92,7 +117,7 @@ function ServiceInvoices() {
     } finally {
       setLoading(false);
     }
-  }, [appliedFrom, appliedTo]);
+  }, [appliedFrom, appliedTo, companyId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 250);
@@ -351,6 +376,15 @@ function ServiceInvoices() {
           <FilterSearchButton pending={searchFilters.pending} />
         </form>
 
+        {certificate.problem && company && permissions.canSettle && (
+          <ul className="nfse-warnings">
+            <li>
+              Emissão bloqueada: <strong>{certificate.problem}</strong>{" "}
+              <Link to={`/configuracoes/empresas/${company.id}`}>Abrir o cadastro da empresa</Link>
+            </li>
+          </ul>
+        )}
+
         {loading && <div className="svc-state">Carregando notas...</div>}
         {!loading && errorMessage && <div className="svc-state svc-state-error">{errorMessage}</div>}
 
@@ -439,7 +473,8 @@ function ServiceInvoices() {
                                 <button
                                   type="button"
                                   className="svc-text-button is-primary"
-                                  disabled={(!isDraft && invoice.status !== "processando") || Boolean(emitting)}
+                                  title={certificate.problem || undefined}
+                                  disabled={!canEmit || (!isDraft && invoice.status !== "processando") || Boolean(emitting)}
                                   onClick={() => void handleEmit(invoice)}
                                 >
                                   <Send size={14} /> {emitting === invoice.id ? "Enviando..." : invoice.status === "processando" ? "Continuar" : "Emitir"}
