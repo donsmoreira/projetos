@@ -62,6 +62,11 @@ export interface BankTransaction {
   /** Nº do documento (boleto, nota, recibo) */
   document_number?: string | null;
 
+  /** Centro e unidade (opcionais, só em movimentações manuais) */
+  cost_center_id?: string | null;
+  profit_center_id?: string | null;
+  business_unit_id?: string | null;
+
   /** Turno do caixa em que entrou (caixa de operação) */
   cash_session_id?: string | null;
 

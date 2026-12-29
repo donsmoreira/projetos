@@ -350,6 +350,7 @@ footer .wrap { padding-block: 24px; color: var(--muted); font-size: 13px; displa
         <div class="q"><h3>✓ Agenda no banco</h3><p>Decidido: a tabela de agendamentos é do Razão.</p></div>
         <div class="q"><h3>✓ ID 1</h3><p>Decidido: é a conta master do sistema. Cuida dos planos e dos clientes, mas não vê o financeiro deles.</p></div>
         <div class="q"><h3>✓ Google Agenda</h3><p>Decidido: nos dois sentidos, com a agenda da empresa e a agenda de cada usuário (os agendamentos em que ele é o responsável).</p></div>
+        <div class="q"><h3>✓ Turno fechado</h3><p>Decidido: venda de turno já fechado não pode ser cancelada, para não mudar os totais que já foram conferidos.</p></div>
         <div class="q"><h3>✓ Nota de serviço</h3><p>Decidido: sempre em nome da empresa, direto no portal nacional. Série e número ficam no cadastro do prestador.</p></div>
         <div class="q"><h3>✓ Psicologia</h3><p>Decidido: o prontuário só é visto pelo psicólogo do paciente. Cobrança por sessão, mês ou pacote. Sem Receita Saúde por enquanto.</p></div>
         <div class="q"><h3>Onde emitir a NFS-e</h3><p>Em qual plataforma vai rodar o envio ao portal? Recomendação: manter o Supabase e fazer só o envio numa função na Vercel.</p></div>
@@ -392,7 +393,7 @@ const modules = [
     ["Aplicar os limites de empresas e usuários do plano", 0.5, "anotados no plano; aplicação na fase 2"], ["Cobrança automática dos planos", 0] ] },
   { name: "Dashboard", route: "/", items: [
     ["Total a pagar e a receber", 1], ["Saldo em contas e no caixa", 1], ["Próximos vencimentos", 1], ["Saldo por conta bancária", 1],
-    ["Limite usado nos cartões", 1], ["Quadro de avisos da semana (agenda e vencimentos)", 1], ["Contas vencidas em destaque", 0, "na Agenda já aparecem"], ["Gráficos no painel", 0, "já existem em Relatórios"] ] },
+    ["Limite usado nos cartões", 1], ["Quadro de avisos da semana (agenda e vencimentos)", 1], ["Contas vencidas em destaque, com atalho para a lista", 1], ["Saúde financeira: pizza geral, por tipo e por banco", 1] ] },
   { name: "Agenda", route: "/agenda", items: [
     ["Mês, semana, dia e lista", 1], ["Cliente (opcional), serviço, valor e responsável", 1], ["Aviso de conflito do responsável", 1],
     ["Status: agendado, confirmado, concluído, cancelado, faltou", 1], ["Concluir gera a conta a receber", 1],
@@ -411,7 +412,7 @@ const modules = [
     ["Plano de contas de receita e despesa", 1], ["Fixa ou variável", 1], ["Conta pai e subcontas em vários níveis", 1],
     ["Busca, filtro por tipo, expandir/recolher", 1], ["Bloqueios no banco (tipo, nome repetido, conta em uso)", 1],
     ["Centro de custos, centro de lucros e unidade de negócios", 1, "em contas, compras do cartão e relatórios"],
-    ["Centro e unidade nas movimentações manuais", 0] ] },
+    ["Centro e unidade nas movimentações manuais", 1, "sempre opcional"] ] },
   { name: "Gestão Bancária", route: "/bancos", items: [
     ["Cadastro de contas com saldo atual", 1], ["Banco escolhido numa lista com código", 1], ["Extrato da conta com saldo linha a linha", 1, "na Conciliação Bancária"],
     ["Lançamento manual", 0.5, "pela conciliação; falta tela livre"], ["Transferência entre contas (banco e caixa)", 1], ["Movimento Financeiro: todas as entradas e saídas, com filtros", 1],
@@ -429,7 +430,7 @@ const modules = [
     ["Crediário com primeiro vencimento e parcelas editáveis", 1], ["Cartão com máquina, bandeira e taxa", 1],
     ["Abertura, fechamento, suprimento e sangria na mesma tela", 1], ["Vendas do turno, com cancelamento", 1], ["Recibo em 80mm", 1],
     ["Escolher NFS-e ou DAV ao finalizar", 1, "a nota já vem com a forma de pagamento usada na venda"], ["Receber consultas de psicologia em aberto", 1],
-    ["Pix com QR Code", 0], ["Cancelar venda de turno já fechado", 0] ] },
+    ["Pix com QR Code", 0, "em espera"] ] },
   { name: "Notas de serviço (NFS-e)", route: "/servicos/notas", items: [
     ["Cadastro de serviços com todos os impostos", 1, "ISS, retenções, NBS, PIS/COFINS, Simples, IBS/CBS"], ["Montar a nota como rascunho", 1], ["Cálculo de ISS, retenções e líquido", 1],
     ["Forma de pagamento à vista ou a prazo, gerando Contas a Receber", 1], ["Prévia no layout do portal nacional", 1], ["Exportar o XML do rascunho", 1],
@@ -476,14 +477,14 @@ const phases = [
   { n: 1, v: "v0.3.0", title: "Celular", desc: "Funcionar bem em qualquer tamanho de tela", groups: [
     ["Telas", ["✓ Menu recolhível (gaveta no celular, só ícones no computador)", "✓ Instalar como app (PWA)", "Tabelas viram lista de cartões", "Formulários em tela cheia", "Botões e campos do tamanho certo para o dedo"]] ] },
   { n: 2, v: "v0.4 → v0.7", title: "Completar os módulos", desc: "Fechar o que ficou pela metade", groups: [
-    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "Pix com QR Code", "Cancelar venda de turno já fechado"]],
+    ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "Pix com QR Code"]],
     ["Agenda (adiantado)", ["✓ Mês, semana, dia e lista; responsável, conflito e status", "✓ Concluir gera conta a receber; concluído travado", "✓ Arrastar com cartão que balança; cor por agendamento (sugestões e RGB)", "✓ Vencimentos de contas a pagar e a receber na agenda", "✓ Google Agenda nos dois sentidos (empresa e cada usuário)", "✓ Google Agenda sincroniza sozinho a cada 10 minutos", "Publicar o app no Google (sair do modo teste)"]],
     ["Bancos · v0.4.0", ["✓ Transferência banco ↔ caixa", "✓ Tela de extrato", "✓ Importar OFX/CSV e conciliação", "✓ Open Finance (sandbox)", "Open Finance em produção", "Lançamento manual para bancos", "✓ Transferência banco ↔ banco", "✓ Movimento Financeiro", "Saldo calculado no banco de dados"]],
     ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "✓ Situação vencida", "✓ Filtros por período, status e conta gerencial", "Contas recorrentes", "Anexos (boleto, comprovante)"]],
     ["Contas gerenciais · v0.6.0", ["✓ Plano de contas de receita e despesa, com subcontas", "✓ Conta gerencial nos lançamentos (opcional)", "✓ Centro de custos, centro de lucros e unidade de negócios"]],
     ["Cartões · v0.7.0", ["✓ Limite calculado sozinho", "✓ Lançar compras à vista e parceladas", "✓ Faturas com histórico, pagamento e estorno", "✓ Previsão das próximas faturas", "✓ Antecipar fatura e extrato detalhado", "✓ Compras do cartão nos relatórios por conta gerencial", "Pagamento parcial da fatura", "Editar uma compra já lançada"]] ] },
   { n: 3, v: "v0.8.0", title: "Painel e relatórios", desc: "Ver o dinheiro de um jeito claro", groups: [
-    ["Painel", ["Contas vencidas e de hoje em destaque", "Gráficos no painel inicial"]],
+    ["Painel", ["✓ Contas vencidas em destaque", "✓ Saúde financeira com gráfico de pizza", "✓ Quadro de avisos da semana no topo"]],
     ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "✓ Fechamento de caixa por forma de pagamento", "✓ Imprimir em todos os relatórios", "Fluxo de caixa projetado", "Exportar para Excel"]] ] },
   { n: 4, v: "v0.9.0", title: "Conta, empresas e usuários", desc: "Quem usa, em qual empresa e com que permissão", groups: [
     ["Itens", ["✓ Criar conta e recuperar senha com código no e-mail (telas)", "✓ Meu perfil com telefone/WhatsApp", "✓ Multiempresa e multiusuário", "✓ ID EMPRESA, login com ID, escolha da empresa e primeiro acesso", "✓ Cadastro da empresa com busca do CNPJ na Receita", "✓ Permissões por tela", "✓ Cadastrar e editar usuário; convite por código", "✓ Registro de atividades (auditoria)", "✓ Conta master (ID 1): Painel Master com clientes, planos, telas por cliente e certificado A1", "Conta master: aplicar os limites de empresas e usuários do plano", "Convite por e-mail (depois do SMTP)", "Logo da empresa"]] ] },

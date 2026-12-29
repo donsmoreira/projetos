@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Ban, Link2, PlusCircle, Search } from "lucide-react";
 
 import Modal from "../../../components/Modal/Modal";
+import MovementDimensions from "../../../components/MovementDimensions/MovementDimensions";
 import PartialSettlement from "../../../components/PartialSettlement/PartialSettlement";
 
 import {
@@ -51,6 +52,8 @@ function ReconcileModal({
   const [selected, setSelected] = useState<ReconcileCandidate | null>(null);
   const [keepRestOpen, setKeepRestOpen] = useState(true);
   const [newDescription, setNewDescription] = useState(line.description);
+  const [centerId, setCenterId] = useState("");
+  const [businessUnitId, setBusinessUnitId] = useState("");
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -186,6 +189,15 @@ function ReconcileModal({
               <PlusCircle size={15} /> Lançar avulso (tarifa, rendimento, ajuste...)
             </div>
 
+            <MovementDimensions
+              prefix="reconcile-new"
+              isExpense={isOut}
+              centerId={centerId}
+              businessUnitId={businessUnitId}
+              onCenterChange={setCenterId}
+              onBusinessUnitChange={setBusinessUnitId}
+            />
+
             <div className="reconcile-inline">
               <input
                 type="text"
@@ -197,7 +209,7 @@ function ReconcileModal({
                 type="button"
                 className="arc-button arc-button-secondary"
                 disabled={busy}
-                onClick={() => void run(() => reconcileStatementLineAsNew(line.id, newDescription))}
+                onClick={() => void run(() => reconcileStatementLineAsNew(line.id, newDescription, { centerId, businessUnitId }))}
               >
                 Lançar e conciliar
               </button>

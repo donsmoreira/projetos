@@ -646,6 +646,10 @@
   .reconcile-inline {
     flex-direction: column;
   }
+
+  .reconcile-inline input {
+    flex: none;
+  }
 }
 
 /* CONCILIAR TODOS */

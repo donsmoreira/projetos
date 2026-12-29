@@ -9,8 +9,11 @@ import {
 } from "../../services/bankAccountsService";
 import type { MovementFilters, MovementOrigin } from "../../services/bankAccountsService";
 import { listOpenSessions } from "../../services/cashSessionService";
+import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
 import type { AccountWithBalance, BankTransaction } from "../../types/bankAccount";
+import type { BusinessDimension } from "../../types/businessDimension";
 
+import EntryDimensions from "../../components/EntryDimensions/EntryDimensions";
 import CurrencyInput from "../../components/CurrencyInput/CurrencyInput";
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
@@ -88,6 +91,8 @@ function FinancialMovements() {
   // Fornecedor/cliente e conta gerencial de cada pagamento/recebimento
   const [origins, setOrigins] = useState<Map<string, MovementOrigin>>(new Map());
 
+  const [dimensions, setDimensions] = useState<BusinessDimension[]>([]);
+
   const [draft, setDraft] = useState<DraftFilters>(defaultFilters);
   const [applied, setApplied] = useState<DraftFilters>(defaultFilters);
 
@@ -142,6 +147,25 @@ function FinancialMovements() {
     const timer = window.setTimeout(() => void load(defaultFilters()), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+
+  // Nomes dos centros e unidades das movimentações manuais
+  useEffect(() => {
+    let mounted = true;
+
+    listAllBusinessDimensions()
+      .then(rows => {
+        if (mounted) {
+          setDimensions(rows);
+        }
+      })
+      .catch(() => {
+        // Sem os nomes a lista continua funcionando
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const accountById = useMemo(
     () => new Map(accounts.map(account => [account.id, account])),
@@ -453,7 +477,13 @@ function FinancialMovements() {
                           >
                             {row.value < 0 ? `− ${formatCurrency(-row.value)}` : `+ ${formatCurrency(row.value)}`}
                           </td>
-                          <td>{origin?.category || "—"}</td>
+                          <td>
+                            {origin?.category || "—"}
+                            <EntryDimensions
+                              dimensions={dimensions}
+                              ids={[row.cost_center_id, row.profit_center_id, row.business_unit_id]}
+                            />
+                          </td>
                           <td>
                             {account?.account_type === "caixa" ? account.name : formatAccountLabel(account)}
                             {account?.account_type === "caixa" && <span className="movement-tag">caixa</span>}

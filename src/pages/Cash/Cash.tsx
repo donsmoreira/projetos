@@ -17,6 +17,7 @@ import {
 
 import { Link } from "react-router-dom";
 
+import EntryDimensions from "../../components/EntryDimensions/EntryDimensions";
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
 import Modal from "../../components/Modal/Modal";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
@@ -33,6 +34,7 @@ import {
   reopenCashSession
 } from "../../services/cashSessionService";
 import { printSessionClosing } from "../../services/cashClosingService";
+import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
 import { listCashSales } from "../../services/cashSalesService";
 import { listCompanyMembers } from "../../services/companyService";
 
@@ -40,6 +42,7 @@ import type {
   AccountWithBalance,
   BankTransaction
 } from "../../types/bankAccount";
+import type { BusinessDimension } from "../../types/businessDimension";
 import type { CashSale } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 
@@ -136,6 +139,9 @@ function Cash() {
 
   const [transactions, setTransactions] =
     useState<BankTransaction[]>([]);
+
+  const [dimensions, setDimensions] =
+    useState<BusinessDimension[]>([]);
 
   const [startDate, setStartDate] =
     useState(getMonthStart());
@@ -280,6 +286,25 @@ function Cash() {
       active = false;
     };
   }, [selectedId, salesStart, salesEnd]);
+
+  // Nomes dos centros e unidades das movimentações manuais
+  useEffect(() => {
+    let mounted = true;
+
+    listAllBusinessDimensions()
+      .then(rows => {
+        if (mounted) {
+          setDimensions(rows);
+        }
+      })
+      .catch(() => {
+        // Sem os nomes a lista continua funcionando
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Nomes de quem abriu/fechou (usuários da empresa)
   useEffect(() => {
@@ -548,7 +573,13 @@ function Cash() {
                           {flow.rows.map(row => (
                             <tr key={row.id}>
                               <td>{formatDate(row.transaction_date)}</td>
-                              <td className="cash-table-description">{row.description}</td>
+                              <td className="cash-table-description">
+                                {row.description}
+                                <EntryDimensions
+                                  dimensions={dimensions}
+                                  ids={[row.cost_center_id, row.profit_center_id, row.business_unit_id]}
+                                />
+                              </td>
                               <td>
                                 <span className={`cash-origin cash-origin-${row.transaction_type}`}>
                                   {row.transaction_type === "manual"

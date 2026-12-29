@@ -96,11 +96,15 @@ export async function reconcileStatementLine(
 /** Cria um lançamento avulso a partir da linha (ex.: tarifa). */
 export async function reconcileStatementLineAsNew(
   lineId: string,
-  description: string
+  description: string,
+  dimensions: { centerId?: string; businessUnitId?: string } = {}
 ): Promise<void> {
   const { error } = await supabase.rpc("reconcile_statement_line_new", {
     p_line_id: lineId,
-    p_description: description.trim() || null
+    p_description: description.trim() || null,
+    // Opcionais: centro de custos (saída) ou de lucros (entrada) e unidade
+    ...(dimensions.centerId ? { p_center_id: dimensions.centerId } : {}),
+    ...(dimensions.businessUnitId ? { p_business_unit_id: dimensions.businessUnitId } : {})
   });
 
   if (error) {

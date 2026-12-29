@@ -205,6 +205,10 @@ export async function createBankTransaction(
     date: string;
     description: string;
     value: number;
+    /** Opcional: centro de custos (saída) ou de lucros (entrada) */
+    centerId?: string;
+    /** Opcional */
+    businessUnitId?: string;
   }
 ): Promise<BankTransaction> {
   const user = await getAuthenticatedUser();
@@ -219,7 +223,11 @@ export async function createBankTransaction(
       value: transaction.value,
       transaction_type: "manual",
       reference_type: null,
-      reference_id: null
+      reference_id: null,
+      ...(transaction.centerId
+        ? { [transaction.value < 0 ? "cost_center_id" : "profit_center_id"]: transaction.centerId }
+        : {}),
+      ...(transaction.businessUnitId ? { business_unit_id: transaction.businessUnitId } : {})
     })
     .select()
     .single();

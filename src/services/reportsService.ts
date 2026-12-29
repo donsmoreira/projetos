@@ -53,6 +53,9 @@ type BankTransactionRow = {
   transaction_type: string;
   reference_type: string | null;
   reference_id: string | null;
+  cost_center_id: string | null;
+  profit_center_id: string | null;
+  business_unit_id: string | null;
   bank_accounts: Relation<BankAccountRow>;
   payables: Relation<EntryRow>;
   receivables: Relation<EntryRow>;
@@ -143,9 +146,10 @@ function normalizeTransaction(
     managementAccountName:
       managementAccount?.name ??
       (entry?.category?.trim() ? `${entry.category.trim()} (categoria antiga)` : null),
-    costCenterId: payable?.cost_center_id ?? null,
-    profitCenterId: receivable?.profit_center_id ?? null,
-    businessUnitId: entry?.business_unit_id ?? null,
+    // Movimentação manual guarda o centro e a unidade nela mesma
+    costCenterId: payable?.cost_center_id ?? transaction.cost_center_id ?? null,
+    profitCenterId: receivable?.profit_center_id ?? transaction.profit_center_id ?? null,
+    businessUnitId: entry?.business_unit_id ?? transaction.business_unit_id ?? null,
     counterpartyKey:
       supplier ? `fornecedor:${supplier.id}` : client ? `cliente:${client.id}` : null,
     counterpartyName:
@@ -363,6 +367,9 @@ export async function getFinancialReport(
       transaction_type,
       reference_type,
       reference_id,
+      cost_center_id,
+      profit_center_id,
+      business_unit_id,
       bank_accounts (
         id,
         name,

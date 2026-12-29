@@ -9,6 +9,7 @@ import {
 import type { AccountWithBalance } from "../../../types/bankAccount";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
+import MovementDimensions from "../../../components/MovementDimensions/MovementDimensions";
 import { formatAccountLabel } from "../../../utils/bank";
 import { formatCurrency } from "../../../utils/currency";
 
@@ -55,6 +56,13 @@ function CashMovementForm({
     useState(0);
 
   const [description, setDescription] =
+    useState("");
+
+  // Opcionais, só em entrada e saída avulsas
+  const [centerId, setCenterId] =
+    useState("");
+
+  const [businessUnitId, setBusinessUnitId] =
     useState("");
 
   const [submitting, setSubmitting] =
@@ -127,7 +135,9 @@ function CashMovementForm({
           bankAccountId: cash.id,
           date,
           description: description.trim(),
-          value: kind === "saida" ? -value : value
+          value: kind === "saida" ? -value : value,
+          centerId,
+          businessUnitId
         });
       }
 
@@ -266,6 +276,17 @@ function CashMovementForm({
           maxLength={140}
         />
       </div>
+
+      {kind !== "transferencia" && (
+        <MovementDimensions
+          prefix="cash-movement"
+          isExpense={kind === "saida"}
+          centerId={centerId}
+          businessUnitId={businessUnitId}
+          onCenterChange={setCenterId}
+          onBusinessUnitChange={setBusinessUnitId}
+        />
+      )}
 
       <small className={balanceAfter < 0 ? "account-balance-hint account-balance-hint-danger" : "account-balance-hint"}>
         Saldo do caixa: {formatCurrency(cash.balance)} → depois: {formatCurrency(balanceAfter)}
