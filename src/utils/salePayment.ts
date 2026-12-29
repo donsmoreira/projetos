@@ -12,14 +12,13 @@ export const METHOD_LABELS: Record<SalePaymentMethod, string> = {
 };
 
 /** Formas de receber um crediário, na ordem dos relatórios */
-export const RECEIPT_METHODS: ReceiptMethod[] = ["dinheiro", "pix", "debito", "credito"];
+export const RECEIPT_METHODS: ReceiptMethod[] = ["dinheiro", "pix", "debito"];
 
 /** Nome da forma nos fechamentos e relatórios, para não confundir com venda */
 export const RECEIPT_LABELS: Record<ReceiptMethod, string> = {
   dinheiro: "Rec. crediário dinheiro",
   pix: "Rec. crediário Pix",
-  debito: "Rec. crediário débito",
-  credito: "Rec. crediário crédito"
+  debito: "Rec. crediário débito"
 };
 
 export const toCents = (value: number) => Math.round(value * 100);

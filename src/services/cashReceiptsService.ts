@@ -80,8 +80,7 @@ export async function createCashReceipt(requestId: string, receipt: CashReceiptD
     p_received: receipt.received,
     p_bank_account_id: receipt.bankAccountId,
     p_card_machine_id: receipt.cardMachineId,
-    p_card_brand: receipt.cardBrand,
-    p_installments: receipt.installments
+    p_card_brand: receipt.cardBrand
   });
 
   if (error) {

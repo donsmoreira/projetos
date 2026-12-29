@@ -24,7 +24,7 @@ type PaymentFieldsProps = {
   machines: CardMachine[];
   /** Formas que já estão na venda e só podem aparecer uma vez */
   usedTabs: PaymentTab[];
-  /** Recebimento de crediário: sem a forma Crediário e só com maquininha cadastrada */
+  /** Recebimento de crediário: só dinheiro, Pix e débito, e com maquininha cadastrada */
   isReceipt?: boolean;
   onChange: (changes: Partial<PaymentDraft>) => void;
 };
@@ -80,7 +80,7 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, isRecei
             onClick={() => onChange({ tab: option.value })}
           >
             {option.icon}
-            {option.label}
+            {isReceipt && option.value === "cartao" ? "Débito" : option.label}
           </button>
         ))}
       </div>
@@ -124,7 +124,7 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, isRecei
 
       {tab === "cartao" && (
         <>
-          <div className="pos-card-kind" role="group" aria-label="Tipo do cartão">
+          {!isReceipt && <div className="pos-card-kind" role="group" aria-label="Tipo do cartão">
             {(["debito", "credito"] as const).map(kind => (
               <button
                 key={kind}
@@ -136,13 +136,13 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, isRecei
                 {kind === "debito" ? "Débito" : "Crédito"}
               </button>
             ))}
-          </div>
+          </div>}
 
           <div className="pos-field">
             <span>Bandeira</span>
             <BrandSelect value={draft.brand} onChange={brand => onChange({ brand })} />
             {machines.length === 0 && <small>{isReceipt
-              ? "Cadastre a maquininha em Gestão Bancária para receber no cartão."
+              ? "Cadastre a maquininha em Gestão Bancária para receber no débito."
               : "Sem máquina cadastrada: a venda entra pelo valor cheio."}</small>}
             {machines.length === 1 && machineHint}
           </div>
@@ -166,9 +166,9 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, isRecei
 
           {draft.cardKind === "credito" && (
             <div className="pos-field">
-              <label htmlFor={`${prefix}-credit-count`}>Parcelas</label>
+              <label htmlFor="pos-credit-count">Parcelas</label>
               <select
-                id={`${prefix}-credit-count`}
+                id="pos-credit-count"
                 value={draft.creditCount}
                 onChange={event => onChange({ creditCount: Number(event.target.value) })}
               >

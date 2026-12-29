@@ -25,8 +25,10 @@ type ReceiveCreditFormProps = {
 
 /** Receber crediário: a forma de pagamento das contas marcadas, igual à da venda. */
 function ReceiveCreditForm({ cash, entries, bankAccounts, machines, onSaved }: ReceiveCreditFormProps) {
-  const [draft, setDraft] = useState<PaymentDraft>(() =>
-    emptyDraft(bankAccounts.length === 1 ? bankAccounts[0].id : ""));
+  const [draft, setDraft] = useState<PaymentDraft>(() => ({
+    ...emptyDraft(bankAccounts.length === 1 ? bankAccounts[0].id : ""),
+    cardKind: "debito"
+  }));
   const [keepRestOpen, setKeepRestOpen] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -50,7 +52,7 @@ function ReceiveCreditForm({ cash, entries, bankAccounts, machines, onSaved }: R
     }
 
     if (draft.tab === "cartao" && machines.length === 0) {
-      return "Cadastre a maquininha em Gestão Bancária para receber no cartão.";
+      return "Cadastre a maquininha em Gestão Bancária para receber no débito.";
     }
 
     return validateDraft(draft, cents, machines, true);
@@ -81,8 +83,7 @@ function ReceiveCreditForm({ cash, entries, bankAccounts, machines, onSaved }: R
       received: payment.received,
       bankAccountId: payment.bankAccountId,
       cardMachineId: payment.cardMachineId,
-      cardBrand: payment.cardBrand,
-      installments: payment.installments
+      cardBrand: payment.cardBrand
     };
     const payload = JSON.stringify(data);
 

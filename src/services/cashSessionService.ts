@@ -266,7 +266,7 @@ export async function listCashClosings(filters: {
 
   const receiptCents = new Map(sessions.map(session => [
     session.id,
-    { dinheiro: 0, pix: 0, debito: 0, credito: 0 } satisfies Record<ReceiptMethod, number>
+    { dinheiro: 0, pix: 0, debito: 0 } satisfies Record<ReceiptMethod, number>
   ]));
 
   for (const receipt of receipts) {

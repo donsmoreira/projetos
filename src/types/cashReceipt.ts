@@ -1,7 +1,7 @@
 import type { SalePaymentMethod } from "./cashSale";
 
-/** Formas de receber um crediário (não se paga crediário com crediário) */
-export type ReceiptMethod = Exclude<SalePaymentMethod, "crediario">;
+/** Formas de receber um crediário: dívida não se paga com outra dívida (crédito ou crediário) */
+export type ReceiptMethod = Exclude<SalePaymentMethod, "credito" | "crediario">;
 
 /** Recebimento de crediário feito no Caixa: uma ou várias contas do mesmo cliente */
 export interface CashReceipt {
@@ -36,5 +36,4 @@ export interface CashReceiptData {
   bankAccountId: string | null;
   cardMachineId: string | null;
   cardBrand: string | null;
-  installments: number;
 }
