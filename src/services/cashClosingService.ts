@@ -3,6 +3,7 @@ import { printCashClosing } from "../utils/cashClosingReport";
 import type { PrintFormat } from "../utils/printPage";
 
 import { listAccountsWithBalance } from "./bankAccountsService";
+import { listCashReceipts } from "./cashReceiptsService";
 import { listCashSales } from "./cashSalesService";
 import { getCashSession, listSessionTransactions } from "./cashSessionService";
 import { listCompanyMembers } from "./companyService";
@@ -29,9 +30,10 @@ export async function printSessionClosing(
   format: PrintFormat,
   draft?: ClosingDraft
 ): Promise<void> {
-  const [saved, sales, transactions, members, accounts] = await Promise.all([
+  const [saved, sales, receipts, transactions, members, accounts] = await Promise.all([
     getCashSession(sessionId),
     listCashSales({ cashAccountId: cash.id, sessionId }),
+    listCashReceipts({ cashAccountId: cash.id, sessionId }),
     listSessionTransactions(cash.id, sessionId),
     // Sem os nomes de quem abriu e fechou, o fechamento sai do mesmo jeito
     listCompanyMembers(company.id).catch(() => []),
@@ -73,6 +75,7 @@ export async function printSessionClosing(
     openedBy: userName(session.opened_by),
     closedBy: userName(session.closed_by),
     sales,
+    receipts,
     transactions
   }, format);
 }

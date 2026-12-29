@@ -4,6 +4,8 @@ import {
   useState
 } from "react";
 
+import type { ReactNode } from "react";
+
 import {
   deleteReceivable,
   listReceivables,
@@ -57,8 +59,8 @@ import { appAlert, appConfirm } from "../../components/Dialog/dialog";
 import { documentDigits, formatDocument } from "../../utils/document";
 
 type ReceivablesProps = {
-  /** Aberta por cima do Caixa: começa nas contas em aberto e recebe neste caixa */
-  cashAccountId?: string;
+  /** Aberta por cima do Caixa: começa nas contas em aberto e a baixa é esta janela */
+  renderCashReceipt?: (entries: BatchEntry[], onClose: () => void, onSaved: () => Promise<void>) => ReactNode;
   /** Depois de receber, estornar etc. (o Caixa atualiza o saldo) */
   onChanged?: () => Promise<void> | void;
 };
@@ -67,8 +69,8 @@ type ReceivablesProps = {
 function isCardReceivable(receivable: Receivable) {
   const method = receivable.cash_sale_payments?.method;
 
-  return method === "debito" || method === "credito"
-    || /^Forma de pagamento: Cartão/.test(receivable.notes ?? "");
+  return Boolean(receivable.card_receipt_id) || method === "debito" || method === "credito"
+    || /^Forma de pagamento: Cartão|Maquininha: /.test(receivable.notes ?? "");
 }
 
 /** Texto da busca: nome e CPF/CNPJ, com e sem pontuação */
@@ -82,14 +84,15 @@ function clientSearchText(receivable: Receivable) {
   ].join(" ");
 }
 
-function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
+function Receivables({ renderCashReceipt, onChanged }: ReceivablesProps) {
+  const isCash = Boolean(renderCashReceipt);
   const permissions = usePermissions("contas_receber");
 
   const [receivables, setReceivables] =
     useState<Receivable[]>([]);
 
   const [filters, setFilters] =
-    useState<EntryFiltersState>(() => cashAccountId
+    useState<EntryFiltersState>(() => isCash
       ? { ...EMPTY_ENTRY_FILTERS, situation: "aberto" }
       : getInitialEntryFilters());
 
@@ -167,7 +170,7 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
       const data =
         await listReceivables();
 
-      setReceivables(cashAccountId ? data.filter(item => !isCardReceivable(item)) : data);
+      setReceivables(isCash ? data.filter(item => !isCardReceivable(item)) : data);
 
       // Mantém marcadas só as que continuam pendentes
       const pendingIds = new Set(
@@ -253,7 +256,7 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
 
   function handleToggleSelect(receivable: Receivable) {
     if (
-      cashAccountId && !selectedIds.has(receivable.id) &&
+      isCash && !selectedIds.has(receivable.id) &&
       selectedReceivables.some(item => item.client_id !== receivable.client_id)
     ) {
       void warnOneClient();
@@ -278,7 +281,7 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
     const visiblePending = pending.map(receivable => receivable.id);
 
     if (
-      cashAccountId && checked &&
+      isCash && checked &&
       new Set([...selectedReceivables, ...pending].map(receivable => receivable.client_id)).size > 1
     ) {
       void warnOneClient();
@@ -293,7 +296,7 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
   }
 
   function handleOpenBatch() {
-    if (selectedReceivables.length === 1) {
+    if (!isCash && selectedReceivables.length === 1) {
       handleOpenReceipt(selectedReceivables[0]);
       return;
     }
@@ -373,6 +376,13 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
   function handleOpenReceipt(
     receivable: Receivable
   ) {
+    // No Caixa, o botão da linha recebe só ela, na mesma janela das marcadas
+    if (isCash) {
+      setSelectedIds(new Set([receivable.id]));
+      setIsBatchOpen(true);
+      return;
+    }
+
     setSelectedReceivable(receivable);
     setIsReceiptModalOpen(true);
   }
@@ -467,7 +477,7 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
 
   return (
     <div className="receivables-page">
-      {!cashAccountId && <section className="receivables-header">
+      {!isCash && <section className="receivables-header">
         <div>
           <h2>Contas a Receber</h2>
 
@@ -554,11 +564,13 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
         )}
       </section>
 
-      {isBatchOpen && selectedEntries.length > 1 && (
+      {isBatchOpen && selectedEntries.length > 0 &&
+        renderCashReceipt?.(selectedEntries, () => setIsBatchOpen(false), handleBatchSaved)}
+
+      {!isCash && isBatchOpen && selectedEntries.length > 1 && (
         <BatchSettleModal
           kind="receber"
           entries={selectedEntries}
-          initialAccountId={cashAccountId}
           onClose={() => setIsBatchOpen(false)}
           onSubmit={data => receiveReceivablesBatch(selectedEntries.map(entry => entry.id), data)}
           onSaved={handleBatchSaved}
@@ -591,7 +603,6 @@ function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
 
       <ReceiptModal
         open={isReceiptModalOpen}
-        initialAccountId={cashAccountId}
         receivable={selectedReceivable}
         onClose={
           handleCloseReceiptModal

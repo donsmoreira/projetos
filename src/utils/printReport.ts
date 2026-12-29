@@ -30,6 +30,7 @@ const REPORT_STYLE = `
     --chart-surface: #ffffff; --chart-cursor: transparent; --text: #000000;
   }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  th.value { white-space: normal; }
   td { overflow-wrap: break-word; }
   td.long { overflow-wrap: anywhere; }
   tfoot { display: table-row-group; }

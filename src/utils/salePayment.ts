@@ -1,3 +1,4 @@
+import type { ReceiptMethod } from "../types/cashReceipt";
 import type { CashSale, CashSaleItem, SalePaymentMethod } from "../types/cashSale";
 
 import { formatCurrency } from "./currency";
@@ -8,6 +9,17 @@ export const METHOD_LABELS: Record<SalePaymentMethod, string> = {
   debito: "Cartão de débito",
   credito: "Cartão de crédito",
   crediario: "Crediário"
+};
+
+/** Formas de receber um crediário, na ordem dos relatórios */
+export const RECEIPT_METHODS: ReceiptMethod[] = ["dinheiro", "pix", "debito", "credito"];
+
+/** Nome da forma nos fechamentos e relatórios, para não confundir com venda */
+export const RECEIPT_LABELS: Record<ReceiptMethod, string> = {
+  dinheiro: "Rec. crediário dinheiro",
+  pix: "Rec. crediário Pix",
+  debito: "Rec. crediário débito",
+  credito: "Rec. crediário crédito"
 };
 
 export const toCents = (value: number) => Math.round(value * 100);

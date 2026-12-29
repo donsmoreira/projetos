@@ -35,8 +35,6 @@ import type {
 
 type ReceiptFormProps = {
   receivable: Receivable;
-  /** Conta ou caixa que já vem escolhido */
-  initialAccountId?: string;
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
 };
@@ -61,7 +59,6 @@ function getReceivableTotal(
 
 function ReceiptForm({
   receivable,
-  initialAccountId = "",
   onCancel,
   onSaved
 }: ReceiptFormProps) {
@@ -75,7 +72,7 @@ function ReceiptForm({
 
   const [formData, setFormData] =
     useState<ReceivableReceiptData>({
-      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? initialAccountId,
+      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? "",
       receiptDate: getToday(),
       receivedValue: receivableTotal,
       receiptNotes: "",
@@ -123,7 +120,7 @@ function ReceiptForm({
   if (formFor !== receivable.id) {
     setFormFor(receivable.id);
     setFormData({
-      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? initialAccountId,
+      bankAccountId: receivable.cash_sale_payments?.bank_account_id ?? "",
       receiptDate: getToday(),
       receivedValue: receivableTotal,
       receiptNotes: "",

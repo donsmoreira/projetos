@@ -10,8 +10,6 @@ import ReceiptForm from "./ReceiptForm";
 type ReceiptModalProps = {
   open: boolean;
   receivable: Receivable | null;
-  /** Conta ou caixa que já vem escolhido */
-  initialAccountId?: string;
   onClose: () => void;
   onSaved: () => Promise<void> | void;
 };
@@ -19,7 +17,6 @@ type ReceiptModalProps = {
 function ReceiptModal({
   open,
   receivable,
-  initialAccountId,
   onClose,
   onSaved
 }: ReceiptModalProps) {
@@ -100,7 +97,6 @@ function ReceiptModal({
         <div className="receipt-modal-body">
           <ReceiptForm
             receivable={receivable}
-            initialAccountId={initialAccountId}
             onCancel={onClose}
             onSaved={onSaved}
           />

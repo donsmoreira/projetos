@@ -646,6 +646,59 @@
   font-size: 18px;
 }
 
+/* Receber crediário: contas marcadas e forma de pagamento */
+.pos-receive {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pos-receive ul {
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+
+  overflow-y: auto;
+
+  list-style: none;
+}
+
+.pos-receive li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  padding: 8px 0;
+
+  border-bottom: 1px solid var(--border);
+
+  color: var(--text);
+  font-size: 13px;
+}
+
+.pos-receive li small {
+  display: block;
+
+  color: var(--text-light);
+  font-size: 11px;
+}
+
+.pos-receive li strong {
+  white-space: nowrap;
+}
+
+.pos-receive .pos-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pos-turn-title {
+  margin: 18px 0 8px;
+
+  color: var(--text);
+  font-size: 15px;
+}
+
 /* Depois da venda: NFS-e ou DAV */
 .pos-document {
   display: grid;

@@ -223,8 +223,8 @@ function ReceivableTable({
                       </button>
 )}</>
 
-                      {/* Conta de venda do Caixa: muda só cancelando a venda */}
-                      <>{onEdit && !receivable.sale_id && (
+                      {/* Conta de venda ou de recebimento no cartão: muda só cancelando a venda ou estornando */}
+                      <>{onEdit && !receivable.sale_id && !receivable.card_receipt_id && (
 <button
                         type="button"
                         className="receivables-action-button"
@@ -238,7 +238,7 @@ function ReceivableTable({
                       </button>
 )}</>
 
-                      <>{onDelete && !receivable.sale_id && (
+                      <>{onDelete && !receivable.sale_id && !receivable.card_receipt_id && (
 <button
                         type="button"
                         className="receivables-action-button receivables-action-danger"

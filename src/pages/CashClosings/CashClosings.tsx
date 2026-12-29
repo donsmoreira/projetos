@@ -8,7 +8,7 @@ import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCashClosings } from "../../services/cashSessionService";
 import { formatCurrency } from "../../utils/currency";
 import type { ReportDocument } from "../../utils/printReport";
-import { METHOD_LABELS, toCents } from "../../utils/salePayment";
+import { METHOD_LABELS, RECEIPT_LABELS, RECEIPT_METHODS, toCents } from "../../utils/salePayment";
 
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { SalePaymentMethod } from "../../types/cashSale";
@@ -117,7 +117,9 @@ function CashClosings() {
 
     return {
       methods: METHODS.map(method => ({ method, value: sum(row => row.methods[method]) })),
-      total: sum(row => row.total)
+      total: sum(row => row.total),
+      receipts: RECEIPT_METHODS.map(method => ({ method, value: sum(row => row.receipts[method]) })),
+      receiptsTotal: sum(row => row.receiptsTotal)
     };
   }, [rows]);
 
@@ -138,17 +140,24 @@ function CashClosings() {
       columns: [
         { label: "Data" },
         ...METHODS.map(method => ({ label: METHOD_LABELS[method], isNumber: true })),
-        { label: "Total", isNumber: true }
+        { label: "Total vendas", isNumber: true },
+        ...RECEIPT_METHODS.map(method => ({ label: RECEIPT_LABELS[method], isNumber: true })),
+        { label: "Total rec. crediário", isNumber: true }
       ],
+      landscape: true,
       rows: rows.map(row => [
         [`${formatDay(row.closedAt)} ${formatTime(row.closedAt)}`, row.cashName],
         ...METHODS.map(method => formatCurrency(row.methods[method])),
-        formatCurrency(row.total)
+        formatCurrency(row.total),
+        ...RECEIPT_METHODS.map(method => formatCurrency(row.receipts[method])),
+        formatCurrency(row.receiptsTotal)
       ]),
       footer: [
         "Total do período",
         ...totals.methods.map(item => formatCurrency(item.value)),
-        formatCurrency(totals.total)
+        formatCurrency(totals.total),
+        ...totals.receipts.map(item => formatCurrency(item.value)),
+        formatCurrency(totals.receiptsTotal)
       ]
     };
   }
@@ -158,7 +167,7 @@ function CashClosings() {
       <section className="breaks-header">
         <div>
           <h2>Fechamento de caixa</h2>
-          <p>Vendas de cada fechamento por forma de pagamento. Vendas canceladas e caixas ainda abertos não entram.</p>
+          <p>Vendas e recebimentos de crediário de cada fechamento, por forma. Cancelados, estornados e caixas ainda abertos não entram.</p>
         </div>
 
         <ReportButtons getReport={getReport} disabled={!company || !rows?.length || Boolean(errorMessage)} />
@@ -204,12 +213,20 @@ function CashClosings() {
         <div className="breaks-state">Nenhum caixa foi fechado neste período.</div>
       ) : (
         <div className="breaks-table-wrapper">
-          <table className="breaks-table">
+          <table className="breaks-table breaks-table-wide">
             <thead>
               <tr>
-                <th>Data</th>
-                {METHODS.map(method => (
-                  <th key={method} className="is-number">{METHOD_LABELS[method]}</th>
+                <th rowSpan={2}>Data</th>
+                <th colSpan={METHODS.length + 1} className="breaks-group">Vendas</th>
+                <th colSpan={RECEIPT_METHODS.length + 1} className="breaks-group">Recebimento de crediário</th>
+              </tr>
+              <tr>
+                {METHODS.map((method, index) => (
+                  <th key={method} className={`is-number${index === 0 ? " breaks-group" : ""}`}>{METHOD_LABELS[method]}</th>
+                ))}
+                <th className="is-number">Total</th>
+                {RECEIPT_METHODS.map((method, index) => (
+                  <th key={method} className={`is-number${index === 0 ? " breaks-group" : ""}`}>{METHOD_LABELS[method]}</th>
                 ))}
                 <th className="is-number">Total</th>
               </tr>
@@ -226,6 +243,10 @@ function CashClosings() {
                     <td key={method} className="is-number">{formatCurrency(row.methods[method])}</td>
                   ))}
                   <td className="is-number"><strong>{formatCurrency(row.total)}</strong></td>
+                  {RECEIPT_METHODS.map(method => (
+                    <td key={method} className="is-number">{formatCurrency(row.receipts[method])}</td>
+                  ))}
+                  <td className="is-number"><strong>{formatCurrency(row.receiptsTotal)}</strong></td>
                 </tr>
               ))}
             </tbody>
@@ -237,6 +258,10 @@ function CashClosings() {
                   <td key={item.method} className="is-number">{formatCurrency(item.value)}</td>
                 ))}
                 <td className="is-number">{formatCurrency(totals.total)}</td>
+                {totals.receipts.map(item => (
+                  <td key={item.method} className="is-number">{formatCurrency(item.value)}</td>
+                ))}
+                <td className="is-number">{formatCurrency(totals.receiptsTotal)}</td>
               </tr>
             </tfoot>
           </table>

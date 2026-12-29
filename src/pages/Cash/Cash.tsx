@@ -35,6 +35,7 @@ import {
 } from "../../services/cashSessionService";
 import { printSessionClosing } from "../../services/cashClosingService";
 import { listAllBusinessDimensions } from "../../services/businessDimensionsService";
+import { listCashReceipts } from "../../services/cashReceiptsService";
 import { listCashSales } from "../../services/cashSalesService";
 import { listCompanyMembers } from "../../services/companyService";
 
@@ -43,6 +44,7 @@ import type {
   BankTransaction
 } from "../../types/bankAccount";
 import type { BusinessDimension } from "../../types/businessDimension";
+import type { CashReceipt } from "../../types/cashReceipt";
 import type { CashSale } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 
@@ -53,6 +55,7 @@ import {
 } from "../../utils/cashFlow";
 
 import PrintClosingForm from "./components/PrintClosingForm";
+import ReceiptsTable from "../CashPos/components/ReceiptsTable";
 import SalesTable from "../CashPos/components/SalesTable";
 import { printSaleReceipt } from "../../utils/saleReceipt";
 
@@ -136,6 +139,8 @@ function Cash() {
 
   const [sales, setSales] =
     useState<CashSale[]>([]);
+  const [receipts, setReceipts] =
+    useState<CashReceipt[]>([]);
 
   const [transactions, setTransactions] =
     useState<BankTransaction[]>([]);
@@ -270,10 +275,13 @@ function Cash() {
       return;
     }
 
-    listCashSales({ cashAccountId: selectedId, startDate: salesStart, endDate: salesEnd })
-      .then(rows => {
+    const filters = { cashAccountId: selectedId, startDate: salesStart, endDate: salesEnd };
+
+    Promise.all([listCashSales(filters), listCashReceipts(filters)])
+      .then(([saleRows, receiptRows]) => {
         if (active) {
-          setSales(rows);
+          setSales(saleRows);
+          setReceipts(receiptRows);
         }
       })
       .catch(error => {
@@ -350,6 +358,7 @@ function Cash() {
   const lastSession = sessions[0];
   // Ao trocar de caixa, não mostra as vendas do anterior
   const visibleSales = sales.filter(sale => sale.cash_account_id === selectedId);
+  const visibleReceipts = receipts.filter(receipt => receipt.cash_account_id === selectedId);
 
   function userName(id: string | null) {
     return (id && userNames.get(id)) || "—";
@@ -652,6 +661,19 @@ function Cash() {
                   onPrint={sale => active && printSaleReceipt(sale, active.company)}
                 />
               )}
+            </section>
+          )}
+
+          {selectedCash && selectedCash.cash_role === "operacao" && visibleReceipts.length > 0 && (
+            <section className="cash-flow">
+              <header className="cash-flow-header">
+                <div>
+                  <h3>Recebimentos de crediário · {selectedCash.name}</h3>
+                  <p>Contas de clientes recebidas neste caixa no período buscado. Para estornar, use Contas a Receber.</p>
+                </div>
+              </header>
+
+              <ReceiptsTable receipts={visibleReceipts} />
             </section>
           )}
 

@@ -163,6 +163,20 @@
   text-transform: uppercase;
 }
 
+/* Muitas colunas: o título quebra em duas linhas para caber */
+.breaks-table-wide th {
+  white-space: normal;
+}
+
+.breaks-table-wide th,
+.breaks-table-wide td {
+  padding-inline: 8px;
+}
+
+.breaks-table th.breaks-group {
+  border-left: 1px solid var(--border);
+}
+
 .breaks-table tbody tr:last-child td {
   border-bottom: none;
 }

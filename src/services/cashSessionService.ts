@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
 import type { BankTransaction } from "../types/bankAccount";
+import type { ReceiptMethod } from "../types/cashReceipt";
 import type { SalePaymentMethod } from "../types/cashSale";
 import type { CashBreak, CashClosingRow, CashSession } from "../types/cashSession";
 
@@ -192,7 +193,7 @@ async function fetchAll<T>(
   }
 }
 
-/** Fechamentos do período (pela data em que o caixa foi fechado), com as vendas por forma de pagamento. */
+/** Fechamentos do período (pela data em que o caixa foi fechado), com as vendas e os recebimentos de crediário por forma. */
 export async function listCashClosings(filters: {
   startDate: string;
   endDate: string;
@@ -202,7 +203,7 @@ export async function listCashClosings(filters: {
   const start = `${filters.startDate}T00:00:00-03:00`;
   const end = `${filters.endDate}T23:59:59.999-03:00`;
 
-  const [sessions, payments] = await Promise.all([
+  const [sessions, payments, receipts] = await Promise.all([
     fetchAll<{ id: string; closed_at: string; cash: { name: string } | null }>((from, to) => {
       let query = supabase
         .from("cash_sessions")
@@ -231,6 +232,21 @@ export async function listCashClosings(filters: {
       }
 
       return query.order("id").range(from, to);
+    }),
+    fetchAll<{ method: ReceiptMethod; amount: number | string; cash_session_id: string }>((from, to) => {
+      let query = supabase
+        .from("cash_receipts")
+        .select("method, amount, cash_session_id, session:cash_sessions!inner (id)")
+        .eq("status", "ativo")
+        .eq("session.status", "fechado")
+        .gte("session.closed_at", start)
+        .lte("session.closed_at", end);
+
+      if (filters.cashAccountId) {
+        query = query.eq("cash_account_id", filters.cashAccountId);
+      }
+
+      return query.order("id").range(from, to);
     })
   ]);
 
@@ -248,9 +264,28 @@ export async function listCashClosings(filters: {
     }
   }
 
+  const receiptCents = new Map(sessions.map(session => [
+    session.id,
+    { dinheiro: 0, pix: 0, debito: 0, credito: 0 } satisfies Record<ReceiptMethod, number>
+  ]));
+
+  for (const receipt of receipts) {
+    const session = receiptCents.get(receipt.cash_session_id);
+
+    if (session) {
+      session[receipt.method] += Math.round(Number(receipt.amount) * 100);
+    }
+  }
+
   return sessions.map(session => {
     const methods = { ...cents.get(session.id)! };
     const total = Object.values(methods).reduce((sum, value) => sum + value, 0);
+    const received = { ...receiptCents.get(session.id)! };
+    const receiptsTotal = Object.values(received).reduce((sum, value) => sum + value, 0);
+
+    for (const method of Object.keys(received) as ReceiptMethod[]) {
+      received[method] /= 100;
+    }
 
     for (const method of Object.keys(methods) as SalePaymentMethod[]) {
       methods[method] /= 100;
@@ -261,7 +296,9 @@ export async function listCashClosings(filters: {
       closedAt: session.closed_at,
       cashName: session.cash?.name ?? "Caixa",
       methods,
-      total: total / 100
+      total: total / 100,
+      receipts: received,
+      receiptsTotal: receiptsTotal / 100
     };
   });
 }

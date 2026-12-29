@@ -18,12 +18,14 @@ import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCardMachines } from "../../services/cardMachinesService";
 import { printSessionClosing } from "../../services/cashClosingService";
+import { listCashReceipts } from "../../services/cashReceiptsService";
 import { listCashSales, listOpenConsultations } from "../../services/cashSalesService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CardMachine } from "../../types/cardMachine";
+import type { CashReceipt } from "../../types/cashReceipt";
 import type { CashSale, CashSaleItem, OpenConsultation } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
@@ -38,6 +40,8 @@ import OpenCashForm from "../Cash/components/OpenCashForm";
 import InvoiceFormModal from "../ServiceInvoices/components/InvoiceFormModal";
 import CancelSaleForm from "./components/CancelSaleForm";
 import Receivables from "../Receivables/Receivables";
+import ReceiptsTable from "./components/ReceiptsTable";
+import ReceiveCreditForm from "./components/ReceiveCreditForm";
 import SaleDocumentForm from "./components/SaleDocumentForm";
 import SalePanel from "./components/SalePanel";
 import SalesTable from "./components/SalesTable";
@@ -140,6 +144,7 @@ function CashPos() {
   const [data, setData] = useState<PosData>(EMPTY);
   const [selectedId, setSelectedId] = useState("");
   const [sales, setSales] = useState<CashSale[]>([]);
+  const [receipts, setReceipts] = useState<CashReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
@@ -168,7 +173,7 @@ function CashPos() {
   const isBackoffice = cash?.cash_role === "retaguarda";
   const canMove = isBackoffice || Boolean(session);
 
-  // Vendas do turno aberto ("data" muda a cada atualização da tela)
+  // Vendas e recebimentos do turno aberto ("data" muda a cada atualização da tela)
   useEffect(() => {
     let current = true;
 
@@ -176,15 +181,19 @@ function CashPos() {
       return;
     }
 
-    listCashSales({ cashAccountId: selectedId, sessionId })
-      .then(rows => {
+    Promise.all([
+      listCashSales({ cashAccountId: selectedId, sessionId }),
+      listCashReceipts({ cashAccountId: selectedId, sessionId })
+    ])
+      .then(([saleRows, receiptRows]) => {
         if (current) {
-          setSales(rows);
+          setSales(saleRows);
+          setReceipts(receiptRows);
         }
       })
       .catch(error => {
         if (current) {
-          setErrorMessage(getErrorMessage(error, "Não foi possível carregar as vendas."));
+          setErrorMessage(getErrorMessage(error, "Não foi possível carregar as vendas e os recebimentos."));
         }
       });
 
@@ -196,6 +205,11 @@ function CashPos() {
   const sessionSales = sales.filter(sale => sale.cash_session_id === sessionId);
   const finishedSales = sessionSales.filter(sale => sale.status === "finalizada");
   const soldTotal = finishedSales.reduce((sum, sale) => sum + Math.round(sale.total * 100), 0) / 100;
+
+  const sessionReceipts = receipts.filter(receipt => receipt.cash_session_id === sessionId);
+  const receivedTotal = sessionReceipts
+    .filter(receipt => receipt.status === "ativo")
+    .reduce((sum, receipt) => sum + Math.round(receipt.amount * 100), 0) / 100;
 
   function handlePrint(sale: CashSale) {
     if (company) {
@@ -385,7 +399,8 @@ function CashPos() {
       {modal?.kind === "sales" && session && (
         <Modal
           title="Vendas deste turno"
-          subtitle={`${cash.name} · ${finishedSales.length} ${finishedSales.length === 1 ? "venda finalizada" : "vendas finalizadas"} · ${formatCurrency(soldTotal)}`}
+          subtitle={`${cash.name} · ${finishedSales.length} ${finishedSales.length === 1 ? "venda finalizada" : "vendas finalizadas"} · ${formatCurrency(soldTotal)}${
+            receivedTotal > 0 ? ` · rec. crediário ${formatCurrency(receivedTotal)}` : ""}`}
           width={1120}
           onClose={() => setModal(null)}
         >
@@ -399,6 +414,13 @@ function CashPos() {
               onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
             />
           )}
+
+          {sessionReceipts.length > 0 && (
+            <>
+              <h3 className="pos-turn-title">Recebimentos de crediário</h3>
+              <ReceiptsTable receipts={sessionReceipts} />
+            </>
+          )}
         </Modal>
       )}
 
@@ -409,7 +431,21 @@ function CashPos() {
           width={1400}
           onClose={() => setModal(null)}
         >
-          <Receivables cashAccountId={cash.id} onChanged={load} />
+          <Receivables
+            onChanged={load}
+            renderCashReceipt={(entries, onClose, onSaved) => (
+              <Modal title="Registrar recebimento" subtitle={entries[0].party} width={480} onClose={onClose}>
+                <ReceiveCreditForm
+                  key={entries.map(entry => entry.id).join()}
+                  cash={cash}
+                  entries={entries}
+                  bankAccounts={data.bankAccounts}
+                  machines={data.machines}
+                  onSaved={onSaved}
+                />
+              </Modal>
+            )}
+          />
         </Modal>
       )}
 

@@ -77,6 +77,10 @@ export interface Receivable {
   renegotiated_from?: string | null;
   /** Entrada de uma renegociação (já nasce recebida) */
   down_payment?: boolean;
+  /** Paga no Caixa: o recebimento de crediário dela */
+  cash_receipt_id?: string | null;
+  /** Conta da operadora do cartão, criada por um recebimento de crediário */
+  card_receipt_id?: string | null;
   /** Conta de contrato (uma por mês) */
   contract?: boolean;
 

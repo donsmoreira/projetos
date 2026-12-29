@@ -1,3 +1,4 @@
+import type { ReceiptMethod } from "./cashReceipt";
 import type { SalePaymentMethod } from "./cashSale";
 
 /** Turno de um caixa de operação: abertura e (quando houver) fechamento. */
@@ -29,13 +30,17 @@ export interface CashSession {
   reopened_by: string | null;
 }
 
-/** Linha do relatório de fechamento de caixa: as vendas de um turno fechado, por forma. */
+/** Linha do relatório de fechamento de caixa: vendas e recebimentos de um turno fechado, por forma. */
 export interface CashClosingRow {
   sessionId: string;
   closedAt: string;
   cashName: string;
   methods: Record<SalePaymentMethod, number>;
+  /** Total das vendas */
   total: number;
+  /** Recebimentos de crediário */
+  receipts: Record<ReceiptMethod, number>;
+  receiptsTotal: number;
 }
 
 /** Linha do relatório de quebra de caixa (cada lançamento de quebra). */

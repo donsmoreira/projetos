@@ -1,4 +1,5 @@
 import type { BankTransaction } from "../types/bankAccount";
+import type { CashReceipt } from "../types/cashReceipt";
 import type { CashSale, CashSalePayment, SalePaymentMethod } from "../types/cashSale";
 import type { CashSession } from "../types/cashSession";
 import type { Company } from "../types/company";
@@ -6,7 +7,7 @@ import type { Company } from "../types/company";
 import { formatCurrency } from "./currency";
 import { A4_STYLE, ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine } from "./printPage";
 import type { PrintFormat } from "./printPage";
-import { METHOD_LABELS, paymentLabel, toCents } from "./salePayment";
+import { METHOD_LABELS, RECEIPT_LABELS, RECEIPT_METHODS, paymentLabel, toCents } from "./salePayment";
 
 export type CashClosing = {
   company: Company;
@@ -15,6 +16,8 @@ export type CashClosing = {
   openedBy: string;
   closedBy: string;
   sales: CashSale[];
+  /** Recebimentos de crediário do turno */
+  receipts: CashReceipt[];
   /** Movimentações do caixa neste turno */
   transactions: BankTransaction[];
 };
@@ -44,7 +47,7 @@ function serviceNames(sale: CashSale) {
   return sale.items.map(item => `${item.quantity}x ${item.description}`);
 }
 
-function label(payment: CashSalePayment) {
+function label(payment: Pick<CashSalePayment, "method" | "card_brand" | "installments">) {
   return paymentLabel({
     method: payment.method,
     brand: payment.card_brand,
@@ -52,8 +55,8 @@ function label(payment: CashSalePayment) {
   });
 }
 
-/** Junta os números do turno. As vendas canceladas ficam fora dos totais. */
-function summarize({ session, sales, transactions }: CashClosing) {
+/** Junta os números do turno. Vendas canceladas e recebimentos estornados ficam fora dos totais. */
+function summarize({ session, sales, receipts, transactions }: CashClosing) {
   const ordered = [...sales].sort((a, b) => a.number - b.number);
   const finished = ordered.filter(sale => sale.status === "finalizada");
   const canceled = ordered.filter(sale => sale.status === "cancelada");
@@ -66,6 +69,17 @@ function summarize({ session, sales, transactions }: CashClosing) {
     return { method, entries, total: sumCents(entries.map(entry => entry.payment.amount)) };
   });
 
+  const received = receipts
+    .filter(receipt => receipt.status === "ativo")
+    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const receiptMethods = RECEIPT_METHODS.map(method => ({
+    method,
+    total: sumCents(received.filter(receipt => receipt.method === method).map(receipt => receipt.amount))
+  }));
+  const receivedTotal = sumCents(received.map(receipt => receipt.amount));
+  const sold = sumCents(finished.map(sale => sale.total));
+  const soldOnCredit = methods.find(item => item.method === "crediario")?.total ?? 0;
+
   // O que a abertura e o fechamento lançaram aparece nas linhas próprias deles
   const moves = transactions.filter(row =>
     row.reference_type !== "cash_opening" && row.reference_type !== "cash_closing"
@@ -77,10 +91,13 @@ function summarize({ session, sales, transactions }: CashClosing) {
     sumCents(moves.filter(row => row.transaction_type === type).map(row => row.value));
 
   const cashSales = methods.find(item => item.method === "dinheiro")?.total ?? 0;
+  const cashReceipts = receiptMethods.find(item => item.method === "dinheiro")?.total ?? 0;
   const drawer = {
     opening: toCents(session.opening_counted),
     sales: cashSales,
-    receipts: typeTotal("receivable_receipt") - cashSales,
+    creditReceipts: cashReceipts,
+    // Contas recebidas neste caixa pela tela Contas a Receber
+    otherReceipts: typeTotal("receivable_receipt") - cashSales - cashReceipts,
     supplies: sumCents(supplies.map(row => row.value)),
     withdrawals: sumCents(withdrawals.map(row => row.value)),
     transfers: typeTotal("transfer"),
@@ -96,7 +113,12 @@ function summarize({ session, sales, transactions }: CashClosing) {
     withdrawals,
     drawer,
     other: toCents(session.closing_expected ?? 0) - known,
-    sold: sumCents(finished.map(sale => sale.total))
+    sold,
+    received,
+    receiptMethods,
+    receivedTotal,
+    // Crediário vendido ainda não é dinheiro que entrou
+    collected: sold - soldOnCredit + receivedTotal
   };
 }
 
@@ -107,13 +129,44 @@ function methodLines({ methods, sold }: Summary) {
     + printLine("TOTAL VENDIDO", money(sold), "total");
 }
 
+function receiptLines({ receiptMethods, receivedTotal, collected }: Summary) {
+  return receiptMethods.map(({ method, total }) => printLine(RECEIPT_LABELS[method], money(total))).join("")
+    + printLine("TOTAL REC. CREDIÁRIO", money(receivedTotal), "total")
+    + `<h2>Vendas + rec. crediário</h2>`
+    + printLine("TOTAL RECEBIDO NO TURNO", money(collected), "total")
+    + "<p>Sem as vendas no crediário, que ainda vão ser pagas.</p>";
+}
+
+function receiptsA4(receipts: CashReceipt[]) {
+  return table(
+    ["Data", "Hora", "Forma", "Cliente", "Contas", "Valor"],
+    receipts.map(receipt => [
+      formatDay(receipt.created_at),
+      formatTime(receipt.created_at),
+      label(receipt),
+      receipt.client_name,
+      receipt.entries.map(entry => `${entry.description}: ${formatCurrency(entry.amount)}`),
+      formatCurrency(receipt.amount)
+    ])
+  );
+}
+
+function receiptsRoll(receipts: CashReceipt[]) {
+  return receipts.map(receipt => `<div class="item">${
+    printLine(label(receipt), formatCurrency(receipt.amount), "strong")
+  }<p>${formatMoment(receipt.created_at)}</p><p>Cliente: ${escapeHtml(receipt.client_name)}</p>${
+    receipt.entries.map(entry => printLine(entry.description, formatCurrency(entry.amount), "sub")).join("")
+  }</div>`).join("");
+}
+
 function drawerLines(session: CashSession, { drawer, other }: Summary) {
   const difference = session.closing_difference ?? 0;
   const optional = (text: string, cents: number) => (cents ? printLine(text, money(cents)) : "");
 
   return printLine("Troco da abertura", money(drawer.opening))
     + printLine("Vendas em dinheiro", money(drawer.sales))
-    + optional("Contas recebidas em dinheiro", drawer.receipts)
+    + optional(RECEIPT_LABELS.dinheiro, drawer.creditReceipts)
+    + optional("Outras contas recebidas em dinheiro", drawer.otherReceipts)
     + printLine("Suprimentos", money(drawer.supplies))
     + printLine("Sangrias", money(drawer.withdrawals))
     + optional("Transferências", drawer.transfers)
@@ -210,12 +263,13 @@ function methodDetails({ method, entries, total }: Summary["methods"][number], i
 export function buildCashClosing(closing: CashClosing, format: PrintFormat) {
   const { company, cashName, session, openedBy, closedBy } = closing;
   const summary = summarize(closing);
-  const { finished, canceled, methods, supplies, withdrawals, drawer, sold } = summary;
+  const { finished, canceled, methods, supplies, withdrawals, drawer, sold, received, receivedTotal } = summary;
   const isA4 = format === "a4";
   const salesList = isA4 ? salesA4 : salesRoll;
   const usedMethods = methods.filter(item => item.entries.length > 0);
 
-  const totals = `<div><h2>Totais por forma de recebimento</h2>${methodLines(summary)}</div>`;
+  const totals = `<div><h2>Vendas por forma de pagamento</h2>${methodLines(summary)}</div>`;
+  const receiptTotals = `<div><h2>Recebimento de crediário</h2>${receiptLines(summary)}</div>`;
   const drawerTotals = `<div><h2>Dinheiro no caixa</h2>${drawerLines(session, summary)}</div>`;
 
   return `<!DOCTYPE html>
@@ -240,16 +294,21 @@ export function buildCashClosing(closing: CashClosing, format: PrintFormat) {
   ${session.closing_notes ? `<p>Observação: ${escapeHtml(session.closing_notes)}</p>` : ""}
 </section>
 ${isA4
-    ? `<section class="columns">${totals}${drawerTotals}</section>`
-    : `<section>${totals}</section><section>${drawerTotals}</section>`}
+    ? `<section class="columns">${totals}${receiptTotals}${drawerTotals}</section>`
+    : `<section>${totals}</section><section>${receiptTotals}</section><section>${drawerTotals}</section>`}
 ${movementSection("Suprimentos", supplies, drawer.supplies)}
 ${movementSection("Sangrias", withdrawals, drawer.withdrawals)}
 <section><h2>Vendas (${finished.length})</h2>${finished.length ? salesList(finished) : "<p>Nenhuma venda neste turno.</p>"}</section>
 ${canceled.length ? `<section><h2>Vendas canceladas (fora dos totais)</h2>${salesList(canceled)}</section>` : ""}
+<section><h2>Recebimentos de crediário (${received.length})</h2>${
+    received.length
+      ? (isA4 ? receiptsA4 : receiptsRoll)(received) + printLine("Total", money(receivedTotal), "total")
+      : "<p>Nenhum recebimento de crediário neste turno.</p>"
+  }</section>
 <section>
-  <h2>Total por forma de pagamento</h2>
+  <h2>Vendas detalhadas por forma de pagamento</h2>
   ${usedMethods.map(item => methodDetails(item, isA4)).join("")}
-  ${printLine("TOTAL GERAL", money(sold), "total")}
+  ${printLine("TOTAL DAS VENDAS", money(sold), "total")}
 </section>
 </body>
 </html>`;

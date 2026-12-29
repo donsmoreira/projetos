@@ -24,6 +24,8 @@ type PaymentFieldsProps = {
   machines: CardMachine[];
   /** Formas que já estão na venda e só podem aparecer uma vez */
   usedTabs: PaymentTab[];
+  /** Recebimento de crediário: sem a forma Crediário e só com maquininha cadastrada */
+  isReceipt?: boolean;
   onChange: (changes: Partial<PaymentDraft>) => void;
 };
 
@@ -37,7 +39,9 @@ const TABS: { value: PaymentTab; label: string; icon: ReactNode }[] = [
 const MAX_CREDIARIO = 60;
 
 /** Forma de pagamento, valor pago nela e os campos de cada uma. */
-function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChange }: PaymentFieldsProps) {
+function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, isReceipt = false, onChange }: PaymentFieldsProps) {
+  // A venda fica aberta por trás da janela de recebimento: os campos não podem ter o mesmo id
+  const prefix = isReceipt ? "receive" : "pos";
   const { tab } = draft;
   const change = toCents(draft.received) - cents;
 
@@ -49,7 +53,7 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
   const machineHint = machine && (
     <small>
       {machines.length === 1 && `Maquininha ${machine.name} · `}Recebe em {formatAccountLabel(machineBank)}
-      {draft.brand && !hasRate && " · Sem taxa cadastrada para esta venda: entra pelo valor cheio."}
+      {draft.brand && !hasRate && ` · Sem taxa cadastrada para ${isReceipt ? "este recebimento" : "esta venda"}: entra pelo valor cheio.`}
     </small>
   );
 
@@ -65,7 +69,7 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
   return (
     <>
       <div className="pos-tabs" role="group" aria-label="Forma de pagamento">
-        {TABS.map(option => (
+        {TABS.filter(option => !isReceipt || option.value !== "crediario").map(option => (
           <button
             key={option.value}
             type="button"
@@ -82,15 +86,15 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
       </div>
 
       <div className="pos-field">
-        <label htmlFor="pos-amount">Quanto vai ser pago nesta forma? (R$)</label>
-        <CurrencyInput id="pos-amount" value={cents / 100} onChange={amount => onChange({ amount })} />
+        <label htmlFor={`${prefix}-amount`}>{isReceipt ? "Valor a receber (R$)" : "Quanto vai ser pago nesta forma? (R$)"}</label>
+        <CurrencyInput id={`${prefix}-amount`} value={cents / 100} onChange={amount => onChange({ amount })} />
       </div>
 
       {tab === "dinheiro" && (
         <>
           <div className="pos-field">
-            <label htmlFor="pos-received">Valor recebido (R$)</label>
-            <CurrencyInput id="pos-received" value={draft.received} onChange={received => onChange({ received })} />
+            <label htmlFor={`${prefix}-received`}>{isReceipt ? "Dinheiro entregue (R$)" : "Valor recebido (R$)"}</label>
+            <CurrencyInput id={`${prefix}-received`} value={draft.received} onChange={received => onChange({ received })} />
           </div>
           <div className="pos-change">
             <span>Troco</span>
@@ -101,9 +105,9 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
 
       {tab === "pix" && (
         <div className="pos-field">
-          <label htmlFor="pos-pix-account">Conta que recebe o Pix</label>
+          <label htmlFor={`${prefix}-pix-account`}>Conta que recebe o Pix</label>
           <select
-            id="pos-pix-account"
+            id={`${prefix}-pix-account`}
             value={draft.bankAccountId}
             onChange={event => onChange({ bankAccountId: event.target.value })}
           >
@@ -137,15 +141,17 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
           <div className="pos-field">
             <span>Bandeira</span>
             <BrandSelect value={draft.brand} onChange={brand => onChange({ brand })} />
-            {machines.length === 0 && <small>Sem máquina cadastrada: a venda entra pelo valor cheio.</small>}
+            {machines.length === 0 && <small>{isReceipt
+              ? "Cadastre a maquininha em Gestão Bancária para receber no cartão."
+              : "Sem máquina cadastrada: a venda entra pelo valor cheio."}</small>}
             {machines.length === 1 && machineHint}
           </div>
 
           {machines.length > 1 && (
             <div className="pos-field">
-              <label htmlFor="pos-machine">Maquininha</label>
+              <label htmlFor={`${prefix}-machine`}>Maquininha</label>
               <select
-                id="pos-machine"
+                id={`${prefix}-machine`}
                 value={machine?.id ?? ""}
                 onChange={event => onChange({ machineId: event.target.value })}
               >
@@ -160,9 +166,9 @@ function PaymentFields({ draft, cents, bankAccounts, machines, usedTabs, onChang
 
           {draft.cardKind === "credito" && (
             <div className="pos-field">
-              <label htmlFor="pos-credit-count">Parcelas</label>
+              <label htmlFor={`${prefix}-credit-count`}>Parcelas</label>
               <select
-                id="pos-credit-count"
+                id={`${prefix}-credit-count`}
                 value={draft.creditCount}
                 onChange={event => onChange({ creditCount: Number(event.target.value) })}
               >

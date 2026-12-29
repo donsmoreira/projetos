@@ -17,15 +17,13 @@ import "./EntryBatch.css";
 type BatchSettleModalProps = {
   kind: "pagar" | "receber";
   entries: BatchEntry[];
-  /** Conta ou caixa que já vem escolhido */
-  initialAccountId?: string;
   onClose: () => void;
   onSubmit: (data: BatchSettleData) => Promise<void>;
   onSaved: () => Promise<void> | void;
 };
 
 /** Baixa várias contas marcadas numa operação só. */
-function BatchSettleModal({ kind, entries, initialAccountId = "", onClose, onSubmit, onSaved }: BatchSettleModalProps) {
+function BatchSettleModal({ kind, entries, onClose, onSubmit, onSaved }: BatchSettleModalProps) {
   const isPay = kind === "pagar";
   const partyWord = isPay ? "fornecedor" : "cliente";
 
@@ -41,7 +39,7 @@ function BatchSettleModal({ kind, entries, initialAccountId = "", onClose, onSub
 
   const [accounts, setAccounts] = useState<AccountWithBalance[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
-  const [accountId, setAccountId] = useState(initialAccountId);
+  const [accountId, setAccountId] = useState("");
   const [date, setDate] = useState(todayISO());
   const [value, setValue] = useState(totalCents / 100);
   const [notes, setNotes] = useState("");
