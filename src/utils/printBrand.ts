@@ -16,12 +16,12 @@ export const BRAND_STYLE = `
   .sheet > tbody > tr { break-inside: auto; }
   .sheet > tbody > tr > td, .sheet > tfoot > tr > td { padding: 0; border: 0; font: inherit; overflow-wrap: normal; }
   .sheet > tfoot { display: table-footer-group; }
-  .sheet > tfoot > tr > td { height: 15mm; }
-  .arc-footer { position: fixed; right: 0; bottom: 0; left: 0; display: flex; justify-content: flex-end; align-items: center; gap: 1.8mm; padding-top: 1.8mm; border-top: 0.5mm solid #3590ff; }
-  .arc-footer svg { width: 7.4mm; height: 7.4mm; }
-  .arc-footer p { color: #4a5b78; font: 8px/1.2 Inter, Arial, sans-serif; }
-  .arc-footer .arc-name { margin-bottom: 0.7mm; color: #142038; font: 7.3px/1.2 Michroma, Arial, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
-  .arc-footer b { color: #1769e0; font: 7.3px Michroma, Arial, sans-serif; letter-spacing: 0.1em; }
+  .sheet > tfoot > tr > td { height: 11mm; }
+  .arc-footer { position: fixed; right: 0; bottom: 0; left: 0; display: flex; justify-content: flex-end; align-items: center; gap: 1.1mm; padding-top: 1.2mm; border-top: 0.35mm solid #3590ff; }
+  .arc-footer svg { width: 4.4mm; height: 4.4mm; }
+  .arc-footer p { color: #4a5b78; font: 4.8px/1.2 Inter, Arial, sans-serif; }
+  .arc-footer .arc-name { margin-bottom: 0.4mm; color: #142038; font: 4.4px/1.2 Michroma, Arial, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+  .arc-footer b { color: #1769e0; font: 4.4px Michroma, Arial, sans-serif; letter-spacing: 0.1em; }
 `;
 
 // O mesmo desenho do componente ArcMark
