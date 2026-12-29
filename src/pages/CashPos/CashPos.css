@@ -517,6 +517,26 @@
   font-size: 12px;
 }
 
+.pos-new-client {
+  margin: 4px 0;
+  padding: 3px 9px;
+
+  background: transparent;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.pos-new-client:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
 .pos-field > span.is-required {
   color: var(--danger);
   font-weight: 700;

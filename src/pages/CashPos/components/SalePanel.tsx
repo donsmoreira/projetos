@@ -14,6 +14,7 @@ import type { Service } from "../../../types/service";
 import { formatCurrency } from "../../../utils/currency";
 import { documentDigits, formatDocument, validateDocument } from "../../../utils/document";
 import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayment";
+import ClientModal from "../../Clients/components/ClientModal";
 
 import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
 import type { PaymentDraft, PaymentTab } from "./paymentDraft";
@@ -39,6 +40,8 @@ type SalePanelProps = {
   consultations: OpenConsultation[] | null | undefined;
   /** Permissão "Alterar" no Caixa: pode mudar o preço do item na venda */
   canEditPrice: boolean;
+  /** Permissão "Criar" em Clientes: pode cadastrar o cliente daqui */
+  canCreateClient: boolean;
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
   onChanged: () => Promise<void> | void;
   onPrint: (sale: CashSale) => void;
@@ -46,7 +49,7 @@ type SalePanelProps = {
   onFinished: (sale: CashSale) => void;
 };
 
-function SalePanel({ cash, services, clients, bankAccounts, machines, consultations, canEditPrice, onChanged, onPrint, onFinished }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, consultations, canEditPrice, canCreateClient, onChanged, onPrint, onFinished }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
   const [tab, setTab] = useState<"servicos" | "consultas">("servicos");
@@ -56,6 +59,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
   const [clientId, setClientId] = useState("");
   // CPF/CNPJ da venda, só os números: acha o cliente ou vai sozinho ("CPF na nota")
   const [document, setDocument] = useState("");
+  const [isNewClientOpen, setIsNewClientOpen] = useState(false);
   const [discount, setDiscount] = useState(0);
 
   // Venda paga em mais de uma forma: as já adicionadas e a que está sendo preenchida
@@ -102,6 +106,11 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
 
   const documentProblem = validateDocument(document, true);
   const isFullDocument = document.length === 11 || document.length === 14;
+  // Cadastro inativo com este número: reativar, em vez de cadastrar de novo
+  const inactive = isFullDocument
+    ? clients.find(option => option.active === false && documentDigits(option.document) === document)
+    : undefined;
+  const isUnknown = !clientId && isFullDocument && !documentProblem && sameDocument.length === 0 && !inactive;
   const documentHint = clientId || document.length < 3
     ? ""
     : sameDocument.length === 1
@@ -110,7 +119,9 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
         ? `${sameDocument.length} clientes com esse número: escolha abaixo.`
         : documentProblem
           ? isFullDocument ? documentProblem : ""
-          : "Sem cadastro: a venda fica só com este número.";
+          : inactive
+            ? `${inactive.name} está inativo: reative em Cadastro de clientes para usar na venda.`
+            : "Sem cadastro: a venda fica só com este número.";
 
   // Sem preço digitado, vale o do cadastro mais recente
   const items = cart.map(item => {
@@ -180,6 +191,15 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
       // O número deixou de ser o do cliente escolhido
       setClientId("");
     }
+  }
+
+  /** Cliente cadastrado daqui: a lista se atualiza e ele já fica na venda */
+  async function handleClientSaved(saved: Client) {
+    await onChanged();
+    touch();
+    setClientId(saved.id);
+    setDocument(documentDigits(saved.document) || document);
+    setIsNewClientOpen(false);
   }
 
   function addVisit(visit: OpenConsultation) {
@@ -469,7 +489,16 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
             readOnly={visits.length > 0 && Boolean(documentDigits(client?.document))}
             placeholder="Digite para achar o cliente"
           />
-          {documentHint && <small role="status">{documentHint}</small>}
+          {documentHint && (
+            <small role="status">
+              {documentHint}{" "}
+              {isUnknown && canCreateClient && (
+                <button type="button" className="pos-new-client" onClick={() => setIsNewClientOpen(true)}>
+                  Deseja cadastrar?
+                </button>
+              )}
+            </small>
+          )}
         </div>
 
         <div className="pos-field">
@@ -565,6 +594,15 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
           {submitting ? "FINALIZANDO..." : "FINALIZAR VENDA"}
         </button>
       </form>
+
+      {/* Fora do formulário da venda: salvar o cliente não finaliza a venda */}
+      <ClientModal
+        open={isNewClientOpen}
+        client={null}
+        initialDocument={document}
+        onClose={() => setIsNewClientOpen(false)}
+        onSaved={handleClientSaved}
+      />
     </div>
   );
 }

@@ -12,16 +12,21 @@ import type {
 
 import ClientForm from "./ClientForm";
 
+import "../Clients.css";
+
 type ClientModalProps = {
   open: boolean;
   client: Client | null;
+  /** CPF/CNPJ já digitado em outra tela (cliente novo) */
+  initialDocument?: string;
   onClose: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (client: Client) => Promise<void> | void;
 };
 
 function ClientModal({
   open,
   client,
+  initialDocument,
   onClose,
   onSaved
 }: ClientModalProps) {
@@ -103,6 +108,7 @@ function ClientModal({
         <div className="client-modal-body">
           <ClientForm
             client={client}
+            initialDocument={initialDocument}
             onCancel={onClose}
             onSaved={onSaved}
           />

@@ -138,6 +138,7 @@ function CashPos() {
   const permissions = usePermissions("caixa");
   const invoicePermissions = usePermissions("notas_servico");
   const receivablePermissions = usePermissions("contas_receber");
+  const clientPermissions = usePermissions("clientes");
   const { active, hasFeature } = useCompany();
   const company = active?.company;
 
@@ -359,6 +360,7 @@ function CashPos() {
           machines={data.machines}
           consultations={hasFeature("psicologia") ? data.consultations : undefined}
           canEditPrice={permissions.canUpdate}
+          canCreateClient={clientPermissions.canCreate}
           onChanged={load}
           onPrint={handlePrint}
           onFinished={sale => setModal({ kind: "document", sale })}

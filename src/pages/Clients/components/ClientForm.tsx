@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import type {
   FormEvent
@@ -37,8 +37,10 @@ import {
 
 type ClientFormProps = {
   client: Client | null;
+  /** CPF/CNPJ já digitado em outra tela (cliente novo) */
+  initialDocument?: string;
   onCancel: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (client: Client) => Promise<void> | void;
 };
 
 const emptyForm: ClientFormData = {
@@ -76,6 +78,7 @@ function formFromClient(client: Client | null): ClientFormData {
 
 function ClientForm({
   client,
+  initialDocument = "",
   onCancel,
   onSaved
 }: ClientFormProps) {
@@ -152,6 +155,18 @@ function ClientForm({
     receita.handleDocumentChange(formatted);
   }
 
+  // Veio com o CPF/CNPJ: preenche como se fosse digitado aqui (CNPJ já busca na Receita)
+  const startWithDocument = useEffectEvent(() => handleDocumentChange(initialDocument));
+
+  useEffect(() => {
+    if (!initialDocument) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => startWithDocument(), 0);
+    return () => window.clearTimeout(timer);
+  }, [initialDocument]);
+
   // Campos de empresa (razão social, fantasia, enquadramento, IE) para CNPJ ou PJ
   const isPj =
     formData.type === "Pessoa Jurídica" ||
@@ -194,16 +209,11 @@ function ClientForm({
         notes: formData.notes.trim()
       };
 
-      if (client) {
-        await updateClient(
-          client.id,
-          normalizedData
-        );
-      } else {
-        await createClient(normalizedData);
-      }
+      const saved = client
+        ? await updateClient(client.id, normalizedData)
+        : await createClient(normalizedData);
 
-      await onSaved();
+      await onSaved(saved);
     } catch (error) {
       const message =
         error instanceof Error
@@ -268,7 +278,7 @@ function ClientForm({
             }
             placeholder="000.000.000-00 ou 00.000.000/0000-00"
             maxLength={18}
-            autoFocus
+            autoFocus={!initialDocument}
           />
 
           <CnpjLookupHint
@@ -295,6 +305,7 @@ function ClientForm({
               )
             }
             required
+            autoFocus={Boolean(initialDocument)}
           />
         </div>
 
