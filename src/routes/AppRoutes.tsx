@@ -107,8 +107,13 @@ function AppRoutes() {
             />
 
             <Route
-              path="psicologia/relatorios"
-              element={<ModuleRoute module="psicologia"><PsychReports /></ModuleRoute>}
+              path="relatorios/sessoes-psicologia"
+              element={<ModuleRoute module="psicologia"><PsychReports key="atendimentos" kind="atendimentos" /></ModuleRoute>}
+            />
+
+            <Route
+              path="relatorios/financeiro-psicologia"
+              element={<ModuleRoute module="psicologia"><PsychReports key="financeiro" kind="financeiro" /></ModuleRoute>}
             />
 
             <Route

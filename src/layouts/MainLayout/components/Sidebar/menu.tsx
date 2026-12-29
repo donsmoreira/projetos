@@ -147,8 +147,7 @@ export const MENU: MenuEntry[] = [
       { title: "Painel", to: "/psicologia/painel", icon: <PieChart size={17} />, module: "psicologia" },
       { title: "Pacientes", to: "/psicologia/pacientes", icon: <HeartHandshake size={17} />, module: "psicologia" },
       { title: "Sessões", to: "/psicologia/sessoes", icon: <CalendarCheck size={17} />, module: "psicologia" },
-      { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" },
-      { title: "Relatórios", to: "/psicologia/relatorios", icon: <BarChart3 size={17} />, module: "psicologia" }
+      { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" }
     ]
   },
   {
@@ -169,7 +168,9 @@ export const MENU: MenuEntry[] = [
     items: [
       { title: "Geral", to: "/relatorios", icon: <LineChart size={17} />, end: true, module: "relatorios" },
       { title: "Fechamento de caixa", to: "/relatorios/fechamento-de-caixa", icon: <Banknote size={17} />, module: "relatorios" },
-      { title: "Quebra de caixa", to: "/relatorios/quebra-de-caixa", icon: <Scale size={17} />, module: "relatorios" }
+      { title: "Quebra de caixa", to: "/relatorios/quebra-de-caixa", icon: <Scale size={17} />, module: "relatorios" },
+      { title: "Sessões psicologia", to: "/relatorios/sessoes-psicologia", icon: <CalendarCheck size={17} />, module: "psicologia" },
+      { title: "Financeiro psicologia", to: "/relatorios/financeiro-psicologia", icon: <HandCoins size={17} />, module: "psicologia" }
     ]
   },
   {

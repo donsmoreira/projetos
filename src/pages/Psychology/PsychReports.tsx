@@ -24,10 +24,10 @@ const RENEGOTIATED_NOTE = "foi renegociado: acompanhe no Contas a Receber";
 
 const byName = (a: Patient, b: Patient) => (a.clients?.name ?? "").localeCompare(b.clients?.name ?? "", "pt-BR");
 
-/** PSICOLOGIA → Relatórios: atendimentos e financeiro. Nada do prontuário entra aqui. */
-function PsychReports() {
+/** RELATÓRIOS → Sessões psicologia e Financeiro psicologia. Nada do prontuário entra aqui. */
+function PsychReports({ kind }: { kind: ReportKind }) {
+  const isSessions = kind === "atendimentos";
   const company = useCompany().active?.company;
-  const [kind, setKind] = useState<ReportKind>("atendimentos");
 
   const [start, setStart] = useState(() => currentMonth().start);
   const [end, setEnd] = useState(() => currentMonth().end);
@@ -44,12 +44,12 @@ function PsychReports() {
     const [patients, professionals, sessions, financial] = await Promise.all([
       listPatients(),
       listProfessionals(),
-      invalidPeriod ? [] : listSessions({ start: from, end: to }),
-      invalidPeriod ? [] : getFinancialReport(from, to)
+      invalidPeriod || !isSessions ? [] : listSessions({ start: from, end: to }),
+      invalidPeriod || isSessions ? [] : getFinancialReport(from, to)
     ]);
 
     return { patients: patients.sort(byName), professionals, sessions, financial, from, to };
-  }, [from, to, invalidPeriod]));
+  }, [from, to, invalidPeriod, isSessions]));
 
   // Enquanto busca, os números são do período antigo: não mostra nem imprime
   const ready = Boolean(data) && !loading && !error && !invalidPeriod && data?.from === from && data?.to === to;
@@ -86,7 +86,6 @@ function PsychReports() {
     };
   }, [data, filters.applied]);
 
-  const isSessions = kind === "atendimentos";
   const empty = isSessions ? view.sessions.length === 0 : view.financial.length === 0;
 
   const attendanceTotals: [string, string][] = [
@@ -110,7 +109,7 @@ function PsychReports() {
     if (isSessions) {
       printReport({
         company,
-        title: "Relatório de atendimentos",
+        title: "Relatório de sessões da Psicologia",
         filters: [...common, ["Presença", applied.attendance ? ATTENDANCE_LABELS[applied.attendance] : "Todas"]],
         summary: attendanceTotals,
         columns: [
@@ -159,27 +158,15 @@ function PsychReports() {
     <div className="breaks-page">
       <section className="breaks-header">
         <div>
-          <h2>Relatórios da Psicologia</h2>
-          <p>Sessões, faltas e valores por paciente. Nada do prontuário aparece aqui.</p>
+          <h2>{isSessions ? "Sessões da Psicologia" : "Financeiro da Psicologia"}</h2>
+          <p>
+            {isSessions ? "Sessões realizadas e faltas" : "Valores cobrados, recebidos e em aberto por paciente"}.
+            Nada do prontuário aparece aqui.
+          </p>
         </div>
 
         <PrintButton onClick={handlePrint} disabled={!company || !ready || empty} />
       </section>
-
-      <div className="psych-tabs" role="tablist" aria-label="Relatórios">
-        {([["atendimentos", "Atendimentos"], ["financeiro", "Financeiro"]] as [ReportKind, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={kind === key}
-            className={kind === key ? "is-active" : ""}
-            onClick={() => setKind(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
 
       <form
         className="breaks-filters"
