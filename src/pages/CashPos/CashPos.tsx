@@ -62,6 +62,12 @@ type ModalState =
   | { kind: "cancel"; sale: CashSale }
   | null;
 
+const MOVEMENT_TITLES: Record<MovementKind, string> = {
+  entrada: "Suprimento",
+  saida: "Sangria",
+  transferencia: "Transferência"
+};
+
 const EMPTY: PosData = {
   cashAccounts: [],
   bankAccounts: [],
@@ -380,10 +386,10 @@ function CashPos() {
       )}
 
       {modal?.kind === "movement" && (
-        <Modal title="Movimentar caixa" subtitle={cash.name} onClose={() => setModal(null)}>
+        <Modal title={MOVEMENT_TITLES[modal.movement]} subtitle={cash.name} onClose={() => setModal(null)}>
           <CashMovementForm
             cash={cash}
-            initialKind={modal.movement}
+            kind={modal.movement}
             otherAccounts={data.bankAccounts}
             onCancel={() => setModal(null)}
             onSaved={handleSaved}

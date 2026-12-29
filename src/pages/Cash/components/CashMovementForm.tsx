@@ -23,17 +23,11 @@ type TransferDirection =
 
 type CashMovementFormProps = {
   cash: AccountWithBalance;
-  initialKind: MovementKind;
+  kind: MovementKind;
   otherAccounts: AccountWithBalance[];
   onCancel: () => void;
   onSaved: () => Promise<void> | void;
 };
-
-const KINDS: { value: MovementKind; label: string }[] = [
-  { value: "entrada", label: "Suprimento" },
-  { value: "saida", label: "Sangria" },
-  { value: "transferencia", label: "Transferência" }
-];
 
 function getToday() {
   const now = new Date();
@@ -43,14 +37,11 @@ function getToday() {
 
 function CashMovementForm({
   cash,
-  initialKind,
+  kind,
   otherAccounts,
   onCancel,
   onSaved
 }: CashMovementFormProps) {
-  const [kind, setKind] =
-    useState<MovementKind>(initialKind);
-
   const [direction, setDirection] =
     useState<TransferDirection>("saque");
 
@@ -157,46 +148,11 @@ function CashMovementForm({
       className="arc-form"
       onSubmit={handleSubmit}
     >
-      <div className="arc-field">
-        <span className="arc-field-label">
-          Tipo de movimentação
-        </span>
-
-        <div
-          className="arc-choice-group"
-          role="radiogroup"
-          aria-label="Tipo de movimentação"
-        >
-          {KINDS.map(option => (
-            <label
-              key={option.value}
-              className={[
-                "arc-choice",
-                `arc-choice-${option.value}`,
-                kind === option.value ? "is-selected" : ""
-              ].join(" ")}
-            >
-              <input
-                type="radio"
-                name="cash-movement-kind"
-                value={option.value}
-                checked={kind === option.value}
-                onChange={() => {
-                  setKind(option.value);
-                  setErrorMessage("");
-                }}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-
-        <small className="arc-hint">
-          {kind === "entrada" && "Suprimento: dinheiro colocado no caixa sem ser de uma conta a receber (ex.: troco, reforço)."}
-          {kind === "saida" && "Sangria: dinheiro retirado do caixa sem ser de uma conta a pagar (ex.: retirada, pequena despesa)."}
-          {kind === "transferencia" && "Saque do banco para o caixa, ou depósito do caixa no banco. Não conta como receita nem despesa."}
-        </small>
-      </div>
+      <small className="arc-hint">
+        {kind === "entrada" && "Suprimento: dinheiro colocado no caixa sem ser de uma conta a receber (ex.: troco, reforço)."}
+        {kind === "saida" && "Sangria: dinheiro retirado do caixa sem ser de uma conta a pagar (ex.: retirada, pequena despesa)."}
+        {kind === "transferencia" && "Saque do banco para o caixa, ou depósito do caixa no banco. Não conta como receita nem despesa."}
+      </small>
 
       {kind === "transferencia" && (
         <div className="arc-form-grid">
