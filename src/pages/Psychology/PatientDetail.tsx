@@ -210,6 +210,7 @@ function PatientPage({ id }: { id: string }) {
             <AgendaWaiting
               rows={waiting.map(item => ({ appointment: item, patient }))}
               professionals={professionals}
+              onDeleted={reload}
               onFinish={row => {
                 setAppointment(row.appointment);
                 setModal("sessao");

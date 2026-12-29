@@ -1,6 +1,11 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { Trash2 } from "lucide-react";
+
+import { appAlert, appConfirm } from "../../../components/Dialog/dialog";
 import { usePermissions } from "../../../hooks/useCompany";
+import { deleteAppointment } from "../../../services/appointmentsService";
 import type { Appointment } from "../../../types/appointment";
 import type { Patient, Professional } from "../../../types/psychology";
 import { formatDateBR, todayISO } from "../../../utils/entryBatch";
@@ -14,12 +19,39 @@ type AgendaWaitingProps = {
   showPatient?: boolean;
   onFinish: (row: WaitingRow) => void;
   onRegisterPatient?: (appointment: Appointment) => void;
+  onDeleted: () => Promise<void> | void;
 };
 
-/** Consultas marcadas na Agenda, para puxar e finalizar. */
-function AgendaWaiting({ rows, professionals, showPatient = false, onFinish, onRegisterPatient }: AgendaWaitingProps) {
+/** Consultas marcadas na Agenda, para puxar e finalizar (ou excluir). */
+function AgendaWaiting({ rows, professionals, showPatient = false, onFinish, onRegisterPatient, onDeleted }: AgendaWaitingProps) {
   const permissions = usePermissions("psicologia");
+  // Excluir aqui é excluir da Agenda: vale a permissão de lá
+  const canDelete = usePermissions("agenda").canDelete;
   const today = todayISO();
+  const [deleting, setDeleting] = useState(false);
+
+  async function handleDelete({ appointment, patient }: WaitingRow) {
+    const name = patient?.clients?.name ?? appointment.clients?.name;
+    const when = formatDateBR(appointment.appointment_date) + (appointment.all_day ? "" : ` às ${appointment.start_time}`);
+    const confirmed = await appConfirm(
+      `Excluir o agendamento${name ? ` de ${name}` : ""}, ${when}? Ele some também da Agenda e não dá para desfazer.${
+        appointment.receivable_id ? " A conta a receber criada por ele continua no Contas a Receber." : ""
+      }`,
+      { title: "Excluir agendamento", confirmLabel: "Excluir", tone: "danger" }
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setDeleting(true);
+      await deleteAppointment(appointment.id);
+      await onDeleted();
+    } catch (error) {
+      await appAlert(error instanceof Error ? error.message : "Não foi possível excluir o agendamento.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div className="suppliers-table-wrapper">
@@ -60,6 +92,18 @@ function AgendaWaiting({ rows, professionals, showPatient = false, onFinish, onR
                     </button>
                   )}
                   {patient && appointment.appointment_date > today && <span className="psych-badge">Marcada</span>}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      className="suppliers-action-button suppliers-action-danger"
+                      title="Excluir agendamento"
+                      aria-label={`Excluir o agendamento de ${formatDateBR(appointment.appointment_date)}`}
+                      disabled={deleting}
+                      onClick={() => void handleDelete(row)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </td>
               </tr>
             );

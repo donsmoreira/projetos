@@ -140,16 +140,6 @@ export const MENU: MenuEntry[] = [
   },
   {
     kind: "group",
-    id: "servicos",
-    title: "Serviços",
-    icon: <Briefcase size={18} />,
-    items: [
-      { title: "Nota de serviço", to: "/servicos/notas", icon: <FileText size={17} />, module: "notas_servico" },
-      { title: "Cadastro de serviços", to: "/servicos/cadastro", icon: <Wrench size={17} />, module: "servicos" }
-    ]
-  },
-  {
-    kind: "group",
     id: "psicologia",
     title: "Psicologia",
     icon: <Brain size={18} />,
@@ -157,6 +147,16 @@ export const MENU: MenuEntry[] = [
       { title: "Pacientes", to: "/psicologia/pacientes", icon: <HeartHandshake size={17} />, module: "psicologia" },
       { title: "Sessões", to: "/psicologia/sessoes", icon: <CalendarCheck size={17} />, module: "psicologia" },
       { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" }
+    ]
+  },
+  {
+    kind: "group",
+    id: "servicos",
+    title: "Serviços",
+    icon: <Briefcase size={18} />,
+    items: [
+      { title: "Nota de serviço", to: "/servicos/notas", icon: <FileText size={17} />, module: "notas_servico" },
+      { title: "Cadastro de serviços", to: "/servicos/cadastro", icon: <Wrench size={17} />, module: "servicos" }
     ]
   },
   {

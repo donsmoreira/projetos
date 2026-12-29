@@ -111,6 +111,17 @@ export const MODULE_GROUPS: ModuleGroup[] = [
     ]
   },
   {
+    title: "Psicologia",
+    sections: [
+      {
+        title: null,
+        modules: [
+          { key: "psicologia", label: "Psicologia (prontuário: só o psicólogo do paciente)", actions: CRUD }
+        ]
+      }
+    ]
+  },
+  {
     title: "Serviços",
     sections: [
       {
@@ -118,17 +129,6 @@ export const MODULE_GROUPS: ModuleGroup[] = [
         modules: [
           { key: "notas_servico", label: "Nota de serviço (Baixar = emitir e cancelar)", actions: ALL_ACTIONS },
           { key: "servicos", label: "Cadastro de serviços", actions: CRUD }
-        ]
-      }
-    ]
-  },
-  {
-    title: "Psicologia",
-    sections: [
-      {
-        title: null,
-        modules: [
-          { key: "psicologia", label: "Psicologia (prontuário: só o psicólogo do paciente)", actions: CRUD }
         ]
       }
     ]

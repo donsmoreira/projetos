@@ -172,6 +172,7 @@ function TherapySessions() {
                 showPatient
                 onFinish={setRegistering}
                 onRegisterPatient={setNewPatient}
+                onDeleted={reload}
               />
             )}
           </section>
