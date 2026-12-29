@@ -119,6 +119,11 @@
 
 .pos-search {
   flex: none;
+  min-width: 0;
+}
+
+.pos-search input {
+  min-width: 0;
 }
 
 /* Resultado da busca: código, nome e preço */
@@ -170,6 +175,7 @@
   min-height: 52px;
 
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 
@@ -183,7 +189,7 @@
 
 .pos-cart-name {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 150px;
 
   overflow-wrap: anywhere;
 }
