@@ -24,6 +24,9 @@ type SessionsTableProps = {
 function BillingBadge({ session }: { session: TherapySession }) {
   if (session.billing === "pacote") return <span className="psych-badge">Pacote</span>;
   if (session.billing === "sem_cobranca") return <span className="psych-badge">Sem cobrança</span>;
+  if (session.sale_item_id) return <span className="psych-badge psych-badge-ok">Cobrada no Caixa</span>;
+  if (session.receivables?.status === "recebido") return <span className="psych-badge psych-badge-ok">Recebida</span>;
+  if (session.receivables?.status === "pendente") return <span className="psych-badge psych-badge-open">A receber</span>;
   if (session.receivable_id) return <span className="psych-badge psych-badge-ok">Cobrada</span>;
   return <span className="psych-badge psych-badge-open">A cobrar</span>;
 }

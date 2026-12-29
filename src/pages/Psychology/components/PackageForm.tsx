@@ -5,8 +5,7 @@ import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import { usePermissions } from "../../../hooks/useCompany";
 import { sellPackage } from "../../../services/psychologyService";
 import type { ChargeResult, Patient } from "../../../types/psychology";
-import { todayISO } from "../../../utils/entryBatch";
-import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
+import { chargeProblem, newChargeChoice } from "../../../utils/psychPayment";
 
 import ChargePayment from "./ChargePayment";
 
@@ -22,7 +21,7 @@ function PackageForm({ patient, onCancel, onSaved }: PackageFormProps) {
   // null = valor sugerido (quantidade × valor da sessão)
   const [typedAmount, setTypedAmount] = useState<number | null>(null);
   const canReceive = usePermissions("contas_receber").canSettle;
-  const [payment, setPayment] = useState(() => newPaymentChoice(canReceive));
+  const [payment, setPayment] = useState(() => newChargeChoice(canReceive));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -31,10 +30,10 @@ function PackageForm({ patient, onCancel, onSaved }: PackageFormProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const missing = paymentMissing({ ...payment, issueDate: todayISO() }, [], "de hoje");
+    const problem = chargeProblem(payment);
 
-    if (missing.length > 0) {
-      setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
+    if (problem) {
+      setErrorMessage(problem);
       return;
     }
 

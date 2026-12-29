@@ -1,14 +1,14 @@
 import { usePermissions } from "../../../hooks/useCompany";
 import { listBankAccounts } from "../../../services/bankAccountsService";
-import type { PaymentChoice } from "../../../types/serviceInvoice";
+import type { ChargeChoice } from "../../../types/psychology";
 import { todayISO } from "../../../utils/entryBatch";
 import PaymentMethodFields from "../../ServiceInvoices/components/PaymentMethodFields";
 import { useLoad } from "../useLoad";
 
 type ChargePaymentProps = {
-  value: PaymentChoice;
+  value: ChargeChoice;
   amount: number;
-  onChange: (value: PaymentChoice) => void;
+  onChange: (value: ChargeChoice) => void;
   onLeave: () => void;
 };
 
@@ -24,7 +24,7 @@ const TEXTS = {
   missing: "Falta escolher:"
 };
 
-/** Forma de pagamento da cobrança: a mesma da NFS-e. */
+/** Forma de pagamento da cobrança: a mesma da NFS-e, mais "Ainda não pago". */
 function ChargePayment({ value, amount, onChange, onLeave }: ChargePaymentProps) {
   const accounts = useLoad(loadAccounts);
   const canReceive = usePermissions("contas_receber").canSettle;
@@ -39,8 +39,14 @@ function ChargePayment({ value, amount, onChange, onLeave }: ChargePaymentProps)
         accounts={accounts.data ?? []}
         loading={accounts.loading}
         canReceive={canReceive}
+        unpaid={{
+          active: value.unpaid,
+          label: "Ainda não pago",
+          hint: "Fica em aberto no Contas a Receber e aparece no Caixa, na aba Consultas, para receber depois.",
+          onSelect: () => onChange({ ...value, unpaid: true })
+        }}
         texts={TEXTS}
-        onChange={changes => onChange({ ...value, ...changes })}
+        onChange={changes => onChange({ ...value, ...changes, unpaid: false })}
         onLeave={onLeave}
       />
       {accounts.error && <div className="arc-form-error">{accounts.error}</div>}

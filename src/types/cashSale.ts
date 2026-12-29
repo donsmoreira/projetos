@@ -72,10 +72,23 @@ export interface SalePaymentData {
   parcels: SaleParcel[] | null;
 }
 
+/** Consulta da Psicologia finalizada e ainda não recebida */
+export interface OpenConsultation {
+  charge_id: string;
+  client_id: string;
+  client_name: string;
+  /** "Atendimento de dd/mm/aaaa", "Pacote de n atendimentos" */
+  description: string;
+  charge_date: string;
+  amount: number;
+}
+
 export interface CashSaleData {
   cashAccountId: string;
   /** unitPrice: só quando o preço foi alterado nesta venda */
   items: { serviceId: string; quantity: number; unitPrice: number | null }[];
+  /** Consultas recebidas nesta venda */
+  consultationIds: string[];
   /** Total que a pessoa viu na tela (o banco confere se o preço não mudou) */
   expectedTotal: number;
   discount: number;

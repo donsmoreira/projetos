@@ -80,6 +80,10 @@ export interface TherapySession {
   billing: SessionBilling;
   amount: number;
   receivable_id: string | null;
+  /** Situação da conta; null = sem conta, ou sem permissão no Contas a Receber */
+  receivables: { status: ReceivableStatus } | null;
+  /** Recebida pelo Caixa */
+  sale_item_id: string | null;
   package_id: string | null;
 }
 
@@ -93,7 +97,7 @@ export interface SessionFormData {
   amount: number;
   packageId: string;
   /** Usada quando a sessão é cobrada na hora */
-  payment: PaymentChoice;
+  payment: ChargeChoice;
   /** Sigilosa: só o psicólogo responsável */
   note: string;
 }
@@ -118,10 +122,16 @@ export interface PatientRecord {
   notes: string;
 }
 
+/** Forma de pagamento da Psicologia: a da NFS-e, mais "Ainda não pago" */
+export interface ChargeChoice extends PaymentChoice {
+  /** Fica em aberto, para receber depois no Caixa */
+  unpaid: boolean;
+}
+
 /** Cobrança criada e o que oferecer em seguida */
 export interface ChargeResult {
   receivableId: string;
-  /** recibo = já foi paga; receber = conta que veio da Agenda; null = a prazo */
+  /** recibo = já foi paga; receber = conta que veio da Agenda; null = a prazo ou em aberto */
   next: "recibo" | "receber" | null;
 }
 
@@ -144,6 +154,8 @@ export interface Charge {
   /** null = ainda não há recibo a emitir */
   receipt_amount: number | null;
   receipt_number: number | null;
+  /** Recebida pelo Caixa: número da venda (receivable_id é o código da venda) */
+  sale_number: number | null;
 }
 
 export interface PsychReceipt {

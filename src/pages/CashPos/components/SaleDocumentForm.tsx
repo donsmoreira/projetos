@@ -28,7 +28,12 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
   const [hasProvider, setHasProvider] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const refused = !canCreateInvoice
+  // Consulta da Psicologia ainda não emite nota: só os serviços
+  const services = sale.items.filter(item => item.service_id);
+
+  const refused = services.length === 0
+    ? "Consulta da Psicologia ainda não emite NFS-e."
+    : !canCreateInvoice
     ? "NFS-e bloqueada: seu usuário não tem permissão para montar notas de serviço."
     : !company?.nfse_enabled
       ? 'NFS-e bloqueada: marque "Emissão de NFS-e" em Configurações → Empresas.'
@@ -62,7 +67,7 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
     };
   }, [sale.id, refused]);
 
-  const next = invoices ? sale.items.find(item => !invoices.has(item.id)) : undefined;
+  const next = invoices ? services.find(item => !invoices.has(item.id)) : undefined;
 
   return (
     <div className="pos-document">
@@ -93,10 +98,10 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
 
       {blocked && <p id="pos-document-blocked" className="pos-hint">{blocked}</p>}
 
-      {!blocked && invoices && (sale.items.length > 1 || invoices.size > 0) && (
+      {!blocked && invoices && (services.length > 1 || invoices.size > 0) && (
         <>
           <ul>
-            {sale.items.map(item => {
+            {services.map(item => {
               const status = invoices.get(item.id);
 
               return (
@@ -112,7 +117,7 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
             })}
           </ul>
           <p className="pos-hint">
-            {sale.items.length > 1 && "É uma nota para cada serviço. "}
+            {services.length > 1 && "É uma nota para cada serviço. "}
             As notas montadas ficam em <Link to="/servicos/notas">Notas de serviço</Link>.
           </p>
         </>

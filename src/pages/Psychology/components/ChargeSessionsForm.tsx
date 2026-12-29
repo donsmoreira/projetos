@@ -5,8 +5,8 @@ import { usePermissions } from "../../../hooks/useCompany";
 import { chargeSessions } from "../../../services/psychologyService";
 import type { ChargeResult, TherapySession } from "../../../types/psychology";
 import { formatCurrency } from "../../../utils/currency";
-import { formatDateBR, todayISO } from "../../../utils/entryBatch";
-import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
+import { formatDateBR } from "../../../utils/entryBatch";
+import { chargeProblem, newChargeChoice } from "../../../utils/psychPayment";
 
 import ChargePayment from "./ChargePayment";
 
@@ -22,7 +22,7 @@ type ChargeSessionsFormProps = {
 function ChargeSessionsForm({ patientId, sessions, onCancel, onSaved }: ChargeSessionsFormProps) {
   const [selected, setSelected] = useState(() => sessions.map(item => item.id));
   const canReceive = usePermissions("contas_receber").canSettle;
-  const [payment, setPayment] = useState(() => newPaymentChoice(canReceive));
+  const [payment, setPayment] = useState(() => newChargeChoice(canReceive));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -33,10 +33,10 @@ function ChargeSessionsForm({ patientId, sessions, onCancel, onSaved }: ChargeSe
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const missing = paymentMissing({ ...payment, issueDate: todayISO() }, [], "de hoje");
+    const problem = chargeProblem(payment);
 
-    if (missing.length > 0) {
-      setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
+    if (problem) {
+      setErrorMessage(problem);
       return;
     }
 

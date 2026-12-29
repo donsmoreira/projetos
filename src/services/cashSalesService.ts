@@ -5,7 +5,8 @@ import type {
   CashSale,
   CashSaleData,
   CashSaleItem,
-  CashSalePayment
+  CashSalePayment,
+  OpenConsultation
 } from "../types/cashSale";
 
 const SALE_NUMBERS = ["subtotal", "discount", "total", "change_amount"] as const;
@@ -100,7 +101,10 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
   const { data: saleId, error } = await supabase.rpc("finish_cash_sale", {
     p_request_id: requestId,
     p_cash_account_id: sale.cashAccountId,
-    p_items: sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity, unit_price: item.unitPrice })),
+    p_items: [
+      ...sale.consultationIds.map(id => ({ charge_id: id })),
+      ...sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity, unit_price: item.unitPrice }))
+    ],
     p_expected_total: sale.expectedTotal,
     p_discount: sale.discount,
     p_client_id: sale.clientId,
@@ -131,6 +135,32 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
   }
 
   return normalizeSale(data);
+}
+
+/** Consultas da Psicologia finalizadas e ainda não recebidas, da mais antiga para a mais nova. */
+export async function listOpenConsultations(): Promise<OpenConsultation[]> {
+  const PAGE = 1000;
+  const rows: OpenConsultation[] = [];
+
+  for (;;) {
+    const { data, error } = await supabase
+      .rpc("cash_open_consultations")
+      .order("charge_date")
+      .order("client_name")
+      .order("charge_id")
+      .range(rows.length, rows.length + PAGE - 1);
+
+    if (error) {
+      fail(error);
+    }
+
+    const page = (data ?? []) as OpenConsultation[];
+    rows.push(...page.map(row => ({ ...row, amount: Number(row.amount) })));
+
+    if (page.length < PAGE) {
+      return rows;
+    }
+  }
 }
 
 /** Cancela a venda e desfaz o financeiro dela. */

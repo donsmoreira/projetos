@@ -83,6 +83,40 @@
   font-size: 17px;
 }
 
+/* Serviços | Consultas */
+.pos-source {
+  display: flex;
+  gap: 4px;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.pos-source button {
+  padding: 8px 14px;
+
+  border: none;
+  border-bottom: 2px solid transparent;
+
+  background: transparent;
+  color: var(--text-light);
+
+  cursor: pointer;
+
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pos-source button.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+
+.pos-consultations {
+  max-height: 340px;
+
+  overflow-y: auto;
+}
+
 .pos-search {
   flex: none;
 }

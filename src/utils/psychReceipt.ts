@@ -21,12 +21,20 @@ const STYLE = `
 const formatDate = (date: string) => date.slice(0, 10).split("-").reverse().join("/");
 
 function reasonText(receipt: PsychReceipt) {
-  if (receipt.package_sessions) {
-    return `pacote de ${receipt.package_sessions} ${receipt.package_sessions === 1 ? "atendimento psicológico" : "atendimentos psicológicos"}`;
-  }
-
   const dates = receipt.session_dates.map(formatDate);
 
+  if (receipt.package_sessions) {
+    const count = receipt.package_sessions;
+    const text = `pacote de ${count} ${count === 1 ? "atendimento psicológico" : "atendimentos psicológicos"}`;
+
+    // Venda do Caixa com pacote e sessões avulsas juntos
+    return dates.length > 0 ? `${text} e a ${sessionsText(dates)}` : text;
+  }
+
+  return sessionsText(dates);
+}
+
+function sessionsText(dates: string[]) {
   if (dates.length <= 1) return `atendimento psicológico${dates.length ? ` de ${dates[0]}` : ""}`;
   return `${dates.length} atendimentos psicológicos, de ${dates.slice(0, -1).join(", ")} e ${dates[dates.length - 1]}`;
 }
@@ -37,7 +45,7 @@ function paymentText(receipt: PsychReceipt) {
   const count = receipt.installments ?? 1;
 
   // Crediário é o combinado, não a forma como a parcela foi paga
-  if (method === "crediario") return count > 1 ? `, parcela ${receipt.installment} de ${count}` : "";
+  if (method === "crediario") return count > 1 && receipt.installment ? `, parcela ${receipt.installment} de ${count}` : "";
   if (!method) return "";
 
   return `. Forma de pagamento: ${PAYMENT_METHOD_LABELS[method]}${method === "credito" && count > 1 ? ` em ${count} vezes` : ""}`;

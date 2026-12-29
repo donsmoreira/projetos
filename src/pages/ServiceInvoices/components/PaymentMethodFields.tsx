@@ -19,6 +19,8 @@ type PaymentMethodFieldsProps = {
   loading: boolean;
   /** false = quem usa não pode dar baixa: só a prazo */
   canReceive?: boolean;
+  /** Terceira escolha, só onde faz sentido receber depois (Psicologia) */
+  unpaid?: { active: boolean; label: string; hint: string; onSelect: () => void };
   /** Frases que mudam de uma tela para outra */
   texts: {
     accountRequired: string;
@@ -39,7 +41,7 @@ type PaymentMethodFieldsProps = {
 
 /** Forma de pagamento (à vista ou a prazo) e a prévia do que vai para o Contas a Receber. */
 function PaymentMethodFields({
-  value, baseDate, amount, accounts, loading, canReceive = true, texts, onChange, onLeave
+  value, baseDate, amount, accounts, loading, canReceive = true, unpaid, texts, onChange, onLeave
 }: PaymentMethodFieldsProps) {
   const id = useId();
   const form = { ...value, issueDate: baseDate };
@@ -56,7 +58,11 @@ function PaymentMethodFields({
   }
 
   function chooseTerm(term: PaymentTerm) {
-    if (term === value.paymentTerm) return;
+    if (term === value.paymentTerm) {
+      if (unpaid?.active) onChange({ paymentTerm: term });
+      return;
+    }
+
     const method = PAYMENT_METHODS[term][0][0];
     onChange({ paymentTerm: term, paymentMethod: method, installments: 1, firstDueDate: "", ...accountReset(method) });
   }
@@ -69,27 +75,48 @@ function PaymentMethodFields({
     });
   }
 
-  return (
+  const choice = (
     <>
-      <div className="nfse-pay-choice" role="radiogroup" aria-label="À vista ou a prazo">
+      <div className="nfse-pay-choice" role="radiogroup" aria-label="Quando o pagamento é feito">
         {([["a_vista", "À vista"], ["a_prazo", "A prazo"]] as [PaymentTerm, string][]).map(([term, label]) => (
           <button
             key={term}
             type="button"
             role="radio"
-            aria-checked={value.paymentTerm === term}
-            className={value.paymentTerm === term ? "is-active" : ""}
+            aria-checked={!unpaid?.active && value.paymentTerm === term}
+            className={!unpaid?.active && value.paymentTerm === term ? "is-active" : ""}
             disabled={term === "a_vista" && !canReceive}
             onClick={() => chooseTerm(term)}
           >
             {label}
           </button>
         ))}
+        {unpaid && (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={unpaid.active}
+            className={unpaid.active ? "is-active" : ""}
+            onClick={unpaid.onSelect}
+          >
+            {unpaid.label}
+          </button>
+        )}
       </div>
 
       {!canReceive && (
         <small className="arc-hint">À vista precisa da permissão de baixar no Contas a Receber.</small>
       )}
+    </>
+  );
+
+  if (unpaid?.active) {
+    return <>{choice}<small className="arc-hint">{unpaid.hint}</small></>;
+  }
+
+  return (
+    <>
+      {choice}
 
       <div className="nfse-pay-methods" role="radiogroup" aria-label="Forma de pagamento">
         {PAYMENT_METHODS[value.paymentTerm].map(([method, label, hint]) => (

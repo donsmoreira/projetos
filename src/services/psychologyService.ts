@@ -2,9 +2,9 @@ import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
 import type { Appointment } from "../types/appointment";
-import type { PaymentChoice } from "../types/serviceInvoice";
 import type {
   Charge,
+  ChargeChoice,
   ChargeResult,
   Patient,
   PatientFormData,
@@ -47,7 +47,9 @@ async function fetchAll<T>(
 }
 
 /** Forma de pagamento no formato das funções do banco */
-function toPayment(choice: PaymentChoice) {
+function toPayment(choice: ChargeChoice) {
+  if (choice.unpaid) return { term: "em_aberto" };
+
   return {
     term: choice.paymentTerm,
     method: choice.paymentMethod,
@@ -58,8 +60,8 @@ function toPayment(choice: PaymentChoice) {
 }
 
 /** À vista e cartão de crédito: o paciente já pagou, então o recibo já pode sair */
-function chargeResult(receivableId: string, choice: PaymentChoice): ChargeResult {
-  return { receivableId, next: choice.paymentMethod === "crediario" ? null : "recibo" };
+function chargeResult(receivableId: string, choice: ChargeChoice): ChargeResult {
+  return { receivableId, next: choice.unpaid || choice.paymentMethod === "crediario" ? null : "recibo" };
 }
 
 /* ---------- Pacientes ---------- */
@@ -187,12 +189,12 @@ export async function listSessions(
   filter: { patientId?: string; start?: string; end?: string; toCharge?: boolean }
 ): Promise<TherapySession[]> {
   const rows = await fetchAll<TherapySession>((from, to) => {
-    let query = supabase.from("psych_sessions").select("*");
+    let query = supabase.from("psych_sessions").select("*, receivables (status)");
 
     if (filter.patientId) query = query.eq("patient_id", filter.patientId);
     if (filter.start) query = query.gte("session_date", filter.start);
     if (filter.end) query = query.lte("session_date", filter.end);
-    if (filter.toCharge) query = query.is("receivable_id", null).in("billing", ["sessao", "mes"]).gt("amount", 0);
+    if (filter.toCharge) query = query.is("receivable_id", null).is("sale_item_id", null).in("billing", ["sessao", "mes"]).gt("amount", 0);
 
     return query
       .order("session_date", { ascending: false })
@@ -300,7 +302,7 @@ export async function sellPackage(
   patientId: string,
   sessions: number,
   amount: number,
-  payment: PaymentChoice
+  payment: ChargeChoice
 ): Promise<ChargeResult | null> {
   const { data, error } = await supabase.rpc("psych_sell_package", {
     p_patient_id: patientId,
@@ -341,7 +343,7 @@ export async function listCharges(patientId?: string): Promise<Charge[]> {
 }
 
 /** Junta as sessões escolhidas em uma cobrança só. */
-export async function chargeSessions(patientId: string, sessionIds: string[], payment: PaymentChoice): Promise<ChargeResult> {
+export async function chargeSessions(patientId: string, sessionIds: string[], payment: ChargeChoice): Promise<ChargeResult> {
   const { data, error } = await supabase.rpc("psych_charge_sessions", {
     p_patient_id: patientId,
     p_session_ids: sessionIds,

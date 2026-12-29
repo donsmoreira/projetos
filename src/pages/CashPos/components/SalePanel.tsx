@@ -8,7 +8,7 @@ import SearchSelect from "../../../components/SearchSelect/SearchSelect";
 import { createCashSale } from "../../../services/cashSalesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CardMachine } from "../../../types/cardMachine";
-import type { CashSale, CashSaleData, SalePaymentData } from "../../../types/cashSale";
+import type { CashSale, CashSaleData, OpenConsultation, SalePaymentData } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
 import { formatCurrency } from "../../../utils/currency";
@@ -17,6 +17,7 @@ import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayme
 import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
 import type { PaymentDraft, PaymentTab } from "./paymentDraft";
 import CartPrice from "./CartPrice";
+import ConsultationList from "./ConsultationList";
 import PaymentFields from "./PaymentFields";
 import ServiceSearch from "./ServiceSearch";
 
@@ -33,6 +34,8 @@ type SalePanelProps = {
   clients: Client[];
   bankAccounts: AccountWithBalance[];
   machines: CardMachine[];
+  /** Consultas a receber; undefined = empresa sem o módulo Psicologia */
+  consultations: OpenConsultation[] | null | undefined;
   /** Permissão "Alterar" no Caixa: pode mudar o preço do item na venda */
   canEditPrice: boolean;
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
@@ -42,10 +45,13 @@ type SalePanelProps = {
   onFinished: (sale: CashSale) => void;
 };
 
-function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPrice, onChanged, onPrint, onFinished }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, consultations, canEditPrice, onChanged, onPrint, onFinished }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
+  const [tab, setTab] = useState<"servicos" | "consultas">("servicos");
   const [cart, setCart] = useState<CartItem[]>([]);
+  // Consultas nesta venda: todas do mesmo paciente
+  const [visits, setVisits] = useState<OpenConsultation[]>([]);
   const [clientId, setClientId] = useState("");
   const [discount, setDiscount] = useState(0);
 
@@ -87,7 +93,8 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
     return { ...item, service, unitPrice: item.price ?? service.unit_price };
   });
 
-  const subtotal = items.reduce((sum, item) => sum + toCents(item.unitPrice) * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + toCents(item.unitPrice) * item.quantity, 0)
+    + visits.reduce((sum, visit) => sum + toCents(visit.amount), 0);
   const total = subtotal - toCents(discount);
   const remaining = total - payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
   const cents = draft.amount === null ? Math.max(remaining, 0) : toCents(draft.amount);
@@ -116,6 +123,18 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
     );
   }
 
+  function addVisit(visit: OpenConsultation) {
+    touch();
+
+    if (clientId && clientId !== visit.client_id) {
+      setErrorMessage(`Esta venda está no nome de ${client?.name ?? "outro cliente"}. Finalize esta venda ou troque o cliente antes de cobrar ${visit.client_name}.`);
+      return;
+    }
+
+    setClientId(visit.client_id);
+    setVisits(current => current.some(item => item.charge_id === visit.charge_id) ? current : [...current, visit]);
+  }
+
   function changeQuantity(id: string, step: number) {
     touch();
     setCart(current => current
@@ -131,6 +150,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
   function resetSale() {
     setRound(current => current + 1);
     setCart([]);
+    setVisits([]);
     setClientId("");
     setDiscount(0);
     setPayments([]);
@@ -144,8 +164,10 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
   }
 
   function validateCart(): string {
-    if (items.length === 0) {
-      return "Coloque pelo menos um serviço na venda.";
+    if (items.length === 0 && visits.length === 0) {
+      return consultations === undefined
+        ? "Coloque pelo menos um serviço na venda."
+        : "Coloque pelo menos um serviço ou uma consulta na venda.";
     }
 
     return total <= 0 ? "O desconto precisa ser menor que o total da venda." : "";
@@ -214,6 +236,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
     const data: CashSaleData = {
       cashAccountId: cash.id,
       items: items.map(item => ({ serviceId: item.service.id, quantity: item.quantity, unitPrice: item.price })),
+      consultationIds: visits.map(visit => visit.charge_id),
       expectedTotal: total / 100,
       discount,
       clientId: clientId || null,
@@ -248,14 +271,65 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
   return (
     <div className="pos-grid">
       <section className="pos-box">
-        <h3>Serviços</h3>
+        {consultations === undefined ? <h3>Serviços</h3> : (
+          <div className="pos-source" role="tablist" aria-label="O que cobrar">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "servicos"}
+              className={tab === "servicos" ? "is-active" : ""}
+              onClick={() => setTab("servicos")}
+            >
+              Serviços
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "consultas"}
+              className={tab === "consultas" ? "is-active" : ""}
+              onClick={() => setTab("consultas")}
+            >
+              Consultas{consultations ? ` (${consultations.length})` : ""}
+            </button>
+          </div>
+        )}
 
-        <ServiceSearch services={services} onPick={addService} />
+        {tab === "consultas" && consultations !== undefined ? (
+          <ConsultationList
+            consultations={consultations}
+            selected={visits.map(visit => visit.charge_id)}
+            onPick={addVisit}
+          />
+        ) : <ServiceSearch services={services} onPick={addService} />}
+
+        {tab === "consultas" && items.length + visits.length > 0 && <h3>Nesta venda</h3>}
 
         <div className="pos-cart">
-          {items.length === 0 && (
+          {tab === "servicos" && items.length + visits.length === 0 && (
             <p className="pos-empty">Busque um serviço acima para colocar na venda.</p>
           )}
+
+          {visits.map(visit => (
+            <div key={visit.charge_id} className="pos-cart-item">
+              <span className="pos-cart-name">
+                {visit.description}
+                <small>Consulta de {visit.client_name}</small>
+              </span>
+              <span className="pos-quantity">
+                <button
+                  type="button"
+                  onClick={() => {
+                    touch();
+                    setVisits(current => current.filter(item => item.charge_id !== visit.charge_id));
+                  }}
+                  aria-label={`Tirar ${visit.description}`}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </span>
+              <strong>{formatCurrency(visit.amount)}</strong>
+            </div>
+          ))}
 
           {items.map(({ service, quantity, price, unitPrice }) => (
             <div key={service.id} className="pos-cart-item">
@@ -322,6 +396,12 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPri
             options={clientOptions}
             onChange={value => {
               touch();
+
+              if (visits.length > 0 && value !== visits[0].client_id) {
+                setErrorMessage(`A venda tem consulta de ${visits[0].client_name}. Tire a consulta para trocar o cliente.`);
+                return;
+              }
+
               setClientId(value);
             }}
             placeholder={usesCrediario ? "Escolha o cliente" : "Consumidor final"}

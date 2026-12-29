@@ -10,7 +10,7 @@ import { SESSION_BILLING_LABELS } from "../../../types/psychology";
 import type { Attendance, ChargeResult, Modality, Patient, SessionBilling, SessionFormData } from "../../../types/psychology";
 import { formatCurrency } from "../../../utils/currency";
 import { todayISO } from "../../../utils/entryBatch";
-import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
+import { chargeProblem, newChargeChoice } from "../../../utils/psychPayment";
 import { minutes as toMinutes } from "../../Agenda/agendaUtils";
 import { useLoad } from "../useLoad";
 
@@ -50,7 +50,7 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
       billing: hasReceivable ? "sessao" : patient.billing_mode,
       amount: appointment?.amount || patient.session_price,
       packageId: "",
-      payment: newPaymentChoice(canReceive),
+      payment: newChargeChoice(canReceive),
       note: ""
     };
   });
@@ -75,13 +75,11 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
       return;
     }
 
-    if (chargesNow) {
-      const missing = paymentMissing({ ...form.payment, issueDate: todayISO() }, [], "de hoje");
+    const problem = chargesNow ? chargeProblem(form.payment) : "";
 
-      if (missing.length > 0) {
-        setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
-        return;
-      }
+    if (problem) {
+      setErrorMessage(problem);
+      return;
     }
 
     let charge: ChargeResult | null;

@@ -17,13 +17,13 @@ import { useCompany, usePermissions } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCardMachines } from "../../services/cardMachinesService";
 import { printSessionClosing } from "../../services/cashClosingService";
-import { listCashSales } from "../../services/cashSalesService";
+import { listCashSales, listOpenConsultations } from "../../services/cashSalesService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CardMachine } from "../../types/cardMachine";
-import type { CashSale, CashSaleItem } from "../../types/cashSale";
+import type { CashSale, CashSaleItem, OpenConsultation } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
 import type { Service } from "../../types/service";
@@ -50,6 +50,8 @@ type PosData = {
   services: Service[];
   clients: Client[];
   machines: CardMachine[];
+  /** null = não deu para carregar (as vendas de serviço continuam) */
+  consultations: OpenConsultation[] | null;
 };
 
 type ModalState =
@@ -74,16 +76,18 @@ const EMPTY: PosData = {
   openSessions: new Map(),
   services: [],
   clients: [],
-  machines: []
+  machines: [],
+  consultations: []
 };
 
 async function fetchData(): Promise<PosData> {
-  const [accounts, openSessions, services, clients, machines] = await Promise.all([
+  const [accounts, openSessions, services, clients, machines, consultations] = await Promise.all([
     listAccountsWithBalance(),
     listOpenSessions(),
     listServices(),
     listClients(),
-    listCardMachines()
+    listCardMachines(),
+    listOpenConsultations().catch(() => null)
   ]);
 
   return {
@@ -92,7 +96,8 @@ async function fetchData(): Promise<PosData> {
     openSessions,
     services,
     clients,
-    machines
+    machines,
+    consultations
   };
 }
 
@@ -125,7 +130,8 @@ function getErrorMessage(error: unknown, fallback: string) {
 function CashPos() {
   const permissions = usePermissions("caixa");
   const invoicePermissions = usePermissions("notas_servico");
-  const company = useCompany().active?.company;
+  const { active, hasFeature } = useCompany();
+  const company = active?.company;
 
   const [data, setData] = useState<PosData>(EMPTY);
   const [selectedId, setSelectedId] = useState("");
@@ -327,6 +333,7 @@ function CashPos() {
           clients={data.clients}
           bankAccounts={data.bankAccounts}
           machines={data.machines}
+          consultations={hasFeature("psicologia") ? data.consultations : undefined}
           canEditPrice={permissions.canUpdate}
           onChanged={load}
           onPrint={handlePrint}

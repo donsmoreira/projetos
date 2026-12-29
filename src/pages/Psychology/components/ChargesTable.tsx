@@ -20,6 +20,13 @@ type ChargesTableProps = {
   onChanged: () => Promise<void> | void;
 };
 
+function chargeNote(charge: Charge) {
+  const method = charge.payment_method ? PAYMENT_METHOD_LABELS[charge.payment_method] : "";
+
+  if (charge.sale_number) return [`Caixa, venda nº ${charge.sale_number}`, method].filter(Boolean).join(" · ");
+  return method || (charge.status === "pendente" ? "Ainda não pago" : "");
+}
+
 function ChargeBadge({ charge }: { charge: Charge }) {
   if (charge.status === "recebido") return <span className="psych-badge psych-badge-ok">Recebida</span>;
   if (charge.status !== "pendente") return <span className="psych-badge">Renegociada</span>;
@@ -96,15 +103,13 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
                 )}
                 <td>
                   {charge.description}
-                  {charge.payment_method && (
-                    <small className="psych-pay-method">{PAYMENT_METHOD_LABELS[charge.payment_method]}</small>
-                  )}
+                  {chargeNote(charge) && <small className="psych-pay-method">{chargeNote(charge)}</small>}
                 </td>
                 <td>{formatCurrency(charge.status === "recebido" ? charge.received_value ?? charge.total : charge.total)}</td>
                 <td><ChargeBadge charge={charge} /></td>
                 <td>{charge.receipt_number ? `Nº ${charge.receipt_number}` : "—"}</td>
                 <td className="suppliers-actions">
-                  {charge.status === "pendente" && receivablePermissions.canSettle && (
+                  {charge.status === "pendente" && !charge.sale_number && receivablePermissions.canSettle && (
                     <button
                       type="button"
                       className="suppliers-action-button"
@@ -127,7 +132,7 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
                       <Printer size={16} />
                     </button>
                   )}
-                  {charge.status === "pendente" && !charge.is_package && charge.root_id === charge.receivable_id
+                  {charge.status === "pendente" && !charge.sale_number && !charge.is_package && charge.root_id === charge.receivable_id
                     && permissions.canUpdate && (
                     <button
                       type="button"
