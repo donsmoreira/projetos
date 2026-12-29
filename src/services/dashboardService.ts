@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import { listCreditCards } from "./creditCardsService";
 import { formatAccountBank } from "../utils/bank";
+import type { ForecastEntry } from "../utils/cashForecast";
 import { todayISO } from "../utils/entryFilters";
 
 import type {
@@ -263,6 +264,41 @@ function getOverdue(entries: (PayableRow | ReceivableRow)[], today: string): Ove
     total: overdue.reduce((sum, entry) => sum + Math.round(calculateEntryValue(entry) * 100), 0) / 100,
     // A lista já vem em ordem de vencimento
     oldestDate: overdue[0]?.due_date ?? ""
+  };
+}
+
+/** Saldo de hoje (igual ao do Dashboard) e as contas em aberto, para o fluxo de caixa projetado. */
+export async function getForecastData(): Promise<{ balance: number; entries: ForecastEntry[] }> {
+  const [payables, receivables, accountRows, transactions] = await Promise.all([
+    getPendingPayables(),
+    getPendingReceivables(),
+    getBankAccounts(),
+    getBankTransactions()
+  ]);
+
+  const cents = buildBankAccounts(accountRows, transactions)
+    .reduce((sum, account) => sum + Math.round(account.balance * 100), 0);
+
+  return {
+    balance: cents / 100,
+    entries: [
+      ...receivables.map(entry => ({
+        id: entry.id,
+        kind: "receber" as const,
+        party: getRelationName(entry.clients, "Cliente não informado"),
+        description: entry.description,
+        dueDate: entry.due_date,
+        value: calculateEntryValue(entry)
+      })),
+      ...payables.map(entry => ({
+        id: entry.id,
+        kind: "pagar" as const,
+        party: getRelationName(entry.suppliers, "Fornecedor não informado"),
+        description: entry.description,
+        dueDate: entry.due_date,
+        value: calculateEntryValue(entry)
+      }))
+    ]
   };
 }
 

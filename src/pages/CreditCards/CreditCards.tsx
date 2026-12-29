@@ -245,6 +245,7 @@ function CreditCards() {
               key={invoiceCard.id}
               card={invoiceCard}
               canCreate={permissions.canCreate}
+              canUpdate={permissions.canUpdate}
               canDelete={permissions.canDelete}
               canSettle={permissions.canSettle}
               onChanged={loadCards}

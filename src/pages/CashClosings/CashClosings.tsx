@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
-import PrintButton from "../../components/PrintButton/PrintButton";
+import ReportButtons from "../../components/ReportButtons/ReportButtons";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { useCompany } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCashClosings } from "../../services/cashSessionService";
 import { formatCurrency } from "../../utils/currency";
-import { printReport } from "../../utils/printReport";
+import type { ReportDocument } from "../../utils/printReport";
 import { METHOD_LABELS, toCents } from "../../utils/salePayment";
 
 import type { AccountWithBalance } from "../../types/bankAccount";
@@ -121,12 +121,12 @@ function CashClosings() {
     };
   }, [rows]);
 
-  function handlePrint() {
+  function getReport(): ReportDocument | null {
     if (!company || !rows) {
-      return;
+      return null;
     }
 
-    printReport({
+    return {
       company,
       title: "Relatório de fechamento de caixa",
       filters: [
@@ -150,7 +150,7 @@ function CashClosings() {
         ...totals.methods.map(item => formatCurrency(item.value)),
         formatCurrency(totals.total)
       ]
-    });
+    };
   }
 
   return (
@@ -161,7 +161,7 @@ function CashClosings() {
           <p>Vendas de cada fechamento por forma de pagamento. Vendas canceladas e caixas ainda abertos não entram.</p>
         </div>
 
-        <PrintButton onClick={handlePrint} disabled={!company || !rows?.length || Boolean(errorMessage)} />
+        <ReportButtons getReport={getReport} disabled={!company || !rows?.length || Boolean(errorMessage)} />
       </section>
 
       <form

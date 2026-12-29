@@ -249,3 +249,47 @@ input:-webkit-autofill:focus {
 * {
   scrollbar-color: var(--border-strong) transparent;
 }
+
+/* JANELAS E FORMULÁRIOS EM TELA CHEIA NO CELULAR
+   (vale para todas as janelas; os avisos pequenos de confirmação continuam no meio) */
+@media (max-width: 640px) {
+  body [class$="modal-backdrop"] {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  body [class$="modal-backdrop"] > [role="dialog"] {
+    width: 100%;
+    max-width: none !important;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+
+    display: flex;
+    flex-direction: column;
+
+    border: none;
+    border-radius: 0;
+  }
+
+  body [class$="modal-backdrop"] > [role="dialog"] > header {
+    flex-shrink: 0;
+  }
+
+  body [class$="modal-backdrop"] > [role="dialog"] > [class$="modal-body"] {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    /* Espaço para a barra do iPhone */
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  /* Letra de 16px: com menos que isso o iPhone dá zoom sozinho ao tocar no campo */
+  body [class$="modal-backdrop"] :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}

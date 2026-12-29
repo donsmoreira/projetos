@@ -11,7 +11,7 @@ function fail(error: { message: string }): never {
 export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow[]> {
   const { data, error } = await supabase
     .from("card_transactions")
-    .select("id, transaction_date, description, value, settled, installment_group_id, installment_index, installment_count, invoice_month, purchase_total, settlement_id, cost_center_id, business_unit_id, document_number, management_accounts (name), suppliers (name)")
+    .select("id, transaction_date, description, value, settled, installment_group_id, installment_index, installment_count, invoice_month, purchase_total, settlement_id, management_account_id, cost_center_id, business_unit_id, supplier_id, document_number, carried_kind, management_accounts (name), suppliers (name)")
     .eq("card_id", cardId)
     .order("transaction_date", { ascending: false });
 
@@ -35,11 +35,14 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
       invoice_month: row.invoice_month,
       purchase_total: row.purchase_total === null ? null : Number(row.purchase_total),
       settlement_id: row.settlement_id,
+      management_account_id: row.management_account_id,
       management_account_name: (account as { name?: string } | null)?.name ?? null,
       cost_center_id: row.cost_center_id,
       business_unit_id: row.business_unit_id,
+      supplier_id: row.supplier_id,
       supplier_name: (supplier as { name?: string } | null)?.name ?? null,
-      document_number: row.document_number
+      document_number: row.document_number,
+      carried_kind: row.carried_kind
     };
   });
 }
@@ -48,7 +51,7 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
 export async function listCardSettlements(cardId: string): Promise<CardSettlementRow[]> {
   const { data, error } = await supabase
     .from("card_settlements")
-    .select("id, settlement_date, value, invoice_month, bank_account_id, notes")
+    .select("id, settlement_date, value, invoice_month, bank_account_id, notes, carried_value, carried_to_month")
     .eq("card_id", cardId)
     .order("settlement_date", { ascending: false });
 
@@ -56,12 +59,14 @@ export async function listCardSettlements(cardId: string): Promise<CardSettlemen
     fail(error);
   }
 
-  return (data ?? []).map(row => ({ ...row, value: Number(row.value || 0) }));
+  return (data ?? []).map(row => ({
+    ...row,
+    value: Number(row.value || 0),
+    carried_value: Number(row.carried_value || 0)
+  }));
 }
 
-/** Lança a compra: o banco divide nas parcelas e coloca cada uma na fatura certa. */
-export async function createCardPurchase(data: {
-  cardId: string;
+export interface CardPurchaseData {
   date: string;
   description: string;
   total: number;
@@ -71,9 +76,10 @@ export async function createCardPurchase(data: {
   businessUnitId: string | null;
   supplierId: string | null;
   documentNumber: string;
-}): Promise<void> {
-  const { error } = await supabase.rpc("create_card_purchase", {
-    p_card_id: data.cardId,
+}
+
+function purchaseParams(data: CardPurchaseData) {
+  return {
     p_date: data.date,
     p_description: data.description.trim(),
     p_total: data.total,
@@ -83,7 +89,21 @@ export async function createCardPurchase(data: {
     p_business_unit_id: data.businessUnitId || null,
     p_supplier_id: data.supplierId || null,
     p_document_number: data.documentNumber.trim() || null
-  });
+  };
+}
+
+/** Lança a compra: o banco divide nas parcelas e coloca cada uma na fatura certa. */
+export async function createCardPurchase(cardId: string, data: CardPurchaseData): Promise<void> {
+  const { error } = await supabase.rpc("create_card_purchase", { p_card_id: cardId, ...purchaseParams(data) });
+
+  if (error) {
+    fail(error);
+  }
+}
+
+/** Altera a compra inteira (todas as parcelas). */
+export async function updateCardPurchase(groupId: string, data: CardPurchaseData): Promise<void> {
+  const { error } = await supabase.rpc("update_card_purchase", { p_group_id: groupId, ...purchaseParams(data) });
 
   if (error) {
     fail(error);
@@ -99,20 +119,25 @@ export async function deleteCardPurchase(groupId: string): Promise<void> {
   }
 }
 
-/** Paga (baixa) o que está em aberto na fatura, pela conta ou caixa. */
+/** Paga a fatura pela conta ou caixa. Pagando só uma parte, o resto vai para a próxima fatura. */
 export async function payCardInvoice(data: {
   cardId: string;
   invoiceMonth: string;
   accountId: string;
   date: string;
   notes: string;
+  amount: number;
+  /** Juros cobrados pelo banco sobre o que faltou */
+  charges: number;
 }): Promise<void> {
   const { error } = await supabase.rpc("pay_card_invoice", {
     p_card_id: data.cardId,
     p_invoice_month: data.invoiceMonth,
     p_account_id: data.accountId,
     p_date: data.date,
-    p_notes: data.notes
+    p_notes: data.notes,
+    p_amount: data.amount,
+    p_charges: data.charges
   });
 
   if (error) {

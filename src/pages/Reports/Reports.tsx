@@ -57,9 +57,9 @@ import {
   seriesTable,
   transactionsTable
 } from "../../utils/financialReportPrint";
-import { printReport } from "../../utils/printReport";
+import type { ReportDocument } from "../../utils/printReport";
 import { formatCurrency } from "../../utils/currency";
-import PrintButton from "../../components/PrintButton/PrintButton";
+import ReportButtons from "../../components/ReportButtons/ReportButtons";
 import { useCompany } from "../../hooks/useCompany";
 
 import ReportFilters from "./components/ReportFilters";
@@ -404,17 +404,17 @@ function Reports() {
     }
   }
 
-  /** Imprime o que está na tela: a tabela ou o gráfico escolhido, com os números dele. */
-  function handlePrint() {
+  /** O que está na tela, para imprimir ou exportar: a tabela ou o gráfico escolhido, com os números dele. */
+  function getReport(): ReportDocument | null {
     if (!company) {
-      return;
+      return null;
     }
 
     const svg = view === "descritivo"
       ? undefined
       : viewRef.current?.querySelector(".recharts-wrapper > svg")?.outerHTML;
 
-    printReport({
+    return {
       company,
       title: `Relatório - ${viewInfo[view].title}`,
       filters: describeReportFilters(reportFilters, detailSearch.applied, report.transactions, groupItems),
@@ -435,7 +435,7 @@ function Reports() {
         : undefined,
       ...getPrintTable(),
       landscape: true
-    });
+    };
   }
 
   return (
@@ -449,7 +449,7 @@ function Reports() {
           </p>
         </div>
 
-        <PrintButton onClick={handlePrint} disabled={!canPrint} />
+        <ReportButtons getReport={getReport} disabled={!canPrint} />
       </section>
 
       <section className="reports-content">

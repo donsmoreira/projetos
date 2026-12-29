@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { ChevronLeft, ChevronRight, CreditCard as CardIcon, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard as CardIcon, Pencil, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
 
 import EntryDimensions from "../../../components/EntryDimensions/EntryDimensions";
 import Modal from "../../../components/Modal/Modal";
@@ -33,6 +33,7 @@ import { appAlert, appConfirm } from "../../../components/Dialog/dialog";
 type CardInvoicesProps = {
   card: CreditCard;
   canCreate: boolean;
+  canUpdate: boolean;
   canDelete: boolean;
   canSettle: boolean;
   /** Recarrega a lista de cartões (limite usado) */
@@ -48,7 +49,7 @@ function today() {
 type ModalState = "purchase" | "pay" | null;
 
 /** Faturas do cartão: histórico de cada mês, pagamento e previsão das próximas. */
-function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: CardInvoicesProps) {
+function CardInvoices({ card, canCreate, canUpdate, canDelete, canSettle, onChanged }: CardInvoicesProps) {
   const [purchases, setPurchases] = useState<CardPurchaseRow[]>([]);
   const [settlements, setSettlements] = useState<CardSettlementRow[]>([]);
   // Para mostrar os nomes do centro e da unidade
@@ -57,6 +58,7 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
+  const [editing, setEditing] = useState<CardPurchaseRow | null>(null);
 
   const closingDay = card.closing_day ?? 0;
   const dueDay = card.due_day ?? 0;
@@ -155,7 +157,7 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
 
   async function handleReverse(settlement: CardSettlementRow) {
     if (!await appConfirm(
-      `Estornar o pagamento de ${formatCurrency(settlement.value)} feito em ${formatDay(settlement.settlement_date)}? A saída da conta/caixa é desfeita e a fatura volta a ficar em aberto.`
+      `Estornar o pagamento de ${formatCurrency(settlement.value)} feito em ${formatDay(settlement.settlement_date)}? A saída da conta/caixa é desfeita e a fatura volta a ficar em aberto.${settlement.carried_value > 0 ? " O saldo e os juros que foram para a próxima fatura também são desfeitos." : ""}`
     )) {
       return;
     }
@@ -269,6 +271,9 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
                 <div key={settlement.id} className="invoice-payment">
                   <span>
                     Pago {formatCurrency(settlement.value)} em {formatDay(settlement.settlement_date)}
+                    {settlement.carried_value > 0 && settlement.carried_to_month
+                      ? ` · ${formatCurrency(settlement.carried_value)} foram para a fatura de ${invoiceLabel(settlement.carried_to_month)}`
+                      : ""}
                     {settlement.notes ? ` · ${settlement.notes}` : ""}
                   </span>
                   {canSettle && (
@@ -333,7 +338,18 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
                           </span>
                         </td>
                         <td className="invoice-actions">
-                          {canDelete && !locked && (
+                          {canUpdate && item.installment_group_id && item.carried_kind !== "saldo" && (
+                            <button
+                              type="button"
+                              className="invoice-delete invoice-edit"
+                              onClick={() => setEditing(item)}
+                              title={item.installment_count > 1 ? "Editar a compra (todas as parcelas)" : "Editar a compra"}
+                              aria-label="Editar compra"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          )}
+                          {canDelete && !locked && item.carried_kind !== "saldo" && (
                             <button
                               type="button"
                               className="invoice-delete"
@@ -390,6 +406,21 @@ function CardInvoices({ card, canCreate, canDelete, canSettle, onChanged }: Card
             onCancel={() => setModal(null)}
             onSaved={async () => {
               setModal(null);
+              await refresh();
+            }}
+          />
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title="Editar compra" subtitle={card.name} onClose={() => setEditing(null)}>
+          <CardPurchaseForm
+            card={card}
+            purchase={editing}
+            locked={groupsWithPaid.has(editing.installment_group_id)}
+            onCancel={() => setEditing(null)}
+            onSaved={async () => {
+              setEditing(null);
               await refresh();
             }}
           />

@@ -1,0 +1,35 @@
+/* Fluxo de caixa projetado (o resto do visual vem de CashBreaks.css) */
+.forecast-alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 12px 14px;
+
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
+  border-radius: 10px;
+
+  color: var(--success);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.forecast-alert.is-danger {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.forecast-alert svg {
+  flex-shrink: 0;
+}
+
+.forecast-table .forecast-entries {
+  min-width: 260px;
+  white-space: normal;
+}
+
+.forecast-entries > span {
+  display: block;
+}

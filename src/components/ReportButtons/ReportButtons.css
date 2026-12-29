@@ -1,3 +1,9 @@
+.report-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .print-button {
   height: 40px;
   flex-shrink: 0;

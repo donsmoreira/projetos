@@ -445,27 +445,27 @@ const modules = [
   { name: "Contas a pagar", route: "/contas-pagar", items: [
     ["Cadastro e edição", 1], ["Parcelamento", 1], ["Contrato em meses (uma conta por mês)", 1], ["Juros e multa", 1], ["Pagamento pela conta ou pelo caixa", 1], ["Estorno", 1],
     ["Conta gerencial opcional (só despesa)", 1], ["Não aceita pagamento com cartão (compras ficam em Cartões)", 1],
-    ["Pagamento parcial (restante em aberto ou desconto)", 1], ["Pagar várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 0], ["Anexos (boleto, comprovante)", 0] ] },
+    ["Pagamento parcial (restante em aberto ou desconto)", 1], ["Pagar várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 1, "campo “Isso é um contrato?”, até 120 meses"], ["Anexos (boleto, comprovante)", 0] ] },
   { name: "Contas a receber", route: "/contas-receber", items: [
     ["Cadastro e edição", 1], ["Parcelamento", 1], ["Contrato em meses (uma conta por mês)", 1], ["Juros e multa", 1], ["Recebimento na conta ou no caixa", 1], ["Estorno", 1],
     ["Conta gerencial opcional (só receita)", 1], ["Criada ao concluir atendimento na Agenda", 1],
-    ["Recebimento parcial (restante em aberto ou desconto)", 1], ["Receber várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 0] ] },
+    ["Recebimento parcial (restante em aberto ou desconto)", 1], ["Receber várias de uma vez (baixa em lote)", 1], ["Renegociação à vista ou parcelada, com entrada e desfazer", 1], ["Situação vencida na lista e no filtro", 1], ["Nº do documento e filtros com botão Buscar", 1], ["Contas recorrentes", 1, "campo “Isso é um contrato?”, até 120 meses"] ] },
   { name: "Cartões de crédito", route: "/cartoes", items: [
     ["Cadastro de cartões", 1], ["Banco e bandeira em listas, nome automático", 1], ["Desativar cartão", 1],
     ["Lançar compras à vista e parceladas (até 24x)", 1], ["Parcelas nas faturas certas pelo dia de fechamento", 1],
     ["Faturas mês a mês com histórico (parcela 3/10, total da compra)", 1], ["Pagar fatura pela conta ou caixa, e estornar", 1], ["Antecipar só a fatura do mês seguinte", 1], ["Extrato detalhado: limite em gráfico, gastos por conta, parcelamentos", 1],
     ["Previsão das próximas faturas", 1], ["Limite usado = parcelas não pagas", 1],
-    ["Compras do cartão nos relatórios por conta gerencial", 1, "entram quando a fatura é paga"], ["Pagamento parcial da fatura", 0], ["Editar uma compra já lançada", 0] ] },
+    ["Compras do cartão nos relatórios por conta gerencial", 1, "entram quando a fatura é paga"], ["Pagamento parcial da fatura", 1, "o resto vai para a próxima, com juros opcionais"], ["Editar ou excluir uma compra já lançada", 1, "todas as parcelas de uma vez"] ] },
   { name: "Relatórios", route: "/relatorios", items: [
     ["Descritivo (tabela) com resumo", 1], ["Torres (barras)", 1], ["Curvas (linhas e acumulado)", 1], ["Pizza", 1],
     ["Filtros: conta, caixa, conta gerencial, fornecedor/cliente, origem", 1], ["Filtro e gráficos por estado e cidade", 1], ["Atalhos de período", 1],
     ["Relatório de quebra de caixa", 1], ["Fechamento de caixa por forma de pagamento", 1], ["Sessões e financeiro da psicologia", 1],
-    ["Botão Imprimir em todos os relatórios", 1, "dá para salvar em PDF pela impressão"], ["Fluxo de caixa projetado", 0], ["Exportar para Excel", 0] ] },
+    ["Botão Imprimir em todos os relatórios", 1, "dá para salvar em PDF pela impressão"], ["Fluxo de caixa projetado", 1, "contas a pagar e a receber, sem cartões"], ["Exportar para Excel", 1, "em todos os relatórios"] ] },
   { name: "Visual e celular", route: "todas as telas", items: [
     ["Identidade visual ARC", 1], ["Modo claro (padrão) e escuro, chave no topo", 1], ["Menu agrupado; telas sem permissão somem", 1],
     ["Pílula animada no menu", 1], ["Menu recolhível no computador e gaveta no celular", 1],
     ["Instalar como app (PWA)", 1, "ícone ARC, tela cheia, página Sem conexão"], ["Páginas se ajustam em telas menores", 0.5],
-    ["Tabelas no celular", 0.5, "precisam virar cartões"], ["Formulários em tela cheia no celular", 0], ["Aviso quando o servidor não responde", 1] ] }
+    ["Tabelas no celular", 0.5, "precisam virar cartões"], ["Formulários em tela cheia no celular", 1], ["Aviso quando o servidor não responde", 1] ] }
 ];
 
 const phases = [
@@ -475,17 +475,17 @@ const phases = [
     ["Segurança", ["✓ Diagnóstico de segurança", "✓ Regras de proteção do navegador no vercel.json", "✓ Cadastro público fechado; usuários criados pelo administrador", "✓ Atualizar as ferramentas de desenvolvimento", "E-mail próprio (SMTP) no Supabase", "Senha mínima de 8 no Supabase", "Verificação em duas etapas no Supabase, GitHub, Vercel e e-mail", "Revisar o Security Advisor do Supabase"]],
     ["Publicação e testes", ["✓ Site na Vercel ligado ao GitHub (razao-finance-arc.vercel.app)", "✓ vercel.json, variáveis e endereços no Supabase", "Testar cada módulo com um usuário de acesso limitado"]] ] },
   { n: 1, v: "v0.3.0", title: "Celular", desc: "Funcionar bem em qualquer tamanho de tela", groups: [
-    ["Telas", ["✓ Menu recolhível (gaveta no celular, só ícones no computador)", "✓ Instalar como app (PWA)", "Tabelas viram lista de cartões", "Formulários em tela cheia", "Botões e campos do tamanho certo para o dedo"]] ] },
+    ["Telas", ["✓ Menu recolhível (gaveta no celular, só ícones no computador)", "✓ Instalar como app (PWA)", "Tabelas viram lista de cartões", "✓ Formulários em tela cheia", "Botões e campos do tamanho certo para o dedo"]] ] },
   { n: 2, v: "v0.4 → v0.7", title: "Completar os módulos", desc: "Fechar o que ficou pela metade", groups: [
     ["Caixa (adiantado)", ["✓ Caixa de dinheiro físico com fluxo de caixa", "✓ Pagar e receber pelo caixa", "✓ Abertura e fechamento em turnos, quebra de caixa, retaguarda, depósito, reserva e trava", "✓ Relatório de quebra de caixa", "✓ Caixa PDV: vender, várias formas de pagamento, crediário e recibo 80mm", "✓ Máquinas de cartão com taxas", "✓ Imprimir o fechamento", "Pix com QR Code"]],
     ["Agenda (adiantado)", ["✓ Mês, semana, dia e lista; responsável, conflito e status", "✓ Concluir gera conta a receber; concluído travado", "✓ Arrastar com cartão que balança; cor por agendamento (sugestões e RGB)", "✓ Vencimentos de contas a pagar e a receber na agenda", "✓ Google Agenda nos dois sentidos (empresa e cada usuário)", "✓ Google Agenda sincroniza sozinho a cada 10 minutos", "Publicar o app no Google (sair do modo teste)"]],
     ["Bancos · v0.4.0", ["✓ Transferência banco ↔ caixa", "✓ Tela de extrato", "✓ Importar OFX/CSV e conciliação", "✓ Open Finance (sandbox)", "Open Finance em produção", "Lançamento manual para bancos", "✓ Transferência banco ↔ banco", "✓ Movimento Financeiro", "Saldo calculado no banco de dados"]],
-    ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "✓ Situação vencida", "✓ Filtros por período, status e conta gerencial", "Contas recorrentes", "Anexos (boleto, comprovante)"]],
+    ["Contas · v0.5.0", ["✓ Pagamento e recebimento parcial", "✓ Pagar e receber várias de uma vez (lote)", "✓ Renegociação", "✓ Situação vencida", "✓ Filtros por período, status e conta gerencial", "✓ Contas recorrentes (contrato)", "Anexos (boleto, comprovante)"]],
     ["Contas gerenciais · v0.6.0", ["✓ Plano de contas de receita e despesa, com subcontas", "✓ Conta gerencial nos lançamentos (opcional)", "✓ Centro de custos, centro de lucros e unidade de negócios"]],
-    ["Cartões · v0.7.0", ["✓ Limite calculado sozinho", "✓ Lançar compras à vista e parceladas", "✓ Faturas com histórico, pagamento e estorno", "✓ Previsão das próximas faturas", "✓ Antecipar fatura e extrato detalhado", "✓ Compras do cartão nos relatórios por conta gerencial", "Pagamento parcial da fatura", "Editar uma compra já lançada"]] ] },
+    ["Cartões · v0.7.0", ["✓ Limite calculado sozinho", "✓ Lançar compras à vista e parceladas", "✓ Faturas com histórico, pagamento e estorno", "✓ Previsão das próximas faturas", "✓ Antecipar fatura e extrato detalhado", "✓ Compras do cartão nos relatórios por conta gerencial", "✓ Pagamento parcial da fatura", "✓ Editar ou excluir uma compra já lançada"]] ] },
   { n: 3, v: "v0.8.0", title: "Painel e relatórios", desc: "Ver o dinheiro de um jeito claro", groups: [
     ["Painel", ["✓ Contas vencidas em destaque", "✓ Saúde financeira com gráfico de pizza", "✓ Quadro de avisos da semana no topo"]],
-    ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "✓ Fechamento de caixa por forma de pagamento", "✓ Imprimir em todos os relatórios", "Fluxo de caixa projetado", "Exportar para Excel"]] ] },
+    ["Relatórios", ["✓ Torres, curvas e pizza", "✓ Despesas e receitas por conta gerencial", "✓ Filtros amplos e atalhos de período", "✓ Relatório de quebra de caixa", "✓ Fechamento de caixa por forma de pagamento", "✓ Imprimir em todos os relatórios", "✓ Fluxo de caixa projetado", "✓ Exportar para Excel"]] ] },
   { n: 4, v: "v0.9.0", title: "Conta, empresas e usuários", desc: "Quem usa, em qual empresa e com que permissão", groups: [
     ["Itens", ["✓ Criar conta e recuperar senha com código no e-mail (telas)", "✓ Meu perfil com telefone/WhatsApp", "✓ Multiempresa e multiusuário", "✓ ID EMPRESA, login com ID, escolha da empresa e primeiro acesso", "✓ Cadastro da empresa com busca do CNPJ na Receita", "✓ Permissões por tela", "✓ Cadastrar e editar usuário; convite por código", "✓ Registro de atividades (auditoria)", "✓ Conta master (ID 1): Painel Master com clientes, planos, telas por cliente e certificado A1", "Conta master: aplicar os limites de empresas e usuários do plano", "Convite por e-mail (depois do SMTP)", "Logo da empresa"]] ] },
   { n: 5, v: "v1.0.0", title: "Qualidade e publicação", desc: "Beta com convidados e lançamento da 1.0", groups: [

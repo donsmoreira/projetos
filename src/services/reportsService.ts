@@ -73,6 +73,9 @@ type CardItemRow = {
   management_account_id: string | null;
   cost_center_id: string | null;
   business_unit_id: string | null;
+  /** Saldo de uma fatura paga em parte: as compras são as daquele pagamento */
+  carried_from_settlement_id: string | null;
+  carried_kind: "saldo" | "juros" | null;
   management_accounts: Relation<NamedRow>;
   suppliers: Relation<PartyRow>;
 };
@@ -165,9 +168,11 @@ function normalizeTransaction(
   };
 }
 
-/** Compras de cada fatura paga, pelo pagamento da fatura. */
-async function listInvoiceItems(settlementIds: string[]): Promise<Map<string, CardItemRow[]>> {
-  const bySettlement = new Map<string, CardItemRow[]>();
+/** Compras de cada fatura paga, pelo pagamento da fatura (e das faturas de onde veio saldo). */
+async function listInvoiceItems(
+  settlementIds: string[],
+  bySettlement = new Map<string, CardItemRow[]>()
+): Promise<Map<string, CardItemRow[]>> {
   const BATCH = 10;
   const batches: string[][] = [];
 
@@ -189,6 +194,8 @@ async function listInvoiceItems(settlementIds: string[]): Promise<Map<string, Ca
         management_account_id,
         cost_center_id,
         business_unit_id,
+        carried_from_settlement_id,
+        carried_kind,
         management_accounts ( id, name ),
         suppliers ( id, name, city, state )
       `)
@@ -208,31 +215,74 @@ async function listInvoiceItems(settlementIds: string[]): Promise<Map<string, Ca
     }
   }
 
-  return bySettlement;
+  const missing = new Set(
+    settlementIds.flatMap(id => (bySettlement.get(id) ?? []).flatMap(item =>
+      item.carried_kind === "saldo" && item.carried_from_settlement_id && !bySettlement.has(item.carried_from_settlement_id)
+        ? [item.carried_from_settlement_id]
+        : []
+    ))
+  );
+
+  return missing.size > 0 ? listInvoiceItems([...missing], bySettlement) : bySettlement;
+}
+
+const cents = (value: number | string | null) => Math.round(Number(value || 0) * 100);
+
+/**
+ * Divide o valor pago (em centavos) entre as compras da fatura. Pagou tudo: cada uma com o
+ * valor dela. Pagou uma parte: na proporção. O "saldo" de uma fatura anterior é dividido
+ * entre as compras daquela fatura. A soma é sempre igual ao valor pago.
+ */
+function shareInvoice(
+  amount: number,
+  items: CardItemRow[],
+  bySettlement: Map<string, CardItemRow[]>
+): { item: CardItemRow; amount: number }[] | null {
+  const total = items.reduce((sum, item) => sum + cents(item.value), 0);
+
+  if (items.length === 0 || amount > total || items.some(item => cents(item.value) <= 0)) {
+    return null;
+  }
+
+  // Divide pelo acumulado: os centavos de arredondamento nunca sobram nem faltam
+  let weightSoFar = 0;
+  let amountSoFar = 0;
+
+  return items.flatMap(item => {
+    weightSoFar += cents(item.value);
+    const upTo = Math.round((amount * weightSoFar) / total);
+    const share = upTo - amountSoFar;
+    amountSoFar = upTo;
+
+    if (share <= 0) {
+      return [];
+    }
+
+    const origin = item.carried_kind === "saldo" && item.carried_from_settlement_id
+      ? shareInvoice(share, bySettlement.get(item.carried_from_settlement_id) ?? [], bySettlement)
+      : null;
+
+    return origin ?? [{ item, amount: share }];
+  });
 }
 
 /**
  * Abre o pagamento de uma fatura nas compras que ela tem, para os gastos do cartão
  * aparecerem por conta gerencial, centro, unidade e fornecedor. Data e conta continuam
- * as do pagamento. Se a soma não bater com o valor pago, a fatura fica numa linha só.
+ * as do pagamento. Se o valor pago passar da soma das compras, a fatura fica numa linha só.
  */
 export function splitInvoicePayment(
   payment: ReportTransaction,
-  items: CardItemRow[]
+  items: CardItemRow[],
+  bySettlement: Map<string, CardItemRow[]> = new Map()
 ): ReportTransaction[] {
-  const cents = (value: number | string | null) => Math.round(Number(value || 0) * 100);
-  const total = items.reduce((sum, item) => sum + cents(item.value), 0);
+  const shares = payment.type === "saida" ? shareInvoice(cents(payment.value), items, bySettlement) : null;
 
-  if (
-    payment.type !== "saida" ||
-    items.length === 0 ||
-    total !== cents(payment.value) ||
-    items.some(item => cents(item.value) <= 0)
-  ) {
+  if (!shares) {
     return [payment];
   }
 
-  return items.map(item => {
+  return shares.map(({ item, amount }) => {
     const account = first(item.management_accounts);
     const supplier = first(item.suppliers);
     const count = Number(item.installment_count || 1);
@@ -242,7 +292,7 @@ export function splitInvoicePayment(
       ...payment,
       id: `${payment.id}:${item.id}`,
       description: `${item.description}${installment} · ${payment.description}`,
-      value: cents(item.value) / 100,
+      value: amount / 100,
       managementAccountId: account?.id ?? item.management_account_id,
       managementAccountName: account?.name ?? null,
       costCenterId: item.cost_center_id,
@@ -310,7 +360,6 @@ export function splitSaleReceipt(
     return [receipt];
   }
 
-  const cents = (value: number | string) => Math.round(Number(value || 0) * 100);
   const parts = [...groups.entries()].map(([key, rows]) => ({
     key,
     rows,
@@ -439,7 +488,7 @@ export async function getFinancialReport(
       : undefined;
 
     if (items) {
-      return splitInvoicePayment(transaction, items);
+      return splitInvoicePayment(transaction, items, invoiceItems);
     }
 
     const sold = saleItems.get(first(row.receivables)?.sale_id ?? "");

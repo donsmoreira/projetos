@@ -167,6 +167,7 @@ export const MENU: MenuEntry[] = [
     icon: <BarChart3 size={18} />,
     items: [
       { title: "Geral", to: "/relatorios", icon: <LineChart size={17} />, end: true, module: "relatorios" },
+      { title: "Fluxo projetado", to: "/relatorios/fluxo-projetado", icon: <TrendingUp size={17} />, module: "relatorios" },
       { title: "Fechamento de caixa", to: "/relatorios/fechamento-de-caixa", icon: <Banknote size={17} />, module: "relatorios" },
       { title: "Quebra de caixa", to: "/relatorios/quebra-de-caixa", icon: <Scale size={17} />, module: "relatorios" },
       { title: "Sessões psicologia", to: "/relatorios/sessoes-psicologia", icon: <CalendarCheck size={17} />, module: "psicologia" },

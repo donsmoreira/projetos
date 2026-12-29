@@ -31,7 +31,9 @@ function CardInsights({ purchases, invoice }: CardInsightsProps) {
     const totals = new Map<string, number>();
 
     for (const item of invoice.items) {
-      const key = item.management_account_name || "Sem conta gerencial";
+      const key = item.carried_kind === "saldo"
+        ? "Saldo da fatura anterior"
+        : item.management_account_name || "Sem conta gerencial";
       totals.set(key, round((totals.get(key) ?? 0) + Number(item.value || 0)));
     }
 

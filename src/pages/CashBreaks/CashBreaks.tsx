@@ -3,14 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
-import PrintButton from "../../components/PrintButton/PrintButton";
+import ReportButtons from "../../components/ReportButtons/ReportButtons";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { useCompany } from "../../hooks/useCompany";
 import { listAccountsWithBalance } from "../../services/bankAccountsService";
 import { listCashBreaks } from "../../services/cashSessionService";
 import { listCompanyMembers } from "../../services/companyService";
 import { formatCurrency } from "../../utils/currency";
-import { printReport } from "../../utils/printReport";
+import type { ReportDocument } from "../../utils/printReport";
 
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CashBreak } from "../../types/cashSession";
@@ -121,14 +121,14 @@ function CashBreaks() {
     };
   }, [rows]);
 
-  function handlePrint() {
+  function getReport(): ReportDocument | null {
     const company = active?.company;
 
     if (!company) {
-      return;
+      return null;
     }
 
-    printReport({
+    return {
       company,
       title: "Relatório de quebra de caixa",
       filters: [
@@ -161,7 +161,7 @@ function CashBreaks() {
         row.counted === null ? "—" : formatCurrency(row.counted),
         `${formatCurrency(row.difference)} (${row.difference > 0 ? "sobra" : "falta"})`
       ])
-    });
+    };
   }
 
   return (
@@ -172,8 +172,8 @@ function CashBreaks() {
           <p>Cada sobra ou falta confirmada na abertura ou no fechamento dos caixas.</p>
         </div>
 
-        <PrintButton
-          onClick={handlePrint}
+        <ReportButtons
+          getReport={getReport}
           disabled={!active || rows.length === 0 || loadedFilters !== applied || Boolean(errorMessage)}
         />
       </section>

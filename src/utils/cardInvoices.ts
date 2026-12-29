@@ -7,13 +7,14 @@
  * - compra no dia do fechamento ou depois vai para a fatura seguinte.
  */
 
-export type InvoiceStatus = "aberta" | "fechada" | "vencida" | "paga" | "futura";
+export type InvoiceStatus = "aberta" | "fechada" | "vencida" | "paga" | "parcial" | "futura";
 
 export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   aberta: "Aberta",
   fechada: "Fechada",
   vencida: "Vencida",
   paga: "Paga",
+  parcial: "Paga em parte",
   futura: "Futura"
 };
 
@@ -29,11 +30,15 @@ export interface CardPurchaseRow {
   invoice_month: string | null;
   purchase_total: number | null;
   settlement_id: string | null;
+  management_account_id: string | null;
   management_account_name: string | null;
   cost_center_id: string | null;
   business_unit_id: string | null;
+  supplier_id: string | null;
   supplier_name: string | null;
   document_number: string | null;
+  /** Veio de uma fatura paga em parte: o que faltou ("saldo") ou os juros dela */
+  carried_kind: "saldo" | "juros" | null;
 }
 
 export interface CardSettlementRow {
@@ -43,6 +48,9 @@ export interface CardSettlementRow {
   invoice_month: string | null;
   bank_account_id: string | null;
   notes: string | null;
+  /** Pagamento parcial: quanto foi para a próxima fatura, e qual */
+  carried_value: number;
+  carried_to_month: string | null;
 }
 
 export interface CardInvoice {
@@ -55,6 +63,8 @@ export interface CardInvoice {
   /** Ainda não pago */
   open: number;
   paid: number;
+  /** Não foi pago aqui: passou para a próxima fatura */
+  carried: number;
   settlements: CardSettlementRow[];
   status: InvoiceStatus;
 }
@@ -168,13 +178,14 @@ export function buildInvoices(
       const total = round(items.reduce((sum, item) => sum + item.value, 0));
       const open = round(items.filter(item => !item.settled).reduce((sum, item) => sum + item.value, 0));
       const monthSettlements = settlements.filter(item => item.invoice_month && monthStart(item.invoice_month) === month);
+      const carried = round(monthSettlements.reduce((sum, item) => sum + item.carried_value, 0));
       const closing = closingDate(closingDay, dueDay, month);
       const due = dueDate(dueDay, month);
 
       let status: InvoiceStatus;
 
       if (total > 0 && open === 0) {
-        status = "paga";
+        status = carried > 0 ? "parcial" : "paga";
       } else if (month > currentMonth) {
         status = "futura";
       } else if (today < closing) {
@@ -194,7 +205,8 @@ export function buildInvoices(
         ),
         total,
         open,
-        paid: round(total - open),
+        paid: round(total - open - carried),
+        carried,
         settlements: monthSettlements,
         status
       };

@@ -791,6 +791,12 @@
   color: var(--danger);
 }
 
+.invoice-status.is-parcial {
+  border-color: var(--border-strong);
+  background: var(--primary-soft);
+  color: var(--text);
+}
+
 .invoice-status.is-paga {
   border-color: var(--success-border);
   background: var(--success-soft);
@@ -954,6 +960,7 @@
 .invoice-actions {
   width: 1%;
   text-align: right;
+  white-space: nowrap;
 }
 
 .invoice-delete {

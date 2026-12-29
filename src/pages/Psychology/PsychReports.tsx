@@ -1,14 +1,14 @@
 import { useCallback, useMemo, useState } from "react";
 
 import FilterSearchButton from "../../components/FilterSearchButton/FilterSearchButton";
-import PrintButton from "../../components/PrintButton/PrintButton";
+import ReportButtons from "../../components/ReportButtons/ReportButtons";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import { useCompany } from "../../hooks/useCompany";
 import { getFinancialReport, listPatients, listProfessionals, listSessions } from "../../services/psychologyService";
 import type { Attendance, Patient } from "../../types/psychology";
 import { formatCurrency } from "../../utils/currency";
 import { formatDateBR } from "../../utils/entryBatch";
-import { printReport } from "../../utils/printReport";
+import type { ReportDocument } from "../../utils/printReport";
 
 import { attendanceSummary, currentMonth, financialTotals } from "./reportUtils";
 import { useLoad } from "./useLoad";
@@ -96,8 +96,8 @@ function PsychReports({ kind }: { kind: ReportKind }) {
   ];
   const { totals } = view;
 
-  function handlePrint() {
-    if (!company || !data || !ready) return;
+  function getReport(): ReportDocument | null {
+    if (!company || !data || !ready) return null;
 
     const applied = filters.applied;
     const common: [string, string][] = [
@@ -107,7 +107,7 @@ function PsychReports({ kind }: { kind: ReportKind }) {
     ];
 
     if (isSessions) {
-      printReport({
+      return {
         company,
         title: "Relatório de sessões da Psicologia",
         filters: [...common, ["Presença", applied.attendance ? ATTENDANCE_LABELS[applied.attendance] : "Todas"]],
@@ -124,11 +124,10 @@ function PsychReports({ kind }: { kind: ReportKind }) {
           ATTENDANCE_LABELS[item.session.attendance],
           item.session.modality === "online" ? "Online" : "Presencial"
         ])
-      });
-      return;
+      };
     }
 
-    printReport({
+    return {
       company,
       title: "Relatório financeiro da Psicologia",
       filters: [
@@ -151,7 +150,7 @@ function PsychReports({ kind }: { kind: ReportKind }) {
         ...[item.row.charged, item.row.paid, item.row.open_amount, item.row.overdue, item.row.to_charge].map(formatCurrency)
       ]),
       footer: ["Total", ...[totals.charged, totals.paid, totals.open_amount, totals.overdue, totals.to_charge].map(formatCurrency)]
-    });
+    };
   }
 
   return (
@@ -165,7 +164,7 @@ function PsychReports({ kind }: { kind: ReportKind }) {
           </p>
         </div>
 
-        <PrintButton onClick={handlePrint} disabled={!company || !ready || empty} />
+        <ReportButtons getReport={getReport} disabled={!company || !ready || empty} />
       </section>
 
       <form
