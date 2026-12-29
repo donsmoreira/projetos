@@ -1,0 +1,175 @@
+.psych-tabs {
+  display: flex;
+  gap: 4px;
+
+  overflow-x: auto;
+
+  border-bottom: 1px solid var(--border);
+}
+
+.psych-tabs button {
+  padding: 10px 14px;
+
+  border: none;
+  border-bottom: 2px solid transparent;
+
+  background: transparent;
+  color: var(--text-light);
+
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.psych-tabs button.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--text);
+}
+
+.psych-badge {
+  display: inline-block;
+
+  padding: 3px 8px;
+
+  border-radius: 4px;
+
+  background: var(--primary-soft);
+  color: var(--text);
+
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.psych-badge-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.psych-badge-open {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.psych-badge-late {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.psych-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.psych-section-head h3 {
+  margin: 0;
+
+  color: var(--text);
+
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.psych-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.psych-link {
+  color: var(--primary);
+
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.psych-link:hover {
+  text-decoration: underline;
+}
+
+.psych-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+
+  margin: 0;
+}
+
+.psych-info dt {
+  color: var(--text-light);
+
+  font-size: 12px;
+}
+
+.psych-info dd {
+  margin: 2px 0 0;
+
+  color: var(--text);
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.psych-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 6px 0;
+
+  color: var(--text);
+
+  cursor: pointer;
+
+  font-size: 14px;
+}
+
+.psych-check input {
+  width: 18px;
+  height: 18px;
+
+  accent-color: var(--primary);
+}
+
+.psych-check span:last-child {
+  margin-left: auto;
+}
+
+.psych-check-list {
+  max-height: 260px;
+
+  overflow-y: auto;
+}
+
+@media (max-width: 760px) {
+  .suppliers-header .psych-buttons > * {
+    flex: 1 1 auto;
+  }
+}
+
+/* Data e mês nos filtros: iguais aos campos de escolha ao lado */
+.list-filters > .psych-date-field {
+  flex-basis: 170px;
+  min-width: 160px;
+}
+
+.list-filters .location-filter-field input {
+  width: 100%;
+  height: 44px;
+
+  padding: 0 10px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font: inherit;
+  font-size: 13px;
+}

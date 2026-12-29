@@ -6,16 +6,19 @@ import {
   ArrowLeftRight,
   Banknote,
   BarChart3,
+  Brain,
   Briefcase,
   Calculator,
   FileText,
   Wrench,
+  CalendarCheck,
   CalendarDays,
   Building2,
   ClipboardList,
   CreditCard,
   FolderTree,
   HandCoins,
+  HeartHandshake,
   History,
   Layers,
   ShieldCheck,
@@ -147,6 +150,17 @@ export const MENU: MenuEntry[] = [
   },
   {
     kind: "group",
+    id: "psicologia",
+    title: "Psicologia",
+    icon: <Brain size={18} />,
+    items: [
+      { title: "Pacientes", to: "/psicologia/pacientes", icon: <HeartHandshake size={17} />, module: "psicologia" },
+      { title: "Sessões", to: "/psicologia/sessoes", icon: <CalendarCheck size={17} />, module: "psicologia" },
+      { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" }
+    ]
+  },
+  {
+    kind: "group",
     id: "relatorios",
     title: "Relatórios",
     icon: <BarChart3 size={18} />,
@@ -197,6 +211,10 @@ export function pageTitleFor(pathname: string): string | undefined {
 
   if (pathname.startsWith("/master/clientes/")) {
     return "Cliente (Painel Master)";
+  }
+
+  if (pathname.startsWith("/psicologia/pacientes/")) {
+    return "Paciente";
   }
 
   if (pathname.startsWith("/configuracoes/empresas/")) {

@@ -1,0 +1,148 @@
+import type { ReceivableStatus } from "./receivable";
+
+export type PatientStatus = "ativo" | "pausado" | "alta";
+export type BillingMode = "sessao" | "mes" | "pacote";
+export type SessionBilling = BillingMode | "sem_cobranca";
+export type Attendance = "realizada" | "falta";
+export type Modality = "presencial" | "online";
+
+export const PATIENT_STATUS_LABELS: Record<PatientStatus, string> = {
+  ativo: "Em atendimento",
+  pausado: "Pausado",
+  alta: "Alta"
+};
+
+export const BILLING_MODE_LABELS: Record<BillingMode, string> = {
+  sessao: "Por sessão",
+  mes: "Por mês",
+  pacote: "Pacote de sessões"
+};
+
+export const SESSION_BILLING_LABELS: Record<SessionBilling, string> = {
+  sessao: "Cobrar esta sessão agora",
+  mes: "Juntar na cobrança do mês",
+  pacote: "Usar o pacote",
+  sem_cobranca: "Não cobrar"
+};
+
+/** Paciente = cliente do cadastro + dados da agenda e da cobrança (nada clínico) */
+export interface Patient {
+  id: string;
+  client_id: string;
+  psychologist_id: string;
+  status: PatientStatus;
+  started_on: string | null;
+  billing_mode: BillingMode;
+  session_price: number;
+  session_minutes: number;
+  management_account_id: string | null;
+  management_account_path: string | null;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+  emergency_contact: string | null;
+  clients: { id: string; name: string; phone: string | null; active: boolean } | null;
+}
+
+export interface PatientFormData {
+  clientId: string;
+  psychologistId: string;
+  status: PatientStatus;
+  startedOn: string;
+  billingMode: BillingMode;
+  sessionPrice: number;
+  sessionMinutes: number;
+  managementAccountId: string;
+  managementAccountPath: string;
+  guardianName: string;
+  guardianPhone: string;
+  emergencyContact: string;
+}
+
+/** Quem pode ser psicólogo responsável, com os dados que saem no recibo */
+export interface Professional {
+  user_id: string;
+  name: string;
+  crp: string | null;
+  document: string | null;
+}
+
+export interface TherapySession {
+  id: string;
+  patient_id: string;
+  appointment_id: string | null;
+  session_date: string;
+  /** "HH:MM" */
+  start_time: string;
+  minutes: number | null;
+  attendance: Attendance;
+  modality: Modality;
+  billing: SessionBilling;
+  amount: number;
+  receivable_id: string | null;
+  package_id: string | null;
+}
+
+export interface SessionFormData {
+  date: string;
+  startTime: string;
+  minutes: number;
+  attendance: Attendance;
+  modality: Modality;
+  billing: SessionBilling;
+  amount: number;
+  packageId: string;
+  dueDate: string;
+  /** Sigilosa: só o psicólogo responsável */
+  note: string;
+}
+
+export interface SessionPackage {
+  id: string;
+  patient_id: string;
+  sessions_total: number;
+  sessions_used: number;
+  amount: number;
+  sold_on: string;
+  receivable_id: string | null;
+}
+
+/** Prontuário: só o psicólogo responsável lê (o banco barra os outros) */
+export interface PatientRecord {
+  complaint: string;
+  history: string;
+  medications: string;
+  hypothesis: string;
+  goals: string;
+  notes: string;
+}
+
+export interface Charge {
+  receivable_id: string;
+  /** Cobrança de origem (diferente quando é o restante de uma baixa parcial) */
+  root_id: string;
+  patient_id: string;
+  client_name: string;
+  description: string;
+  due_date: string;
+  total: number;
+  status: ReceivableStatus;
+  received_value: number | null;
+  receipt_date: string | null;
+  is_package: boolean;
+  receipt_number: number | null;
+}
+
+export interface PsychReceipt {
+  number: number;
+  issued_at: string;
+  amount: number;
+  received_on: string;
+  client_name: string;
+  client_document: string | null;
+  guardian_name: string | null;
+  package_sessions: number | null;
+  session_dates: string[];
+  /** Parte do valor (o restante ficou em aberto ou foi pago em outro recibo) */
+  partial: boolean;
+  professional: { name: string; crp: string | null; document: string | null } | null;
+}

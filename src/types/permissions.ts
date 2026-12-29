@@ -13,7 +13,8 @@ export type ModuleKey =
   | "contas_gerenciais"
   | "agenda"
   | "servicos"
-  | "notas_servico";
+  | "notas_servico"
+  | "psicologia";
 
 /** Ver (a tela aparece), Cadastrar, Alterar, Excluir, Baixar (pagar/receber/estornar) */
 export type ModuleAction = "view" | "create" | "update" | "delete" | "settle";
@@ -117,6 +118,17 @@ export const MODULE_GROUPS: ModuleGroup[] = [
         modules: [
           { key: "notas_servico", label: "Nota de serviço (Baixar = emitir e cancelar)", actions: ALL_ACTIONS },
           { key: "servicos", label: "Cadastro de serviços", actions: CRUD }
+        ]
+      }
+    ]
+  },
+  {
+    title: "Psicologia",
+    sections: [
+      {
+        title: null,
+        modules: [
+          { key: "psicologia", label: "Psicologia (prontuário: só o psicólogo do paciente)", actions: CRUD }
         ]
       }
     ]

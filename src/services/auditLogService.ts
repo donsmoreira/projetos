@@ -92,6 +92,7 @@ export const AUDIT_MODULES = [
   "Agenda",
   "Serviços",
   "Notas de serviço",
+  "Psicologia",
   "Usuários",
   "Empresa",
   "Conta master"

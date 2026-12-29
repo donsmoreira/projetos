@@ -1,0 +1,144 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import { HandCoins, Printer, Undo2 } from "lucide-react";
+
+import { appAlert, appConfirm } from "../../../components/Dialog/dialog";
+import { useCompany, usePermissions } from "../../../hooks/useCompany";
+import { cancelCharge, issueReceipt } from "../../../services/psychologyService";
+import type { Charge } from "../../../types/psychology";
+import { formatCurrency } from "../../../utils/currency";
+import { formatDateBR, todayISO } from "../../../utils/entryBatch";
+import { printPsychReceipt } from "../../../utils/psychReceipt";
+
+import SettleCharge from "./SettleCharge";
+
+type ChargesTableProps = {
+  charges: Charge[];
+  showPatient?: boolean;
+  onChanged: () => Promise<void> | void;
+};
+
+function ChargeBadge({ charge }: { charge: Charge }) {
+  if (charge.status === "recebido") return <span className="psych-badge psych-badge-ok">Recebida</span>;
+  if (charge.status !== "pendente") return <span className="psych-badge">Renegociada</span>;
+  if (charge.due_date < todayISO()) return <span className="psych-badge psych-badge-late">Vencida</span>;
+  return <span className="psych-badge psych-badge-open">Em aberto</span>;
+}
+
+/** Cobranças da Psicologia: receber, imprimir o recibo e cancelar. */
+function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableProps) {
+  const company = useCompany().active?.company;
+  const permissions = usePermissions("psicologia");
+  const receivablePermissions = usePermissions("contas_receber");
+
+  const [settling, setSettling] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handlePrint(charge: Charge) {
+    if (!company) return;
+
+    try {
+      setBusy(true);
+      printPsychReceipt(await issueReceipt(charge.receivable_id), company);
+      if (charge.receipt_number === null) await onChanged();
+    } catch (error) {
+      await appAlert(error instanceof Error ? error.message : "Não foi possível emitir o recibo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCancel(charge: Charge) {
+    const confirmed = await appConfirm(
+      `Cancelar a cobrança "${charge.description}" de ${formatCurrency(charge.total)}? A conta a receber é excluída e as sessões voltam para "A cobrar".`,
+      { title: "Cancelar cobrança", confirmLabel: "Sim", cancelLabel: "Não", tone: "danger" }
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await cancelCharge(charge.receivable_id);
+      await onChanged();
+    } catch (error) {
+      await appAlert(error instanceof Error ? error.message : "Não foi possível cancelar a cobrança.");
+    }
+  }
+
+  return (
+    <>
+      <div className="suppliers-table-wrapper">
+        <table className="suppliers-table">
+          <thead>
+            <tr>
+              <th>Vencimento</th>
+              {showPatient && <th>Paciente</th>}
+              <th>Descrição</th>
+              <th>Valor</th>
+              <th>Situação</th>
+              <th>Recibo</th>
+              <th className="suppliers-actions-column">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            {charges.map(charge => (
+              <tr key={charge.receivable_id}>
+                <td>{formatDateBR(charge.due_date)}</td>
+                {showPatient && (
+                  <td>
+                    <Link className="psych-link" to={`/psicologia/pacientes/${charge.patient_id}`}>{charge.client_name}</Link>
+                  </td>
+                )}
+                <td>{charge.description}</td>
+                <td>{formatCurrency(charge.status === "recebido" ? charge.received_value ?? charge.total : charge.total)}</td>
+                <td><ChargeBadge charge={charge} /></td>
+                <td>{charge.receipt_number ? `Nº ${charge.receipt_number}` : "—"}</td>
+                <td className="suppliers-actions">
+                  {charge.status === "pendente" && receivablePermissions.canSettle && (
+                    <button
+                      type="button"
+                      className="suppliers-action-button"
+                      title="Receber"
+                      aria-label={`Receber ${charge.description}`}
+                      onClick={() => setSettling(charge.receivable_id)}
+                    >
+                      <HandCoins size={16} />
+                    </button>
+                  )}
+                  {charge.status === "recebido" && (
+                    <button
+                      type="button"
+                      className="suppliers-action-button"
+                      title="Imprimir recibo"
+                      aria-label={`Imprimir recibo de ${charge.description}`}
+                      disabled={busy}
+                      onClick={() => void handlePrint(charge)}
+                    >
+                      <Printer size={16} />
+                    </button>
+                  )}
+                  {charge.status === "pendente" && !charge.is_package && charge.root_id === charge.receivable_id
+                    && permissions.canUpdate && (
+                    <button
+                      type="button"
+                      className="suppliers-action-button suppliers-action-danger"
+                      title="Cancelar cobrança"
+                      aria-label={`Cancelar ${charge.description}`}
+                      onClick={() => void handleCancel(charge)}
+                    >
+                      <Undo2 size={16} />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {settling && <SettleCharge receivableId={settling} onClose={() => setSettling(null)} onReceived={onChanged} />}
+    </>
+  );
+}
+
+export default ChargesTable;

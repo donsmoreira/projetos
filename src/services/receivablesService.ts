@@ -352,7 +352,7 @@ const RECEIVABLE_SELECT = `
   )
 `;
 
-async function getReceivable(
+export async function getReceivable(
   id: string
 ): Promise<Receivable> {
   const { data, error } = await supabase
