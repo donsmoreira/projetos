@@ -20,7 +20,7 @@ function InvoicePreviewModal({ invoice, company, client, onClose }: InvoicePrevi
   const problems = emissionProblems(invoice, company, client);
 
   return (
-    <Modal title="Prévia da nota" subtitle="Sem valor fiscal. Serve para o cliente conferir antes da emissão." onClose={onClose} width={860}>
+    <Modal title="Prévia da nota" subtitle="No layout do portal nacional, sem valor fiscal. Serve para o cliente conferir antes da emissão." onClose={onClose} width={900}>
       <div className="nfse-preview">
         {problems.length > 0 && (
           <ul className="nfse-warnings">
@@ -28,7 +28,7 @@ function InvoicePreviewModal({ invoice, company, client, onClose }: InvoicePrevi
           </ul>
         )}
 
-        <iframe title="Prévia da nota de serviço" srcDoc={html} sandbox="" />
+        <iframe title="Prévia da nota de serviço" srcDoc={html} sandbox="allow-same-origin" />
 
         <small className="arc-hint">Na janela que abrir, escolha "Salvar como PDF" no campo da impressora (Destino).</small>
 

@@ -1,185 +1,361 @@
 import type { Client } from "../types/client";
-import type { Company } from "../types/company";
-import { SPECIAL_TAX_REGIME_LABELS } from "../types/company";
-import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS } from "../types/service";
+import type { Company, SpecialTaxRegime } from "../types/company";
+import { ISS_IMMUNITY_TYPES } from "../types/service";
+import type { IssTaxation } from "../types/service";
 import type { ServiceInvoice } from "../types/serviceInvoice";
 
-import { formatCep, formatCityState } from "./address";
+import { formatCep } from "./address";
 import { formatCurrency } from "./currency";
 import { formatDocument } from "./document";
 import { formatDateBR } from "./entryBatch";
-import { approxTaxMissing, SIMPLES_STATUS_LABELS, simplesStatus } from "./nfseRules";
-import { A4_STYLE, escapeHtml, printHtml, printLine as line } from "./printPage";
+import { approxTaxMissing, ibsCbsTaxed, simplesStatus } from "./nfseRules";
+import { escapeHtml, printHtml } from "./printPage";
 import { formatNationalCode, formatNbs, formatPercent } from "./serviceFormat";
-import { taxFieldsFromRow } from "./serviceTax";
+import { pisCofinsRetentionCode, taxFieldsFromRow } from "./serviceTax";
 
-const PREVIEW_STYLE = `
-  header { padding: 3mm; border: 2px solid #b45309; }
-  header strong { display: block; margin-top: 1mm; color: #b45309; font-size: 13px; }
-  .field { min-width: 0; padding: 0.6mm 0; overflow-wrap: anywhere; }
-  .field b { display: block; color: #555; font-size: 9px; font-weight: 400; text-transform: uppercase; }
-  .wide { grid-column: 1 / -1; }
-  .description { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .total { margin-top: 1mm; padding-top: 1.5mm; font-size: 14px; }
-  footer { margin-top: 5mm; text-align: center; }
-  section { break-inside: avoid; }
+/**
+ * Prévia no layout do portal nacional: DANFSe v2.1, Anexo I da Nota Técnica
+ * SE/CGNFS-e nº 008 (v1.03, 02/12/2026). Medidas, ordem dos blocos, rótulos e
+ * tamanhos de letra são os da nota técnica. Diferenças de propósito, para
+ * ninguém confundir com a nota emitida: a marca "PRÉVIA", sem QR Code e sem
+ * chave de acesso.
+ */
+
+/** O que só existe, ou só é calculado, quando o portal autoriza a nota */
+const LATER = "Na emissão";
+const NONE = "-";
+
+/** Textos dos códigos como o portal imprime */
+const SIMPLES_TEXT = {
+  1: "Não Optante",
+  2: "Optante - Microempreendedor Individual (MEI)",
+  3: "Optante - Microempresa ou Empresa de Pequeno Porte (ME/EPP)"
+};
+const SIMPLES_MODE_TEXT = {
+  1: "Regime de apuração dos tributos federais e municipal pelo SN",
+  2: "Regime de apuração dos tributos federais pelo SN e ISSQN por fora do SN",
+  3: "Regime de apuração dos tributos federais e municipal por fora do SN"
+};
+const TAXATION_TEXT: Record<IssTaxation, string> = {
+  tributavel: "Operação tributável",
+  imunidade: "Imunidade",
+  exportacao: "Exportação de serviço",
+  nao_incidencia: "Não Incidência"
+};
+const REGIME_TEXT: Record<SpecialTaxRegime, string> = {
+  nenhum: "Nenhum",
+  cooperativa: "Ato Cooperado (Cooperativa)",
+  estimativa: "Estimativa",
+  microempresa_municipal: "Microempresa Municipal",
+  notario_registrador: "Notário ou Registrador",
+  profissional_autonomo: "Profissional Autônomo",
+  sociedade_profissionais: "Sociedade de Profissionais"
+};
+const RETENTION_TEXT: Record<number, string> = {
+  0: "PIS/COFINS/CSLL Não Retidos",
+  3: "PIS/COFINS/CSLL Retidos",
+  4: "PIS/COFINS Retidos, CSLL Não Retido",
+  5: "PIS Retido, COFINS/CSLL Não Retido",
+  6: "COFINS Retido, PIS/CSLL Não Retido",
+  7: "PIS Não Retido, COFINS/CSLL Retidos",
+  8: "PIS/COFINS Não Retidos, CSLL Retido",
+  9: "COFINS Não Retido, PIS/CSLL Retidos"
+};
+
+const STYLE = `
+  @page { size: A4 portrait; margin: 0; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { width: 210mm; background: #fff; color: #000; font: 7pt/1.2 "Microsoft Sans Serif", Arial, Helvetica, sans-serif; }
+  .sheet {
+    display: flex; flex-direction: column;
+    width: 206mm; min-height: 292mm; margin: 2mm; padding: 0.7mm;
+    border: 1pt solid #000; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+  .row { display: grid; grid-template-columns: repeat(4, 25%); }
+  .block { border-top: 0.5pt solid #000; break-inside: avoid; }
+  .cell { min-width: 0; min-height: 6.45mm; padding: 0.6mm 0.5mm 0.3mm; overflow-wrap: anywhere; }
+  .cell b, .label { display: block; font: 700 6pt/1.2 Arial, Helvetica, sans-serif; }
+  .title { font: 700 7pt/1.2 Arial, Helvetica, sans-serif; }
+  .s2 { grid-column: span 2; }
+  .s4 { grid-column: 1 / -1; }
+  .shade { background: #f2f2f2; }
+  .strong { font-family: Arial, Helvetica, sans-serif; font-weight: 700; }
+  .later { color: #666; font-style: italic; }
+  .fixed { padding: 0.5mm; }
+  .text { padding: 0.3mm 0.5mm 1mm; white-space: pre-wrap; overflow-wrap: anywhere; }
   .long { break-inside: auto; }
+  .head { min-height: 11.6mm; }
+  .brand { padding: 1.2mm 1.5mm; font: 400 6pt/1.2 Arial, Helvetica, sans-serif; }
+  .brand strong { display: block; font-size: 17pt; line-height: 1; }
+  .center { grid-column: span 2; padding-top: 0.5mm; font: 700 9pt/1.15 Arial, Helvetica, sans-serif; text-align: center; }
+  .center span { color: #f00; }
+  .origin { padding: 0.4mm 0.5mm; font-size: 6pt; }
+  .origin p:first-child { min-height: 6.4mm; font-size: 8pt; }
+  .ident { display: grid; grid-template-columns: 75% 25%; }
+  .ident .fields { display: grid; grid-template-columns: repeat(3, 33.3333%); align-content: start; }
+  .ident .cell { min-height: 6.9mm; }
+  .ident .cell b { font-size: 7pt; text-transform: uppercase; }
+  .qr { padding: 1.9mm 0.5mm 0; font-size: 6pt; text-align: center; }
+  .qr div {
+    display: flex; align-items: center; justify-content: center;
+    width: 15.2mm; height: 15.2mm; margin: 0 auto 1.5mm; border: 0.5pt dashed #666; color: #666;
+  }
+  .fill { flex: 1; }
+  .notice { padding: 1mm; border-top: 0.5pt solid #000; text-align: center; }
   .watermark {
     position: fixed; inset: 0; z-index: 1;
     display: flex; align-items: center; justify-content: center;
-    color: rgba(180, 83, 9, 0.13); font-size: 60px; font-weight: 700; line-height: 1.2; text-align: center;
-    transform: rotate(-35deg); pointer-events: none;
-  }
-  @media screen { body { padding: 6mm; } }
-  @media screen and (max-width: 520px) {
-    body { padding: 3mm; }
-    .columns { grid-template-columns: 1fr; }
-    .line span:last-child { white-space: normal; text-align: right; }
-    .watermark { font-size: 34px; }
+    color: rgba(120, 120, 120, 0.17); font: 400 50pt/1.15 Arial, Helvetica, sans-serif; text-align: center; white-space: nowrap;
+    transform: rotate(-45deg); pointer-events: none;
   }
 `;
 
-function field(label: string, value: string | null | undefined, wide = false) {
-  return `<div class="field${wide ? " wide" : ""}"><b>${escapeHtml(label)}</b>${escapeHtml(value?.trim() || "—")}</div>`;
+type CellOptions = { span?: 2 | 4; className?: string };
+
+function cell(label: string, value: string | null | undefined, { span, className = "" }: CellOptions = {}) {
+  const text = value?.trim() || NONE;
+  const classes = ["cell", span ? `s${span}` : "", className].filter(Boolean).join(" ");
+
+  return `<div class="${classes}"><b>${escapeHtml(label)}</b>${text === LATER ? `<span class="later">${LATER}</span>` : escapeHtml(text)}</div>`;
 }
 
-function address(place: Company | Client) {
+const title = (text: string) => `<div class="cell shade title">${escapeHtml(text)}</div>`;
+const block = (...rows: string[]) => `<section class="block row">${rows.join("")}</section>`;
+const fixedBlock = (text: string) => `<section class="block shade fixed title">${escapeHtml(text)}</section>`;
+
+const joined = (...parts: (string | null | undefined)[]) =>
+  parts.some(part => part?.trim()) ? parts.map(part => part?.trim() || NONE).join(" / ") : NONE;
+
+/** Valor em reais; zero aparece como traço, como no portal quando o campo não vai na nota */
+const money = (value: number) => (value > 0 ? formatCurrency(value) : NONE);
+const sum = (...values: number[]) => values.reduce((cents, value) => cents + Math.round(value * 100), 0) / 100;
+
+function partyCells(party: Company | Client | null, name: string | undefined, registration: string | null | undefined) {
+  const address = [party?.street, party?.address_number, party?.complement, party?.neighborhood]
+    .map(part => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+
   return [
-    [place.street, place.address_number, place.complement, place.neighborhood].filter(Boolean).join(", "),
-    place.zip_code ? `CEP ${formatCep(place.zip_code)}` : ""
-  ].filter(Boolean).join(" - ");
+    cell("CNPJ / CPF / NIF", formatDocument(party?.document)),
+    cell("Indicador Municipal (Inscrição)", registration),
+    cell("Telefone", party?.phone),
+    cell("Nome / Nome Empresarial", name, { span: 2 }),
+    cell("Município / Sigla UF", joined(party?.city, party?.state)),
+    cell("Código IBGE / CEP", joined(party?.city_code, formatCep(party?.zip_code ?? ""))),
+    cell("Endereço", address, { span: 2 }),
+    cell("E-mail", party?.email, { span: 2 })
+  ].join("");
 }
 
-/** ISS da nota: a alíquota e o valor só aparecem quando são conhecidos antes da emissão */
-function issLines(invoice: ServiceInvoice, company: Company) {
-  if (invoice.iss_taxation !== "tributavel") {
-    const immunity = ISS_IMMUNITY_TYPES.find(([code]) => code === invoice.iss_immunity_type)?.[1];
-    return line("ISS", ISS_TAXATION_LABELS[invoice.iss_taxation]) + (immunity ? line("Tipo de imunidade", immunity) : "");
-  }
+/** Alíquota e valor do ISS: só aparecem quando já são conhecidos antes da emissão */
+function issResult(invoice: ServiceInvoice, company: Company): { rate: string; amount: string } {
+  if (invoice.iss_taxation !== "tributavel") return { rate: NONE, amount: NONE };
 
   const insideSimples = company.tax_regime === "simples_mei"
     || (company.tax_regime === "simples" && company.simples_tax_mode === 1 && !invoice.iss_withheld);
 
-  if (insideSimples) {
-    return line("ISS", "Recolhido pelo Simples Nacional");
-  }
+  if (insideSimples) return { rate: NONE, amount: "Recolhido pelo Simples Nacional" };
+  if (invoice.iss_rate === null) return { rate: LATER, amount: LATER };
 
-  if (invoice.iss_rate === null) {
-    return line("ISS", "Calculado na emissão, com a alíquota da prefeitura");
-  }
-
-  return line("Alíquota do ISS", formatPercent(invoice.iss_rate))
-    + line(invoice.iss_withheld ? "ISS retido pelo tomador" : "ISS (não retido)", formatCurrency(invoice.iss_amount));
+  return { rate: formatPercent(invoice.iss_rate), amount: formatCurrency(invoice.iss_amount) };
 }
 
-function federalLines(invoice: ServiceInvoice) {
-  return ([
-    ["PIS", invoice.pis_amount, invoice.pis_withheld],
-    ["COFINS", invoice.cofins_amount, invoice.cofins_withheld],
-    ["CSLL", invoice.csll_amount, invoice.csll_withheld],
-    ["IRRF", invoice.irrf_amount, true],
-    ["INSS", invoice.inss_amount, true]
-  ] as [string, number, boolean][])
-    .filter(([, amount]) => amount > 0)
-    .map(([label, amount, withheld]) => line(`${label} ${withheld ? "(retido)" : "(não retido)"}`, formatCurrency(amount)))
-    .join("");
+function issBlock(invoice: ServiceInvoice, company: Company) {
+  if (invoice.iss_taxation === "nao_incidencia") {
+    return fixedBlock("TRIBUTAÇÃO MUNICIPAL (ISSQN) - OPERAÇÃO NÃO SUJEITA AO ISSQN");
+  }
+
+  const iss = issResult(invoice, company);
+  const immunity = invoice.iss_taxation === "imunidade"
+    ? ISS_IMMUNITY_TYPES.find(([code]) => code === invoice.iss_immunity_type)?.[1]
+    : "";
+
+  return block(
+    title("TRIBUTAÇÃO MUNICIPAL (ISSQN)"),
+    cell("Tipo de Tributação do ISSQN", TAXATION_TEXT[invoice.iss_taxation]),
+    cell("Município / Sigla UF / País de Incidência do ISSQN", LATER, { span: 2 }),
+    cell("Regime Especial de Tributação do ISSQN", REGIME_TEXT[company.special_tax_regime ?? "nenhum"]),
+    cell("Tipo de Imunidade do ISSQN", immunity),
+    cell("Suspensão da Exigibilidade do ISSQN", NONE),
+    cell("Número Processo Suspensão", NONE),
+    ...(invoice.deductions > 0 || invoice.unconditional_discount > 0
+      ? [
+          cell("Benefício Municipal", NONE),
+          cell("Cálculo do BM", NONE),
+          cell("Total de Ajustes (Deduções/Reduções)", money(invoice.deductions)),
+          cell("Desconto Incondicionado", money(invoice.unconditional_discount))
+        ]
+      : []),
+    cell("BC ISSQN", money(invoice.tax_base)),
+    cell("Alíquota Aplicada", iss.rate),
+    cell("Retenção do ISSQN", invoice.iss_withheld ? "Retido pelo Tomador" : "Não Retido"),
+    cell("ISSQN Apurado", iss.amount)
+  );
+}
+
+function federalBlock(invoice: ServiceInvoice, contributions: number) {
+  const hasContributions = Boolean(invoice.pis_cofins_cst) || contributions > 0;
+
+  return block(
+    title("TRIBUTAÇÃO FEDERAL (EXCETO CBS)"),
+    cell("IRRF", money(invoice.irrf_amount)),
+    cell("Contribuição Previdenciária - Retida", money(invoice.inss_amount)),
+    cell("Contribuições Sociais - Retidas", money(contributions)),
+    // A linha do PIS e da COFINS acaba junto com eles: só vai até a competência de 2026
+    ...(invoice.competence_date < "2027-01-01"
+      ? [
+          cell("PIS - Débito Apuração Própria", money(invoice.pis_amount)),
+          cell("COFINS - Débito Apuração Própria", money(invoice.cofins_amount)),
+          cell(
+            "Descrição Contrib. Sociais - Retidas",
+            hasContributions
+              ? RETENTION_TEXT[pisCofinsRetentionCode(invoice.pis_withheld, invoice.cofins_withheld, invoice.csll_withheld)]
+              : NONE,
+            { span: 2 }
+          )
+        ]
+      : [])
+  );
+}
+
+function ibsCbsBlock(invoice: ServiceInvoice) {
+  const informed = Boolean(invoice.ibs_cbs_cst && invoice.ibs_cbs_class_trib);
+  const later = informed ? LATER : NONE;
+  const operation = informed && ibsCbsTaxed(invoice.ibs_cbs_cst) ? invoice.ibs_cbs_ind_op : "";
+
+  return block(
+    title("TRIBUTAÇÃO IBS / CBS"),
+    cell("CST / cClassTrib", joined(invoice.ibs_cbs_cst, invoice.ibs_cbs_class_trib)),
+    cell(
+      "Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF",
+      operation ? `${operation} / município definido na emissão` : later,
+      { span: 2 }
+    ),
+    ...[
+      "Ajustes da Base de Cálculo", "Base de Cálculo Após Ajustes", "Red. Alíquota IBS / Red. Alíquota CBS", "Alíquota - IBS UF / IBS Mun",
+      "Alíq. Efetiva Municipal - IBS", "Valor Apurado Municipal - IBS", "Alíq. Efetiva Estadual - IBS", "Valor Apurado Estadual - IBS",
+      "Valor Total Apurado - IBS", "Alíquota - CBS", "Alíquota Efetiva - CBS", "Valor Total Apurado - CBS"
+    ].map(label => cell(label, later))
+  );
 }
 
 function approxTaxText(invoice: ServiceInvoice, company: Company) {
   const taxes = taxFieldsFromRow(invoice);
+  const text = (federal: string, state: string, city: string) =>
+    `Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: Federais: ${federal} ; Estaduais: ${state} ; Municipais: ${city}`;
 
   // Incompleto ou de um tipo que a empresa não pode usar: não mostra número errado ao cliente
-  if (approxTaxMissing(taxes, simplesStatus(company))) return "";
+  if (approxTaxMissing(taxes, simplesStatus(company))) return text(NONE, NONE, NONE);
 
   switch (taxes.approxTaxType) {
     case "simples":
-      return `${formatPercent(taxes.simplesRate)} (Simples Nacional)`;
+      return `Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: ${formatPercent(taxes.simplesRate)} (alíquota do Simples Nacional)`;
     case "percentual":
-      return `Federal ${formatPercent(taxes.approxTaxFederal)} · Estadual ${formatPercent(taxes.approxTaxState)} · Municipal ${formatPercent(taxes.approxTaxMunicipal)}`;
+      return text(formatPercent(taxes.approxTaxFederal), formatPercent(taxes.approxTaxState), formatPercent(taxes.approxTaxMunicipal));
     case "valor":
-      return `Federal ${formatCurrency(taxes.approxTaxFederalAmount)} · Estadual ${formatCurrency(taxes.approxTaxStateAmount)} · Municipal ${formatCurrency(taxes.approxTaxMunicipalAmount)}`;
+      return text(
+        formatCurrency(taxes.approxTaxFederalAmount),
+        formatCurrency(taxes.approxTaxStateAmount),
+        formatCurrency(taxes.approxTaxMunicipalAmount)
+      );
     default:
-      return "";
+      return text(NONE, NONE, NONE);
   }
 }
 
 /** Prévia da NFS-e em folha A4, para o cliente conferir antes da emissão. Não é documento fiscal. */
 export function buildInvoicePreview(invoice: ServiceInvoice, company: Company, client: Client | null) {
   const status = simplesStatus(company);
-  const specialRegime = company.special_tax_regime ?? "nenhum";
-  const sendsIm = company.nfse_send_im !== false && company.municipal_registration?.trim();
-  const approx = approxTaxText(invoice, company);
+  const clientName = client?.name ?? invoice.clients?.name;
+  const sendsIm = company.nfse_send_im !== false;
+  const withoutIss = invoice.national_tax_code.startsWith("99");
+
+  // PIS, COFINS e CSLL retidos aparecem somados num campo só
+  const contributions = sum(
+    invoice.pis_withheld ? invoice.pis_amount : 0,
+    invoice.cofins_withheld ? invoice.cofins_amount : 0,
+    invoice.csll_withheld ? invoice.csll_amount : 0
+  );
+  const withheld = sum(contributions, invoice.irrf_amount, invoice.inss_amount, invoice.iss_withheld ? invoice.iss_amount : 0);
+  const hasIbsCbs = Boolean(invoice.ibs_cbs_cst && invoice.ibs_cbs_class_trib);
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prévia da nota - ${escapeHtml(client?.name ?? "cliente")}</title>
-<style>${A4_STYLE}${PREVIEW_STYLE}</style>
+<title>Prévia da nota - ${escapeHtml(clientName ?? "cliente")}</title>
+<style>${STYLE}</style>
 </head>
 <body>
 <div class="watermark">PRÉVIA<br>SEM VALOR FISCAL</div>
-<header>
-  <h1>PRÉVIA DA NOTA DE SERVIÇO</h1>
-  <strong>SEM VALOR FISCAL - DOCUMENTO PARA CONFERÊNCIA</strong>
+<main class="sheet">
+<header class="row shade head">
+  <div class="brand"><strong>NFS-e</strong>Nota Fiscal de Serviço eletrônica</div>
+  <div class="center">DANFSe v2.1 - PRÉVIA<br>Documento Auxiliar da NFS-e<br><span>PRÉVIA SEM VALOR FISCAL</span></div>
+  <div class="origin">
+    <p>${withoutIss ? "" : escapeHtml(`Município: ${joined(company.city, company.state)}`)}</p>
+    <p>Ambiente Gerador: 2 - Sistema Nacional da NFS-e</p>
+    <p>Tipo de Ambiente: ${invoice.environment === "producao" ? "1 - Produção" : "2 - Homologação"}</p>
+  </div>
 </header>
-<section class="columns">
-  ${field("Número da NFS-e", "Gerado só na emissão")}
-  ${field("Data prevista de emissão", formatDateBR(invoice.issue_date))}
-  ${field("Competência (data do serviço)", formatDateBR(invoice.competence_date))}
-  ${field("Cidade onde o serviço foi feito", formatCityState(invoice.service_city, invoice.service_state))}
-</section>
-<section>
-  <h2>Prestador do serviço</h2>
-  <div class="columns">
-    ${field("Nome / razão social", company.name)}
-    ${field("CPF / CNPJ", formatDocument(company.document))}
-    ${field("Endereço", address(company))}
-    ${field("Cidade", formatCityState(company.city, company.state))}
-    ${field("Telefone", company.phone)}
-    ${field("E-mail", company.email)}
-    ${field("Simples Nacional", status ? SIMPLES_STATUS_LABELS[status] : "")}
-    ${sendsIm ? field("Inscrição municipal", company.municipal_registration) : ""}
-    ${specialRegime !== "nenhum" ? field("Regime especial de tributação", SPECIAL_TAX_REGIME_LABELS[specialRegime]) : ""}
+<section class="ident">
+  <div class="fields">
+    ${cell("Chave de acesso da NFS-e", LATER, { className: "s4" })}
+    ${cell("Número da NFS-e", LATER)}
+    ${cell("Competência da NFS-e", formatDateBR(invoice.competence_date))}
+    ${cell("Data e hora da emissão da NFS-e", LATER)}
+    ${cell("Número da DPS", LATER)}
+    ${cell("Série da DPS", invoice.series)}
+    ${cell("Data e hora da emissão da DPS", formatDateBR(invoice.issue_date))}
+    ${cell("Emitente da NFS-e", "Prestador", { className: "shade" })}
+    ${cell("Situação da NFS-e", "Prévia (não emitida)")}
+    ${cell("Finalidade", "NFS-e regular")}
   </div>
+  <div class="qr"><div>QR Code na emissão</div>O código QR e a chave de acesso, que comprovam a autenticidade da NFS-e, só existem depois da emissão</div>
 </section>
-<section>
-  <h2>Tomador do serviço (cliente)</h2>
-  <div class="columns">
-    ${field("Nome / razão social", client?.name ?? invoice.clients?.name)}
-    ${field("CPF / CNPJ", formatDocument(client?.document))}
-    ${field("Endereço", client ? address(client) : "")}
-    ${field("Cidade", client ? formatCityState(client.city, client.state) : "")}
-    ${field("Telefone", client?.phone)}
-    ${field("E-mail", client?.email)}
-    ${client?.municipal_registration ? field("Inscrição municipal", client.municipal_registration) : ""}
+${block(
+    title("PRESTADOR / FORNECEDOR"),
+    partyCells(company, company.name, sendsIm ? company.municipal_registration : ""),
+    cell("Simples Nacional na Data de Competência", status ? SIMPLES_TEXT[status] : ""),
+    cell("Regime de Apuração Tributária pelo SN", status === 3 && company.simples_tax_mode ? SIMPLES_MODE_TEXT[company.simples_tax_mode] : "", { span: 2 }),
+    cell("Reg. Apur. Tributária pelo SN para IBS/CBS", NONE)
+  )}
+${block(title("TOMADOR / ADQUIRENTE"), partyCells(client, clientName, client?.municipal_registration))}
+${fixedBlock("O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO")}
+${fixedBlock("INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")}
+<section class="block long">
+  <div class="row">
+    ${title("SERVIÇO PRESTADO")}
+    ${cell("Código de Tributação Nacional / Municipal", joined(formatNationalCode(invoice.national_tax_code), status === 2 ? "" : invoice.municipal_tax_code))}
+    ${cell("Código da NBS", formatNbs(invoice.nbs_code))}
+    ${cell("Local da Prestação / Sigla UF / País", invoice.service_city ? joined(invoice.service_city, invoice.service_state, "BR") : "")}
   </div>
+  <div class="fixed"><span class="label">Descrição do Serviço</span></div>
+  <div class="text">${escapeHtml(invoice.description)}</div>
 </section>
-<section class="long">
-  <h2>Serviço prestado</h2>
-  <p class="description">${escapeHtml(invoice.description)}</p>
-  <div class="columns">
-    ${field("Código de tributação nacional", formatNationalCode(invoice.national_tax_code))}
-    ${invoice.municipal_tax_code ? field("Código de tributação municipal", invoice.municipal_tax_code) : ""}
-    ${invoice.nbs_code ? field("Código NBS", formatNbs(invoice.nbs_code)) : ""}
-  </div>
+${issBlock(invoice, company)}
+${federalBlock(invoice, contributions)}
+${ibsCbsBlock(invoice)}
+${status === 2 || status === 3 ? block(title("SIMPLES NACIONAL"), cell("Receita Bruta no Simples Nacional", LATER)) : ""}
+${block(
+    title("VALOR TOTAL DA NFS-E"),
+    cell("Valor da Operação / Serviço", formatCurrency(invoice.amount)),
+    cell("Desconto Incondicionado", money(invoice.unconditional_discount)),
+    cell("Desconto Condicionado", NONE),
+    cell("Total das Retenções (ISSQN / Federais)", money(withheld)),
+    cell("Valor Líquido da NFS-e", formatCurrency(invoice.net_amount), { className: "strong" }),
+    cell("Total do IBS/CBS", hasIbsCbs ? LATER : NONE),
+    cell("Valor Líquido da NFS-e + IBS/CBS", hasIbsCbs ? LATER : formatCurrency(invoice.net_amount), { className: "shade strong" })
+  )}
+<section class="block long fill">
+  <div class="row"><div class="cell shade title" style="min-height:4mm">INFORMAÇÕES COMPLEMENTARES</div></div>
+  <div class="text">${escapeHtml([invoice.notes?.trim(), approxTaxText(invoice, company)].filter(Boolean).join("\n"))}</div>
 </section>
-<section>
-  <h2>Valores</h2>
-  ${line("Valor do serviço", formatCurrency(invoice.amount))}
-  ${invoice.unconditional_discount > 0 ? line("Desconto", `- ${formatCurrency(invoice.unconditional_discount)}`) : ""}
-  ${invoice.deductions > 0 ? line("Deduções da base de cálculo", formatCurrency(invoice.deductions)) : ""}
-  ${line("Base de cálculo", formatCurrency(invoice.tax_base))}
-  ${issLines(invoice, company)}
-  ${federalLines(invoice)}
-  ${line("VALOR LÍQUIDO DA NOTA", formatCurrency(invoice.net_amount), "total")}
-  ${approx ? `<p>Tributos aproximados (Lei 12.741/2012): ${escapeHtml(approx)}</p>` : ""}
-</section>
-${invoice.notes ? `<section class="long"><h2>Informações complementares</h2><p class="description">${escapeHtml(invoice.notes)}</p></section>` : ""}
-<footer>
-  <p><b>Esta prévia não é nota fiscal.</b> Confira os dados e avise se algo precisar ser corrigido antes da emissão.</p>
-</footer>
+<footer class="notice"><b>Esta prévia não é nota fiscal.</b> Confira os dados e avise se algo precisar ser corrigido. Os campos "${LATER}" são preenchidos pelo portal nacional.</footer>
+</main>
 </body>
 </html>`;
 }
