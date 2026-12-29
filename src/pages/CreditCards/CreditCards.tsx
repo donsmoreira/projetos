@@ -220,7 +220,8 @@ function CreditCards() {
         )}
       </section>
 
-      {!loading && cards.length > 0 && (() => {
+      {/* Continua na tela enquanto recarrega: a fatura escolhida não se perde */}
+      {cards.length > 0 && (() => {
         const invoiceCard = cards.find(card => card.id === invoiceCardId) ?? cards[0];
 
         return (
