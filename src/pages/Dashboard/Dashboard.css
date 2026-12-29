@@ -289,19 +289,241 @@
   font-weight: 700;
 }
 
-.bank-balance {
-  color: var(--success) !important;
+/* CONTAS VENCIDAS */
+
+.overdue-alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+
+.overdue-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 12px 14px;
+
+  background: var(--danger-soft);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+
+  color: var(--danger);
+  text-decoration: none;
+}
+
+.overdue-alert:hover {
+  filter: brightness(1.05);
+}
+
+.overdue-alert > svg {
+  flex-shrink: 0;
+}
+
+.overdue-alert > span {
+  min-width: 0;
+  flex: 1;
+
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overdue-alert strong {
+  font-size: 14px;
+}
+
+.overdue-alert small {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.overdue-alert em {
+  flex-shrink: 0;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+
+  font-size: 13px;
+  font-style: normal;
   font-weight: 700;
 }
 
-/* POSIÇÃO BANCÁRIA */
+/* SAÚDE FINANCEIRA */
 
-.dashboard-section:last-child {
-  border-top: 3px solid var(--border);
+.health-header,
+.health-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.dashboard-section:last-child .dashboard-panel-header {
-  background: var(--surface-muted);
+.health-views {
+  display: flex;
+
+  padding: 3px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.health-views button {
+  min-height: 32px;
+  padding: 0 14px;
+
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+
+  color: var(--text-light);
+  cursor: pointer;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.health-views button.is-active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.health-period {
+  display: flex;
+  gap: 8px;
+}
+
+.health-period select {
+  height: 40px;
+  min-width: 170px;
+  padding: 0 10px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  color: var(--text);
+  font-size: 13px;
+}
+
+.health-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+
+.health-chart {
+  min-width: 0;
+}
+
+.health-empty {
+  padding: 40px 10px;
+
+  color: var(--text-light);
+
+  font-size: 13px;
+  text-align: center;
+}
+
+.health-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.health-name i {
+  flex-shrink: 0;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+}
+
+.health-name small {
+  display: block;
+
+  color: var(--text-light);
+  font-size: 11px;
+}
+
+.dashboard-table tfoot td {
+  background: var(--surface-alt);
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+
+  font-weight: 700;
+}
+
+.health-result {
+  margin: 0;
+  padding: 11px 14px;
+
+  border-top: 1px solid var(--border);
+
+  color: var(--text);
+
+  font-size: 13px;
+}
+
+.health-result.is-positive strong {
+  color: var(--success);
+}
+
+.health-result.is-negative strong {
+  color: var(--danger);
+}
+
+.health-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  padding: 9px 11px;
+
+  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+
+  color: var(--text);
+  font-size: 12px;
+}
+
+@media (max-width: 1200px) {
+  .health-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .health-list .dashboard-table th,
+  .health-list .dashboard-table td {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .health-views,
+  .health-period {
+    width: 100%;
+  }
+
+  .health-views button {
+    flex: 1;
+    padding: 0 6px;
+  }
+
+  .health-period select {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .health-period .filter-search-button {
+    width: auto;
+  }
 }
 
 /* ESTADOS DE CARREGAMENTO E ERRO */

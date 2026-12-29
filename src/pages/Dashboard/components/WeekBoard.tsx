@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Link } from "react-router-dom";
 
-import { CalendarDays, Check } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, TriangleAlert } from "lucide-react";
 
 import { listAppointments } from "../../../services/appointmentsService";
 import { listAgendaDues } from "../../../services/agendaDuesService";
@@ -10,6 +10,9 @@ import type { AgendaDue } from "../../../services/agendaDuesService";
 import type { Appointment } from "../../../types/appointment";
 
 import { usePermissions } from "../../../hooks/useCompany";
+import { OVERDUE_QUERY } from "../../../utils/entryFilters";
+import type { OverdueInfo } from "../dashboardTypes";
+import { formatDate } from "../dashboardUtils";
 
 import {
   DUE_COLORS,
@@ -32,8 +35,31 @@ function shortDate(value: string) {
   return `${day}/${month}`;
 }
 
-/** Quadro de avisos: agendamentos e vencimentos da semana atual (domingo a sábado). */
-function WeekBoard() {
+/** Aviso de contas vencidas: abre a lista já filtrada */
+function OverdueAlert({ kind, info }: { kind: "pagar" | "receber"; info: OverdueInfo }) {
+  const many = info.count > 1;
+
+  return (
+    <Link to={`/contas-${kind}${OVERDUE_QUERY}`} className="overdue-alert">
+      <TriangleAlert size={20} aria-hidden="true" />
+      <span>
+        <strong>
+          {info.count} conta{many ? "s" : ""} a {kind} vencida{many ? "s" : ""} · {formatMoney(info.total)}
+        </strong>
+        <small>{many ? "A mais antiga venceu" : "Venceu"} em {formatDate(info.oldestDate)}</small>
+      </span>
+      <em>Ver <ChevronRight size={15} aria-hidden="true" /></em>
+    </Link>
+  );
+}
+
+type WeekBoardProps = {
+  overduePayables: OverdueInfo;
+  overdueReceivables: OverdueInfo;
+};
+
+/** Quadro de avisos: contas vencidas, e agendamentos e vencimentos da semana atual (domingo a sábado). */
+function WeekBoard({ overduePayables, overdueReceivables }: WeekBoardProps) {
   const agenda = usePermissions("agenda");
   const payables = usePermissions("contas_pagar");
   const receivables = usePermissions("contas_receber");
@@ -109,6 +135,9 @@ function WeekBoard() {
   const toReceive = dues.filter(item => item.kind === "receber");
   const sum = (items: AgendaDue[]) => items.reduce((total, item) => total + item.value, 0);
 
+  const alertPayables = showPayables && overduePayables.count > 0;
+  const alertReceivables = showReceivables && overdueReceivables.count > 0;
+
   // Dias que já passaram e não têm nada ficam escondidos
   const visibleDays = days.filter(
     day => day.date >= today || day.appointments.length > 0 || day.dues.length > 0
@@ -130,6 +159,13 @@ function WeekBoard() {
           </Link>
         )}
       </header>
+
+      {(alertPayables || alertReceivables) && (
+        <div className="overdue-alerts">
+          {alertPayables && <OverdueAlert kind="pagar" info={overduePayables} />}
+          {alertReceivables && <OverdueAlert kind="receber" info={overdueReceivables} />}
+        </div>
+      )}
 
       <div className="week-board-totals">
         {showAppointments && (

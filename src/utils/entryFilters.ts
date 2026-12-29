@@ -67,6 +67,15 @@ export const EMPTY_ENTRY_FILTERS: EntryFiltersState = {
   search: ""
 };
 
+/** Endereço que abre a lista já mostrando só as vencidas (atalho do Dashboard) */
+export const OVERDUE_QUERY = "?situacao=vencida";
+
+export function getInitialEntryFilters(): EntryFiltersState {
+  return new URLSearchParams(window.location.search).get("situacao") === "vencida"
+    ? { ...EMPTY_ENTRY_FILTERS, situation: "vencida" }
+    : EMPTY_ENTRY_FILTERS;
+}
+
 export function todayISO() {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000)

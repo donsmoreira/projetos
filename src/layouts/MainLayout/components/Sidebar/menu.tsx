@@ -120,7 +120,7 @@ export const MENU: MenuEntry[] = [
     title: "Gestão Bancária",
     icon: <Landmark size={18} />,
     items: [
-      { title: "Controle Bancário", to: "/bancos", icon: <Landmark size={17} />, module: "contas_bancarias" },
+      { title: "Cadastro de bancos", to: "/bancos", icon: <Landmark size={17} />, module: "contas_bancarias" },
       { title: "Movimento Financeiro", to: "/movimento-financeiro", icon: <ArrowLeftRight size={17} />, module: "contas_bancarias" },
       { title: "Conciliação Bancária", to: "/conciliacao", icon: <ListChecks size={17} />, module: "contas_bancarias", feature: "conciliacao" },
       { title: "Cartões de Crédito", to: "/cartoes", icon: <CreditCard size={17} />, module: "cartoes" },

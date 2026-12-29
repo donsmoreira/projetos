@@ -314,7 +314,7 @@ function CreditCardForm({
               {loadingAccounts
                 ? "Carregando contas..."
                 : bankAccounts.length === 0
-                  ? "Cadastre uma conta em Controle Bancário"
+                  ? "Cadastre uma conta em Cadastro de bancos"
                   : "Selecione o banco"}
             </option>
 

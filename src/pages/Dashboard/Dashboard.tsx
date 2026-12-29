@@ -15,7 +15,7 @@ import QuickSummary from "./components/QuickSummary";
 import SummaryCards from "./components/SummaryCards";
 import UpcomingPayables from "./components/UpcomingPayables";
 import UpcomingReceivables from "./components/UpcomingReceivables";
-import BankAccounts from "./components/BankAccounts";
+import FinancialHealth from "./components/FinancialHealth";
 import WeekBoard from "./components/WeekBoard";
 
 import "./Dashboard.css";
@@ -78,6 +78,11 @@ function Dashboard() {
 
   return (
     <div className="dashboard">
+      <WeekBoard
+        overduePayables={dashboardData.overduePayables}
+        overdueReceivables={dashboardData.overdueReceivables}
+      />
+
       <QuickSummary
         items={dashboardData.summary}
       />
@@ -86,15 +91,13 @@ function Dashboard() {
         items={dashboardData.summary}
       />
 
-      <WeekBoard />
-
       <section className="dashboard-section">
         <header className="dashboard-section-title">
           <div>
-            <h3>Movimentações próximas</h3>
+            <h3>Pagamentos e recebimentos futuros</h3>
 
             <p>
-              Contas previstas para os próximos vencimentos.
+              O que ainda vai vencer, começando pelo mais próximo.
             </p>
           </div>
         </header>
@@ -114,7 +117,8 @@ function Dashboard() {
         </div>
       </section>
 
-      <BankAccounts
+      <FinancialHealth
+        movements={dashboardData.movements}
         accounts={dashboardData.bankAccounts}
       />
     </div>

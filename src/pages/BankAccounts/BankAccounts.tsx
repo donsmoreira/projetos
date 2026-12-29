@@ -163,7 +163,7 @@ function BankAccounts() {
     <div className="bank-accounts-page">
       <section className="bank-accounts-header">
         <div>
-          <h2>Controle Bancário</h2>
+          <h2>Cadastro de bancos</h2>
 
           <p>
             Suas contas bancárias com o saldo atual de cada uma.

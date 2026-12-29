@@ -1,3 +1,5 @@
+import type { HealthMovement } from "../../utils/financialHealth";
+
 export type FinancialVariant =
   | "payable"
   | "receivable"
@@ -32,7 +34,17 @@ export type BankAccountItem = {
   balance: number;
 };
 
+/** Contas em aberto com o vencimento já passado */
+export type OverdueInfo = {
+  count: number;
+  total: number;
+  oldestDate: string;
+};
+
 export type DashboardData = {
+  overduePayables: OverdueInfo;
+  overdueReceivables: OverdueInfo;
+  movements: HealthMovement[];
   summary: FinancialSummary[];
   upcomingPayables: PayableItem[];
   upcomingReceivables: ReceivableItem[];

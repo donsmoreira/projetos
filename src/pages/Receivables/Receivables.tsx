@@ -23,7 +23,7 @@ import { listAllBusinessDimensions } from "../../services/businessDimensionsServ
 import type { BusinessDimension } from "../../types/businessDimension";
 import { dimensionOptions } from "../../utils/businessDimensions";
 import EntryFiltersBar from "../../components/EntryFilters/EntryFiltersBar";
-import { EMPTY_ENTRY_FILTERS, filterEntries, uniqueOptions } from "../../utils/entryFilters";
+import { EMPTY_ENTRY_FILTERS, filterEntries, getInitialEntryFilters, uniqueOptions } from "../../utils/entryFilters";
 import type { EntryFiltersState } from "../../utils/entryFilters";
 import { useAppliedFilters } from "../../hooks/useAppliedFilters";
 import ReceivableTable from "./components/ReceivableTable";
@@ -62,7 +62,7 @@ function Receivables() {
     useState<Receivable[]>([]);
 
   const [filters, setFilters] =
-    useState<EntryFiltersState>(EMPTY_ENTRY_FILTERS);
+    useState<EntryFiltersState>(getInitialEntryFilters);
 
   // Centros e unidades: opções dos filtros e nomes na tabela
   const [dimensions, setDimensions] =

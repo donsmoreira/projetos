@@ -42,7 +42,7 @@ function UpcomingReceivables({
                   colSpan={4}
                   className="dashboard-table-message"
                 >
-                  Nenhum recebimento pendente.
+                  Nenhum recebimento a vencer.
                 </td>
               </tr>
             ) : (

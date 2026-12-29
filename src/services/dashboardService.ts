@@ -1,11 +1,13 @@
 import { supabase } from "./supabase";
 import { listCreditCards } from "./creditCardsService";
 import { formatAccountBank } from "../utils/bank";
+import { todayISO } from "../utils/entryFilters";
 
 import type {
   BankAccountItem,
   DashboardData,
   FinancialSummary,
+  OverdueInfo,
   PayableItem,
   ReceivableItem
 } from "../pages/Dashboard/dashboardTypes";
@@ -65,8 +67,35 @@ type BankAccountRow = {
 type BankTransactionRow = {
   id: string;
   bank_account_id: string;
+  transaction_date: string;
+  transaction_type: string;
   value: number | string | null;
 };
+
+const PAGE = 1000;
+
+/** O Supabase devolve no máximo 1.000 linhas por vez: busca em partes até o fim. */
+async function loadAll<T>(
+  errorLabel: string,
+  loadPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Promise<T[]> {
+  const rows: T[] = [];
+
+  for (;;) {
+    const { data, error } = await loadPage(rows.length, rows.length + PAGE - 1);
+
+    if (error) {
+      throw new Error(`${errorLabel}: ${error.message}`);
+    }
+
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+
+    if (page.length < PAGE) {
+      return rows;
+    }
+  }
+}
 
 
 
@@ -102,7 +131,7 @@ function getRelationName(
 }
 
 async function getPendingPayables() {
-  const { data, error } = await supabase
+  return loadAll<PayableRow>("Erro ao carregar contas a pagar", (from, to) => supabase
     .from("payables")
     .select(`
       id,
@@ -119,19 +148,13 @@ async function getPendingPayables() {
     .eq("status", "pendente")
     .order("due_date", {
       ascending: true
-    });
-
-  if (error) {
-    throw new Error(
-      `Erro ao carregar contas a pagar: ${error.message}`
-    );
-  }
-
-  return (data ?? []) as PayableRow[];
+    })
+    .order("id")
+    .range(from, to));
 }
 
 async function getPendingReceivables() {
-  const { data, error } = await supabase
+  return loadAll<ReceivableRow>("Erro ao carregar contas a receber", (from, to) => supabase
     .from("receivables")
     .select(`
       id,
@@ -148,15 +171,9 @@ async function getPendingReceivables() {
     .eq("status", "pendente")
     .order("due_date", {
       ascending: true
-    });
-
-  if (error) {
-    throw new Error(
-      `Erro ao carregar contas a receber: ${error.message}`
-    );
-  }
-
-  return (data ?? []) as ReceivableRow[];
+    })
+    .order("id")
+    .range(from, to));
 }
 
 async function getBankAccounts() {
@@ -185,21 +202,17 @@ async function getBankAccounts() {
 }
 
 async function getBankTransactions() {
-  const { data, error } = await supabase
+  return loadAll<BankTransactionRow>("Erro ao carregar movimentações bancárias", (from, to) => supabase
     .from("bank_transactions")
     .select(`
       id,
       bank_account_id,
+      transaction_date,
+      transaction_type,
       value
-    `);
-
-  if (error) {
-    throw new Error(
-      `Erro ao carregar movimentações bancárias: ${error.message}`
-    );
-  }
-
-  return (data ?? []) as BankTransactionRow[];
+    `)
+    .order("id")
+    .range(from, to));
 }
 
 
@@ -240,6 +253,17 @@ function buildBankAccounts(
         transactionBalance
     };
   });
+}
+
+function getOverdue(entries: (PayableRow | ReceivableRow)[], today: string): OverdueInfo {
+  const overdue = entries.filter(entry => entry.due_date < today);
+
+  return {
+    count: overdue.length,
+    total: overdue.reduce((sum, entry) => sum + Math.round(calculateEntryValue(entry) * 100), 0) / 100,
+    // A lista já vem em ordem de vencimento
+    oldestDate: overdue[0]?.due_date ?? ""
+  };
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
@@ -309,7 +333,11 @@ const summary: FinancialSummary[] = [
   }
 ];
 
+  // As vencidas ficam no aviso do topo; aqui, só o que ainda vai vencer (hoje incluído)
+  const today = todayISO();
+
   const upcomingPayables: PayableItem[] = payables
+    .filter(payable => payable.due_date >= today)
     .slice(0, 6)
     .map(payable => ({
       id: payable.id,
@@ -324,6 +352,7 @@ const summary: FinancialSummary[] = [
 
   const upcomingReceivables: ReceivableItem[] =
     receivables
+      .filter(receivable => receivable.due_date >= today)
       .slice(0, 6)
       .map(receivable => ({
         id: receivable.id,
@@ -338,6 +367,14 @@ const summary: FinancialSummary[] = [
 
   return {
     summary,
+    overduePayables: getOverdue(payables, today),
+    overdueReceivables: getOverdue(receivables, today),
+    movements: bankTransactions.map(transaction => ({
+      accountId: transaction.bank_account_id,
+      date: transaction.transaction_date,
+      value: numberValue(transaction.value),
+      transactionType: transaction.transaction_type
+    })),
     upcomingPayables,
     upcomingReceivables,
     bankAccounts

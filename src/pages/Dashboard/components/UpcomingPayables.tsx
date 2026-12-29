@@ -42,7 +42,7 @@ function UpcomingPayables({
                   colSpan={4}
                   className="dashboard-table-message"
                 >
-                  Nenhuma conta pendente.
+                  Nenhuma conta a vencer.
                 </td>
               </tr>
             ) : (

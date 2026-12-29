@@ -460,7 +460,7 @@ function BankReconciliation() {
         </form>
 
         {accounts.length === 0 && !loading && !errorMessage && (
-          <div className="reconcile-state">Cadastre uma conta bancária em Controle Bancário para conciliar.</div>
+          <div className="reconcile-state">Cadastre uma conta bancária em Cadastro de bancos para conciliar.</div>
         )}
 
         {errorMessage && <div className="reconcile-state reconcile-state-error">{errorMessage}</div>}
