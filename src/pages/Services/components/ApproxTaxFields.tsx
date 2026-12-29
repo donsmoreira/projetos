@@ -32,9 +32,7 @@ function ApproxTaxFields({ prefix, value, status, perUnit = false, onChange }: A
   const allowed = approxTaxTypes(status);
   const type = value.approxTaxType;
 
-  // "Simples" só aparece para ME/EPP (ou se já estava escolhido, para poder trocar)
-  const options = (Object.keys(APPROX_TAX_TYPE_LABELS) as ApproxTaxType[])
-    .filter(key => key !== "simples" || allowed.includes(key) || type === key);
+  const options = Object.keys(APPROX_TAX_TYPE_LABELS) as ApproxTaxType[];
 
   return (
     <>
@@ -49,7 +47,7 @@ function ApproxTaxFields({ prefix, value, status, perUnit = false, onChange }: A
           >
             {!type && <option value="">Selecione</option>}
             {options.map(key => (
-              <option key={key} value={key} disabled={!allowed.includes(key)}>{APPROX_TAX_TYPE_LABELS[key]}</option>
+              <option key={key} value={key} disabled={key !== "simples" && !allowed.includes(key)}>{APPROX_TAX_TYPE_LABELS[key]}</option>
             ))}
           </select>
           {!allowed.includes("nao_informar") && (
@@ -59,13 +57,17 @@ function ApproxTaxFields({ prefix, value, status, perUnit = false, onChange }: A
 
         {type === "simples" && (
           <div className="arc-field">
-            <label htmlFor={`${prefix}-simplesRate`}>Percentual aproximado do Simples Nacional (%)</label>
+            <label htmlFor={`${prefix}-simplesRate`}>Percentual aproximado dos tributos do SN</label>
             <RateInput
               id={`${prefix}-simplesRate`}
               value={value.simplesRate}
               onChange={rate => onChange({ simplesRate: rate ?? 0 })}
             />
-            <small className="arc-hint">Confirme com o contador.</small>
+            <small className="arc-hint">
+              {allowed.includes("simples")
+                ? "Confirme com o contador."
+                : "O portal só aceita para empresa do Simples Nacional (ME/EPP). Confira o enquadramento no cadastro da empresa: do jeito que está, a nota não pode ser emitida com esta opção."}
+            </small>
           </div>
         )}
 
