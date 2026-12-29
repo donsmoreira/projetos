@@ -1,5 +1,6 @@
 import type { Company } from "../types/company";
 import type { PsychReceipt } from "../types/psychology";
+import { PAYMENT_METHOD_LABELS } from "../types/serviceInvoice";
 
 import { amountInWords } from "./amountInWords";
 import { formatCurrency } from "./currency";
@@ -30,6 +31,18 @@ function reasonText(receipt: PsychReceipt) {
   return `${dates.length} atendimentos psicológicos, de ${dates.slice(0, -1).join(", ")} e ${dates[dates.length - 1]}`;
 }
 
+/** ", parcela 2 de 3" e a forma de pagamento, quando houver */
+function paymentText(receipt: PsychReceipt) {
+  const method = receipt.payment_method;
+  const count = receipt.installments ?? 1;
+
+  // Crediário é o combinado, não a forma como a parcela foi paga
+  if (method === "crediario") return count > 1 ? `, parcela ${receipt.installment} de ${count}` : "";
+  if (!method) return "";
+
+  return `. Forma de pagamento: ${PAYMENT_METHOD_LABELS[method]}${method === "credito" && count > 1 ? ` em ${count} vezes` : ""}`;
+}
+
 /** Recibo simples de atendimento, em folha A4. Não é documento fiscal. */
 export function buildPsychReceipt(receipt: PsychReceipt, company: Company) {
   const document = receipt.client_document?.trim();
@@ -54,7 +67,7 @@ export function buildPsychReceipt(receipt: PsychReceipt, company: Company) {
   escapeHtml(formatCurrency(receipt.amount))
 }</strong> (${escapeHtml(amountInWords(receipt.amount))}), em ${formatDate(receipt.received_on)}, referente a ${
   escapeHtml(reasonText(receipt))
-}${receipt.partial ? " (pagamento de parte do valor)" : ""}.</p>
+}${receipt.partial ? " (pagamento de parte do valor)" : ""}${escapeHtml(paymentText(receipt))}.</p>
 <p class="receipt-date">${escapeHtml([place, formatDate(receipt.received_on)].filter(Boolean).join(", "))}</p>
 <div class="receipt-sign">${
   professional

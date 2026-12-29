@@ -140,6 +140,13 @@
   margin-left: auto;
 }
 
+.psych-pay-method {
+  display: block;
+
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .psych-check-list {
   max-height: 260px;
 

@@ -40,6 +40,19 @@ export const PAYMENT_METHOD_LABELS: Record<InvoicePaymentMethod, string> = {
   credito: "Cartão de crédito"
 };
 
+/** Forma de pagamento escolhida na tela (NFS-e e Psicologia) */
+export interface PaymentChoice {
+  paymentTerm: PaymentTerm;
+  paymentMethod: InvoicePaymentMethod;
+  /** Conta bancária ou caixa que recebe */
+  paymentAccountId: string;
+  installments: number;
+  /** Vazio = um mês depois */
+  firstDueDate: string;
+  cardInterestMode: CardInterestMode;
+  cardInterestRate: number;
+}
+
 /** Venda do Caixa que deu origem à nota, com as formas de pagamento usadas */
 export interface InvoiceSale {
   number: number;

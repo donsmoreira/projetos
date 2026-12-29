@@ -1,23 +1,28 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import { usePermissions } from "../../../hooks/useCompany";
 import { chargeSessions } from "../../../services/psychologyService";
-import type { TherapySession } from "../../../types/psychology";
+import type { ChargeResult, TherapySession } from "../../../types/psychology";
 import { formatCurrency } from "../../../utils/currency";
 import { formatDateBR, todayISO } from "../../../utils/entryBatch";
+import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
+
+import ChargePayment from "./ChargePayment";
 
 type ChargeSessionsFormProps = {
   patientId: string;
   /** Sessões ainda não cobradas deste paciente */
   sessions: TherapySession[];
   onCancel: () => void;
-  onSaved: (receivableId: string) => Promise<void> | void;
+  onSaved: (charge: ChargeResult) => Promise<void> | void;
 };
 
-/** Junta as sessões escolhidas em uma conta a receber só (fechamento do mês). */
+/** Junta as sessões escolhidas em uma cobrança só (fechamento do mês). */
 function ChargeSessionsForm({ patientId, sessions, onCancel, onSaved }: ChargeSessionsFormProps) {
   const [selected, setSelected] = useState(() => sessions.map(item => item.id));
-  const [dueDate, setDueDate] = useState(todayISO());
+  const canReceive = usePermissions("contas_receber").canSettle;
+  const [payment, setPayment] = useState(() => newPaymentChoice(canReceive));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -28,19 +33,26 @@ function ChargeSessionsForm({ patientId, sessions, onCancel, onSaved }: ChargeSe
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    let receivableId: string;
+    const missing = paymentMissing({ ...payment, issueDate: todayISO() }, [], "de hoje");
+
+    if (missing.length > 0) {
+      setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
+      return;
+    }
+
+    let charge: ChargeResult;
 
     try {
       setSaving(true);
       setErrorMessage("");
-      receivableId = await chargeSessions(patientId, selected, dueDate);
+      charge = await chargeSessions(patientId, selected, payment);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível criar a cobrança.");
       setSaving(false);
       return;
     }
 
-    await onSaved(receivableId);
+    await onSaved(charge);
   }
 
   return (
@@ -61,17 +73,20 @@ function ChargeSessionsForm({ patientId, sessions, onCancel, onSaved }: ChargeSe
         ))}
       </div>
 
-      <div className="arc-form-grid">
-        <div className="arc-field">
-          <label htmlFor="charge-due">Vencimento</label>
-          <input id="charge-due" type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} required />
-        </div>
-
-        <div className="arc-field">
-          <span className="arc-field-label">Total ({selected.length} {selected.length === 1 ? "sessão" : "sessões"})</span>
-          <strong>{formatCurrency(total)}</strong>
-        </div>
+      <div className="arc-field">
+        <span className="arc-field-label">Total ({selected.length} {selected.length === 1 ? "sessão" : "sessões"})</span>
+        <strong>{formatCurrency(total)}</strong>
       </div>
+
+      <ChargePayment
+        value={payment}
+        amount={total}
+        onChange={value => {
+          setPayment(value);
+          setErrorMessage("");
+        }}
+        onLeave={onCancel}
+      />
 
       {errorMessage && <div className="arc-form-error">{errorMessage}</div>}
 

@@ -2,22 +2,27 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
+import { usePermissions } from "../../../hooks/useCompany";
 import { sellPackage } from "../../../services/psychologyService";
-import type { Patient } from "../../../types/psychology";
+import type { ChargeResult, Patient } from "../../../types/psychology";
 import { todayISO } from "../../../utils/entryBatch";
+import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
+
+import ChargePayment from "./ChargePayment";
 
 type PackageFormProps = {
   patient: Patient;
   onCancel: () => void;
-  onSaved: () => Promise<void> | void;
+  onSaved: (charge: ChargeResult | null) => Promise<void> | void;
 };
 
-/** Vende um pacote de sessões: cria uma conta a receber com o valor inteiro. */
+/** Vende um pacote de sessões: a cobrança é do valor inteiro. */
 function PackageForm({ patient, onCancel, onSaved }: PackageFormProps) {
   const [sessions, setSessions] = useState(10);
   // null = valor sugerido (quantidade × valor da sessão)
   const [typedAmount, setTypedAmount] = useState<number | null>(null);
-  const [dueDate, setDueDate] = useState(todayISO());
+  const canReceive = usePermissions("contas_receber").canSettle;
+  const [payment, setPayment] = useState(() => newPaymentChoice(canReceive));
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -26,15 +31,26 @@ function PackageForm({ patient, onCancel, onSaved }: PackageFormProps) {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    const missing = paymentMissing({ ...payment, issueDate: todayISO() }, [], "de hoje");
+
+    if (missing.length > 0) {
+      setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
+      return;
+    }
+
+    let charge: ChargeResult | null;
+
     try {
       setSaving(true);
       setErrorMessage("");
-      await sellPackage(patient.id, sessions, amount, dueDate);
-      await onSaved();
+      charge = await sellPackage(patient.id, sessions, amount, payment);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível vender o pacote.");
       setSaving(false);
+      return;
     }
+
+    await onSaved(charge);
   }
 
   return (
@@ -58,11 +74,17 @@ function PackageForm({ patient, onCancel, onSaved }: PackageFormProps) {
           <CurrencyInput id="package-amount" value={amount} onChange={setTypedAmount} required />
         </div>
 
-        <div className="arc-field">
-          <label htmlFor="package-due">Vencimento</label>
-          <input id="package-due" type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} required />
-        </div>
       </div>
+
+      <ChargePayment
+        value={payment}
+        amount={amount}
+        onChange={value => {
+          setPayment(value);
+          setErrorMessage("");
+        }}
+        onLeave={onCancel}
+      />
 
       {errorMessage && <div className="arc-form-error">{errorMessage}</div>}
 

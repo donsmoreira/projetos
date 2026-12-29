@@ -22,10 +22,8 @@ import type { Company } from "../../../types/company";
 import type { IssTaxation, Service } from "../../../types/service";
 import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS } from "../../../types/service";
 import type { BankAccount } from "../../../types/bankAccount";
-import type { PaymentTerm, ServiceInvoice, ServiceInvoiceFormData } from "../../../types/serviceInvoice";
-import { PAYMENT_METHODS } from "../../../types/serviceInvoice";
-import { accountKindFor, firstDueDateFor, paymentMissing, previewPaymentPlan } from "../../../utils/invoicePayment";
-import { formatDateBR } from "../../../utils/entryBatch";
+import type { ServiceInvoice, ServiceInvoiceFormData } from "../../../types/serviceInvoice";
+import { paymentMissing } from "../../../utils/invoicePayment";
 
 import { formatCurrency } from "../../../utils/currency";
 import { formatDocument } from "../../../utils/document";
@@ -41,6 +39,7 @@ import ApproxTaxFields from "../../Services/components/ApproxTaxFields";
 import IssWithholdingField from "../../Services/components/IssWithholdingField";
 
 import PartyField from "./PartyField";
+import PaymentMethodFields from "./PaymentMethodFields";
 import ProviderCompanyData from "./ProviderCompanyData";
 import SalePaymentSummary from "./SalePaymentSummary";
 import ServiceLocationField from "./ServiceLocationField";
@@ -48,6 +47,17 @@ import ServiceLocationField from "./ServiceLocationField";
 import "../../Services/Services.css";
 
 type Tab = "prestador" | "tomador" | "servico" | "pagamento";
+
+const PAYMENT_TEXTS = {
+  accountRequired: "obrigatório para emitir",
+  baseDate: "da emissão",
+  planTitle: "O que vai para o Contas a Receber quando a nota for autorizada",
+  emptyPlan: "Preencha o serviço e o valor para ver as parcelas.",
+  amount: "Valor líquido da nota",
+  amountNote: " (já sem as retenções)",
+  received: "Entra como recebida na conta escolhida, na data da emissão.",
+  missing: "Para emitir, falta escolher:"
+};
 
 type InvoiceFormModalProps = {
   company: Company;
@@ -205,33 +215,6 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   const activeProviders = providers.filter(item => item.active || item.id === form.providerId);
   const takerProblems = form.clientId ? takerMissing(client) : [];
   const paymentProblems = loading || linkedSale ? [] : paymentMissing(form, accounts);
-  const paymentPlan = previewPaymentPlan(form, totals.net);
-  const accountOptions = accounts.filter(item => item.account_type === accountKindFor(form.paymentMethod));
-
-  function choosePaymentTerm(term: PaymentTerm) {
-    setErrorMessage("");
-    setForm(current => {
-      if (current.paymentTerm === term) return current;
-      const method = PAYMENT_METHODS[term][0][0];
-      return { ...current, paymentTerm: term, paymentMethod: method, installments: 1, firstDueDate: "", ...accountReset(current, method) };
-    });
-  }
-
-  function choosePaymentMethod(method: ServiceInvoiceFormData["paymentMethod"]) {
-    setErrorMessage("");
-    setForm(current => ({
-      ...current,
-      paymentMethod: method,
-      installments: method === "credito" ? Math.min(current.installments, 24) : current.installments,
-      ...accountReset(current, method)
-    }));
-  }
-
-  /** Trocou entre dinheiro (caixa) e os outros (banco): limpa a conta se ela não serve mais */
-  function accountReset(current: ServiceInvoiceFormData, method: ServiceInvoiceFormData["paymentMethod"]) {
-    const account = accounts.find(item => item.id === current.paymentAccountId);
-    return account && account.account_type !== accountKindFor(method) ? { paymentAccountId: "" } : {};
-  }
 
   function update<K extends keyof ServiceInvoiceFormData>(key: K, value: ServiceInvoiceFormData[K]) {
     setErrorMessage("");
@@ -638,166 +621,19 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
         {tab === "pagamento" && linkedSale && <SalePaymentSummary sale={linkedSale} />}
 
         {tab === "pagamento" && !linkedSale && (
-          <>
-            <div className="nfse-pay-choice" role="radiogroup" aria-label="À vista ou a prazo">
-              {([["a_vista", "À vista"], ["a_prazo", "A prazo"]] as [PaymentTerm, string][]).map(([term, label]) => (
-                <button
-                  key={term}
-                  type="button"
-                  role="radio"
-                  aria-checked={form.paymentTerm === term}
-                  className={form.paymentTerm === term ? "is-active" : ""}
-                  onClick={() => choosePaymentTerm(term)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            <div className="nfse-pay-methods" role="radiogroup" aria-label="Forma de pagamento">
-              {PAYMENT_METHODS[form.paymentTerm].map(([method, label, hint]) => (
-                <label key={method} className={`nfse-pay-method ${form.paymentMethod === method ? "is-active" : ""}`}>
-                  <input
-                    type="radio"
-                    name="nfse-payment-method"
-                    checked={form.paymentMethod === method}
-                    onChange={() => choosePaymentMethod(method)}
-                  />
-                  <strong>{label}</strong>
-                  <small>{hint}</small>
-                </label>
-              ))}
-            </div>
-
-            <div className="arc-form-grid svc-grid-3">
-              <div className="arc-field">
-                <label htmlFor="nfse-pay-account">
-                  {form.paymentMethod === "dinheiro" ? "Caixa que recebe" : "Conta bancária que recebe"}{" "}
-                  <span className="svc-required">obrigatório para emitir</span>
-                </label>
-                <select
-                  id="nfse-pay-account"
-                  value={form.paymentAccountId}
-                  onChange={event => update("paymentAccountId", event.target.value)}
-                >
-                  <option value="">{loading ? "Carregando..." : "Selecione"}</option>
-                  {accountOptions.map(item => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}{item.bank ? ` · ${item.bank}` : ""}
-                    </option>
-                  ))}
-                </select>
-                {!loading && accountOptions.length === 0 && (
-                  <small className="arc-hint">
-                    Nenhum {form.paymentMethod === "dinheiro" ? "caixa" : "banco"} cadastrado.{" "}
-                    <Link to={form.paymentMethod === "dinheiro" ? "/caixa/cadastro" : "/bancos"} onClick={onClose}>Cadastrar</Link>
-                  </small>
-                )}
-              </div>
-
-              {form.paymentTerm === "a_prazo" && (
-                <>
-                  <div className="arc-field">
-                    <label htmlFor="nfse-installments">
-                      Número de parcelas <span className="svc-required">obrigatório</span>
-                    </label>
-                    <input
-                      id="nfse-installments"
-                      type="number"
-                      min={1}
-                      max={form.paymentMethod === "credito" ? 24 : 60}
-                      step={1}
-                      inputMode="numeric"
-                      value={form.installments || ""}
-                      onChange={event => update("installments", Math.floor(Number(event.target.value || 0)))}
-                    />
-                    <small className="arc-hint">{form.paymentMethod === "credito" ? "De 1 a 24 vezes." : "De 1 a 60 parcelas."}</small>
-                  </div>
-
-                  <div className="arc-field">
-                    <label htmlFor="nfse-first-due">
-                      {form.paymentMethod === "credito" ? "1º repasse da maquininha" : "1º vencimento"}{" "}
-                      <span className="svc-optional">opcional</span>
-                    </label>
-                    <input
-                      id="nfse-first-due"
-                      type="date"
-                      value={form.firstDueDate}
-                      onChange={event => update("firstDueDate", event.target.value)}
-                    />
-                    <small className="arc-hint">Vazio = {formatDateBR(firstDueDateFor(form))} (um mês depois da emissão). As outras, de mês em mês.</small>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {form.paymentMethod === "credito" && (
-              <div className="nfse-pay-interest">
-                <div className="svc-section-title">
-                  Juros do parcelamento (maquininha) <span className="nfse-soon">em breve</span>
-                </div>
-                <div className="arc-form-grid svc-grid-3">
-                  <div className="arc-field">
-                    <label htmlFor="nfse-interest-mode">Quem paga os juros</label>
-                    <select id="nfse-interest-mode" value={form.cardInterestMode} disabled>
-                      <option value="sem_juros">Sem juros</option>
-                      <option value="cliente">Cliente (repassa os juros)</option>
-                      <option value="empresa">Empresa (absorve a taxa)</option>
-                    </select>
-                  </div>
-                  <div className="arc-field">
-                    <label htmlFor="nfse-interest-rate">Taxa do parcelamento (%)</label>
-                    <input id="nfse-interest-rate" type="number" value={form.cardInterestRate} disabled readOnly />
-                  </div>
-                </div>
-                <small className="arc-hint">
-                  O cálculo dos juros da maquininha será ligado depois. Por enquanto o parcelamento no cartão é sem juros.
-                </small>
-              </div>
-            )}
-
-            <div className="nfse-pay-plan">
-              <div className="nfse-pay-plan-title">
-                O que vai para o Contas a Receber quando a nota for autorizada
-              </div>
-              {totals.net > 0 ? (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Parcela</th>
-                      <th>{form.paymentTerm === "a_vista" ? "Data" : "Vencimento"}</th>
-                      <th className="svc-number">Valor</th>
-                      <th>Situação</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paymentPlan.map(row => (
-                      <tr key={row.installment}>
-                        <td>{row.installment}/{paymentPlan.length}</td>
-                        <td>{formatDateBR(row.dueDate)}</td>
-                        <td className="svc-number">{formatCurrency(row.value)}</td>
-                        <td>{row.received ? "Já recebida" : "Pendente"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <small className="arc-hint">Preencha o serviço e o valor para ver as parcelas.</small>
-              )}
-              <small className="arc-hint">
-                Valor líquido da nota {formatCurrency(totals.net)} (já sem as retenções).{" "}
-                {form.paymentTerm === "a_vista"
-                  ? "Entra como recebida na conta escolhida, na data da emissão."
-                  : "Os centavos que sobram da divisão ficam na 1ª parcela."}
-              </small>
-            </div>
-
-            {paymentProblems.length > 0 && (
-              <ul className="nfse-warnings">
-                <li>Para emitir, falta escolher: <strong>{paymentProblems.join(", ")}</strong>.</li>
-              </ul>
-            )}
-          </>
+          <PaymentMethodFields
+            value={form}
+            baseDate={form.issueDate}
+            amount={totals.net}
+            accounts={accounts}
+            loading={loading}
+            texts={PAYMENT_TEXTS}
+            onChange={changes => {
+              setErrorMessage("");
+              setForm(current => ({ ...current, ...changes }));
+            }}
+            onLeave={onClose}
+          />
         )}
 
         {errorMessage && <div className="arc-form-error">{errorMessage}</div>}

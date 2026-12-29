@@ -2,8 +2,10 @@ import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
 
 import type { Appointment } from "../types/appointment";
+import type { PaymentChoice } from "../types/serviceInvoice";
 import type {
   Charge,
+  ChargeResult,
   Patient,
   PatientFormData,
   PatientRecord,
@@ -42,6 +44,22 @@ async function fetchAll<T>(
 
     if (list.length < PAGE) return rows;
   }
+}
+
+/** Forma de pagamento no formato das funções do banco */
+function toPayment(choice: PaymentChoice) {
+  return {
+    term: choice.paymentTerm,
+    method: choice.paymentMethod,
+    account_id: choice.paymentAccountId || null,
+    installments: choice.installments,
+    first_due: choice.paymentTerm === "a_prazo" && choice.firstDueDate ? choice.firstDueDate : null
+  };
+}
+
+/** À vista e cartão de crédito: o paciente já pagou, então o recibo já pode sair */
+function chargeResult(receivableId: string, choice: PaymentChoice): ChargeResult {
+  return { receivableId, next: choice.paymentMethod === "crediario" ? null : "recibo" };
 }
 
 /* ---------- Pacientes ---------- */
@@ -220,12 +238,14 @@ export async function listAppointmentsToRegister(start: string, end: string): Pr
     .map(item => ({ ...item, start_time: item.start_time.slice(0, 5), end_time: item.end_time.slice(0, 5) }));
 }
 
-/** Registra a sessão, a anotação, a agenda e a cobrança juntos (ou nada). Devolve a conta criada. */
+/** Registra a sessão, a anotação, a agenda e a cobrança juntos (ou nada). */
 export async function saveSession(
   patientId: string,
   appointmentId: string | null,
-  form: SessionFormData
-): Promise<string | null> {
+  form: SessionFormData,
+  /** A Agenda já criou a conta deste atendimento */
+  hasReceivable: boolean
+): Promise<ChargeResult | null> {
   const { data, error } = await supabase.rpc("psych_save_session", {
     p_patient_id: patientId,
     p_appointment_id: appointmentId,
@@ -237,7 +257,7 @@ export async function saveSession(
     p_billing: form.billing,
     p_amount: form.amount,
     p_package_id: form.billing === "pacote" ? form.packageId || null : null,
-    p_due: form.billing === "sessao" ? form.dueDate || null : null,
+    p_payment: form.billing === "sessao" && !hasReceivable ? toPayment(form.payment) : null,
     p_note: form.note.trim() || null
   });
 
@@ -245,9 +265,12 @@ export async function saveSession(
 
   if (form.billing !== "sessao") return null;
 
-  // A sessão já está salva: se esta consulta falhar, só não oferece o recebimento
+  // A sessão já está salva: se esta consulta falhar, só não oferece o recibo
   const { data: row } = await supabase.from("psych_sessions").select("receivable_id").eq("id", data).maybeSingle();
-  return (row?.receivable_id as string | undefined) ?? null;
+  if (!row?.receivable_id) return null;
+
+  const receivableId = row.receivable_id as string;
+  return hasReceivable ? { receivableId, next: "receber" } : chargeResult(receivableId, form.payment);
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -273,15 +296,24 @@ export async function listPackages(patientId: string): Promise<SessionPackage[]>
   })) as SessionPackage[];
 }
 
-export async function sellPackage(patientId: string, sessions: number, amount: number, due: string): Promise<void> {
-  const { error } = await supabase.rpc("psych_sell_package", {
+export async function sellPackage(
+  patientId: string,
+  sessions: number,
+  amount: number,
+  payment: PaymentChoice
+): Promise<ChargeResult | null> {
+  const { data, error } = await supabase.rpc("psych_sell_package", {
     p_patient_id: patientId,
     p_sessions: sessions,
     p_amount: amount,
-    p_due: due
+    p_payment: toPayment(payment)
   });
 
   check(error);
+
+  // O pacote já está salvo: se esta consulta falhar, só não oferece o recibo
+  const { data: row } = await supabase.from("psych_packages").select("receivable_id").eq("id", data).maybeSingle();
+  return row?.receivable_id ? chargeResult(row.receivable_id as string, payment) : null;
 }
 
 export async function deletePackage(id: string): Promise<void> {
@@ -303,20 +335,21 @@ export async function listCharges(patientId?: string): Promise<Charge[]> {
   return rows.map(row => ({
     ...row,
     total: Number(row.total),
+    receipt_amount: row.receipt_amount === null ? null : Number(row.receipt_amount),
     received_value: row.received_value === null ? null : Number(row.received_value)
   }));
 }
 
-/** Junta as sessões escolhidas em uma conta a receber só. Devolve a conta. */
-export async function chargeSessions(patientId: string, sessionIds: string[], due: string): Promise<string> {
+/** Junta as sessões escolhidas em uma cobrança só. */
+export async function chargeSessions(patientId: string, sessionIds: string[], payment: PaymentChoice): Promise<ChargeResult> {
   const { data, error } = await supabase.rpc("psych_charge_sessions", {
     p_patient_id: patientId,
     p_session_ids: sessionIds,
-    p_due: due
+    p_payment: toPayment(payment)
   });
 
   check(error);
-  return data as string;
+  return chargeResult(data as string, payment);
 }
 
 export async function cancelCharge(receivableId: string): Promise<void> {

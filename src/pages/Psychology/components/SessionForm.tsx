@@ -3,14 +3,18 @@ import type { FormEvent } from "react";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
 import { useAuth } from "../../../contexts/AuthContext";
+import { usePermissions } from "../../../hooks/useCompany";
 import { listPackages, saveSession } from "../../../services/psychologyService";
 import type { Appointment } from "../../../types/appointment";
 import { SESSION_BILLING_LABELS } from "../../../types/psychology";
-import type { Attendance, Modality, Patient, SessionBilling, SessionFormData } from "../../../types/psychology";
+import type { Attendance, ChargeResult, Modality, Patient, SessionBilling, SessionFormData } from "../../../types/psychology";
 import { formatCurrency } from "../../../utils/currency";
 import { todayISO } from "../../../utils/entryBatch";
+import { newPaymentChoice, paymentMissing } from "../../../utils/invoicePayment";
 import { minutes as toMinutes } from "../../Agenda/agendaUtils";
 import { useLoad } from "../useLoad";
+
+import ChargePayment from "./ChargePayment";
 
 type SessionFormProps = {
   patient: Patient;
@@ -19,13 +23,14 @@ type SessionFormProps = {
   onCancel: () => void;
   /** Há anotação escrita e não salva (a janela pergunta antes de fechar) */
   onDirtyChange: (dirty: boolean) => void;
-  /** Recebe a conta criada, quando a sessão é cobrada na hora */
-  onSaved: (receivableId: string | null) => Promise<void> | void;
+  /** Recebe a cobrança criada, quando a sessão é cobrada na hora */
+  onSaved: (charge: ChargeResult | null) => Promise<void> | void;
 };
 
 /** Finalizar a sessão: presença, anotação sigilosa e cobrança, tudo junto. */
 function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }: SessionFormProps) {
   const { user } = useAuth();
+  const canReceive = usePermissions("contas_receber").canSettle;
   const isPsychologist = patient.psychologist_id === user?.id;
   // Concluído pela Agenda com a conta já criada: a sessão aproveita essa conta
   const hasReceivable = Boolean(appointment?.receivable_id);
@@ -45,12 +50,14 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
       billing: hasReceivable ? "sessao" : patient.billing_mode,
       amount: appointment?.amount || patient.session_price,
       packageId: "",
-      dueDate: todayISO(),
+      payment: newPaymentChoice(canReceive),
       note: ""
     };
   });
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  const chargesNow = !hasReceivable && form.billing === "sessao";
 
   // Sem escolha, usa o pacote mais antigo com saldo
   const packageId = form.packageId || available[0]?.id || "";
@@ -68,11 +75,20 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
       return;
     }
 
-    let receivableId: string | null;
+    if (chargesNow) {
+      const missing = paymentMissing({ ...form.payment, issueDate: todayISO() }, [], "de hoje");
+
+      if (missing.length > 0) {
+        setErrorMessage(`Forma de pagamento: informe ${missing.join(", ")}.`);
+        return;
+      }
+    }
+
+    let charge: ChargeResult | null;
 
     try {
       setSaving(true);
-      receivableId = await saveSession(patient.id, appointment?.id ?? null, { ...form, packageId });
+      charge = await saveSession(patient.id, appointment?.id ?? null, { ...form, packageId }, hasReceivable);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Não foi possível registrar a sessão.");
       setSaving(false);
@@ -80,7 +96,7 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
     }
 
     onDirtyChange(false);
-    await onSaved(receivableId);
+    await onSaved(charge);
   }
 
   return (
@@ -166,19 +182,6 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
           </div>
         )}
 
-        {!hasReceivable && form.billing === "sessao" && (
-          <div className="arc-field">
-            <label htmlFor="session-due">Vencimento</label>
-            <input
-              id="session-due"
-              type="date"
-              value={form.dueDate}
-              onChange={event => update({ dueDate: event.target.value })}
-              required
-            />
-          </div>
-        )}
-
         {form.billing === "pacote" && (
           <div className="arc-field arc-field-full">
             <label htmlFor="session-package">Pacote</label>
@@ -188,7 +191,7 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
               )}
               {available.map(item => (
                 <option key={item.id} value={item.id}>
-                  {`${item.sessions_total} sessões · ${formatCurrency(item.amount)} · restam ${item.sessions_total - item.sessions_used}`}
+                  {`${item.sessions_total} ${item.sessions_total === 1 ? "sessão" : "sessões"} · ${formatCurrency(item.amount)} · restam ${item.sessions_total - item.sessions_used}`}
                 </option>
               ))}
             </select>
@@ -206,6 +209,15 @@ function SessionForm({ patient, appointment, onCancel, onDirtyChange, onSaved }:
           </div>
         )}
       </div>
+
+      {chargesNow && (
+        <ChargePayment
+          value={form.payment}
+          amount={form.amount}
+          onChange={payment => update({ payment })}
+          onLeave={onCancel}
+        />
+      )}
 
       {errorMessage && <div className="arc-form-error">{errorMessage}</div>}
 

@@ -17,6 +17,7 @@ import ChargeSessionsForm from "./components/ChargeSessionsForm";
 import ChargesTable from "./components/ChargesTable";
 import ProfessionalForm from "./components/ProfessionalForm";
 import SettleCharge from "./components/SettleCharge";
+import { useChargeFollowUp } from "./useChargeFollowUp";
 import { useLoad } from "./useLoad";
 
 import "../Suppliers/Suppliers.css";
@@ -41,7 +42,6 @@ function PsychCharges() {
   const { user } = useAuth();
   const isAdmin = useCompany().permissions.isAdmin;
   const permissions = usePermissions("psicologia");
-  const canSettle = usePermissions("contas_receber").canSettle;
   const { data, loading, error, reload } = useLoad(loadPage);
 
   const [search, setSearch] = useState("");
@@ -51,7 +51,7 @@ function PsychCharges() {
   const filters = useAppliedFilters({ search, month, status });
 
   const [charging, setCharging] = useState<OpenGroup | null>(null);
-  const [settling, setSettling] = useState<string | null>(null);
+  const { followUp, settling, closeSettling } = useChargeFollowUp(reload);
   const [editingProfessional, setEditingProfessional] = useState(false);
 
   const view = useMemo(() => {
@@ -193,16 +193,15 @@ function PsychCharges() {
           title="Cobrar sessões"
           subtitle={charging.patient.clients?.name}
           onClose={() => setCharging(null)}
-          width={560}
+          width={720}
         >
           <ChargeSessionsForm
             patientId={charging.patient.id}
             sessions={charging.sessions}
             onCancel={() => setCharging(null)}
-            onSaved={async receivableId => {
+            onSaved={async charge => {
               setCharging(null);
-              if (canSettle) setSettling(receivableId);
-              await reload();
+              await followUp(charge);
             }}
           />
         </Modal>
@@ -226,7 +225,7 @@ function PsychCharges() {
         </Modal>
       )}
 
-      {settling && <SettleCharge receivableId={settling} onClose={() => setSettling(null)} onReceived={reload} />}
+      {settling && <SettleCharge receivableId={settling} onClose={closeSettling} onReceived={reload} />}
     </div>
   );
 }

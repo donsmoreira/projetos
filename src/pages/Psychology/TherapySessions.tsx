@@ -23,6 +23,7 @@ import SessionForm from "./components/SessionForm";
 import SessionsTable from "./components/SessionsTable";
 import SettleCharge from "./components/SettleCharge";
 import { useGuardedClose } from "./useGuardedClose";
+import { useChargeFollowUp } from "./useChargeFollowUp";
 import { useLoad } from "./useLoad";
 
 import "../Suppliers/Suppliers.css";
@@ -31,7 +32,6 @@ import "./Psychology.css";
 /** PSICOLOGIA → Sessões: finaliza o que está na Agenda e mostra o que já foi registrado */
 function TherapySessions() {
   const permissions = usePermissions("psicologia");
-  const canSettle = usePermissions("contas_receber").canSettle;
 
   const [search, setSearch] = useState("");
   const [psychologist, setPsychologist] = useState("");
@@ -55,7 +55,7 @@ function TherapySessions() {
 
   // Janela de finalizar: com agendamento, ou sem (escolhe o paciente)
   const [registering, setRegistering] = useState<{ patient: Patient | null; appointment: Appointment | null } | null>(null);
-  const [settling, setSettling] = useState<string | null>(null);
+  const { followUp, settling, closeSettling } = useChargeFollowUp(reload);
 
   const view = useMemo(() => {
     const { search, psychologist } = filters.applied;
@@ -233,17 +233,16 @@ function TherapySessions() {
               appointment={registering.appointment}
               onCancel={guardedClose}
               onDirtyChange={setDirty}
-              onSaved={async receivableId => {
+              onSaved={async charge => {
                 close();
-                if (receivableId && canSettle) setSettling(receivableId);
-                await reload();
+                await followUp(charge);
               }}
             />
           )}
         </Modal>
       )}
 
-      {settling && <SettleCharge receivableId={settling} onClose={() => setSettling(null)} onReceived={reload} />}
+      {settling && <SettleCharge receivableId={settling} onClose={closeSettling} onReceived={reload} />}
     </div>
   );
 }

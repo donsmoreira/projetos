@@ -7,6 +7,7 @@ import { appAlert, appConfirm } from "../../../components/Dialog/dialog";
 import { useCompany, usePermissions } from "../../../hooks/useCompany";
 import { cancelCharge, issueReceipt } from "../../../services/psychologyService";
 import type { Charge } from "../../../types/psychology";
+import { PAYMENT_METHOD_LABELS } from "../../../types/serviceInvoice";
 import { formatCurrency } from "../../../utils/currency";
 import { formatDateBR, todayISO } from "../../../utils/entryBatch";
 import { printPsychReceipt } from "../../../utils/psychReceipt";
@@ -32,7 +33,7 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
   const permissions = usePermissions("psicologia");
   const receivablePermissions = usePermissions("contas_receber");
 
-  const [settling, setSettling] = useState<string | null>(null);
+  const [settling, setSettling] = useState<Charge | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function handlePrint(charge: Charge) {
@@ -50,8 +51,12 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
   }
 
   async function handleCancel(charge: Charge) {
+    const count = charge.installments ?? 1;
+    const what = count > 1
+      ? `"${charge.description}"? As ${count} parcelas são excluídas`
+      : `"${charge.description}" de ${formatCurrency(charge.total)}? A conta a receber é excluída`;
     const confirmed = await appConfirm(
-      `Cancelar a cobrança "${charge.description}" de ${formatCurrency(charge.total)}? A conta a receber é excluída e as sessões voltam para "A cobrar".`,
+      `Cancelar a cobrança ${what} e as sessões voltam para "A cobrar".`,
       { title: "Cancelar cobrança", confirmLabel: "Sim", cancelLabel: "Não", tone: "danger" }
     );
 
@@ -89,7 +94,12 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
                     <Link className="psych-link" to={`/psicologia/pacientes/${charge.patient_id}`}>{charge.client_name}</Link>
                   </td>
                 )}
-                <td>{charge.description}</td>
+                <td>
+                  {charge.description}
+                  {charge.payment_method && (
+                    <small className="psych-pay-method">{PAYMENT_METHOD_LABELS[charge.payment_method]}</small>
+                  )}
+                </td>
                 <td>{formatCurrency(charge.status === "recebido" ? charge.received_value ?? charge.total : charge.total)}</td>
                 <td><ChargeBadge charge={charge} /></td>
                 <td>{charge.receipt_number ? `Nº ${charge.receipt_number}` : "—"}</td>
@@ -100,12 +110,12 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
                       className="suppliers-action-button"
                       title="Receber"
                       aria-label={`Receber ${charge.description}`}
-                      onClick={() => setSettling(charge.receivable_id)}
+                      onClick={() => setSettling(charge)}
                     >
                       <HandCoins size={16} />
                     </button>
                   )}
-                  {charge.status === "recebido" && (
+                  {charge.receipt_amount !== null && (
                     <button
                       type="button"
                       className="suppliers-action-button"
@@ -136,7 +146,14 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
         </table>
       </div>
 
-      {settling && <SettleCharge receivableId={settling} onClose={() => setSettling(null)} onReceived={onChanged} />}
+      {settling && (
+        <SettleCharge
+          receivableId={settling.receivable_id}
+          withReceipt={settling.payment_method !== "credito"}
+          onClose={() => setSettling(null)}
+          onReceived={onChanged}
+        />
+      )}
     </>
   );
 }

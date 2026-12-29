@@ -30,6 +30,7 @@ import SessionForm from "./components/SessionForm";
 import SessionsTable from "./components/SessionsTable";
 import SettleCharge from "./components/SettleCharge";
 import { useGuardedClose } from "./useGuardedClose";
+import { useChargeFollowUp } from "./useChargeFollowUp";
 import { useLoad } from "./useLoad";
 
 import "../Suppliers/Suppliers.css";
@@ -43,7 +44,6 @@ function PatientPage({ id }: { id: string }) {
   const { user } = useAuth();
   const permissions = usePermissions("psicologia");
   const agendaPermissions = usePermissions("agenda");
-  const canSettle = usePermissions("contas_receber").canSettle;
   const userId = user?.id;
 
   const { data, loading, error, reload } = useLoad(useCallback(async () => {
@@ -63,7 +63,7 @@ function PatientPage({ id }: { id: string }) {
 
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
   const [modal, setModal] = useState<OpenModal>(null);
-  const [settling, setSettling] = useState<string | null>(null);
+  const { followUp, settling, closeSettling } = useChargeFollowUp(reload);
 
   const closeModal = () => setModal(null);
   const { setDirty, guardedClose } = useGuardedClose(closeModal);
@@ -99,7 +99,7 @@ function PatientPage({ id }: { id: string }) {
 
   async function handleDeletePackage(item: SessionPackage) {
     const confirmed = await appConfirm(
-      `Excluir o pacote de ${item.sessions_total} sessões? A conta a receber de ${formatCurrency(item.amount)} também será excluída.`,
+      `Excluir o pacote de ${item.sessions_total} ${item.sessions_total === 1 ? "sessão" : "sessões"}? A cobrança de ${formatCurrency(item.amount)} também será excluída, com todas as parcelas.`,
       { title: "Excluir", confirmLabel: "Sim", cancelLabel: "Não", tone: "danger" }
     );
 
@@ -273,11 +273,10 @@ function PatientPage({ id }: { id: string }) {
             appointment={null}
             onCancel={guardedClose}
             onDirtyChange={setDirty}
-            onSaved={async receivableId => {
+            onSaved={async charge => {
               closeModal();
               setChosenTab("sessoes");
-              if (receivableId && canSettle) setSettling(receivableId);
-              await reload();
+              await followUp(charge);
             }}
           />
         </Modal>
@@ -297,19 +296,19 @@ function PatientPage({ id }: { id: string }) {
       )}
 
       {modal === "pacote" && (
-        <Modal title="Vender pacote" subtitle={name} onClose={closeModal} width={620}>
+        <Modal title="Vender pacote" subtitle={name} onClose={closeModal} width={720}>
           <PackageForm
             patient={patient}
             onCancel={closeModal}
-            onSaved={async () => {
+            onSaved={async charge => {
               closeModal();
-              await reload();
+              await followUp(charge);
             }}
           />
         </Modal>
       )}
 
-      {settling && <SettleCharge receivableId={settling} onClose={() => setSettling(null)} onReceived={reload} />}
+      {settling && <SettleCharge receivableId={settling} onClose={closeSettling} onReceived={reload} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReceivableStatus } from "./receivable";
+import type { InvoicePaymentMethod, PaymentChoice } from "./serviceInvoice";
 
 export type PatientStatus = "ativo" | "pausado" | "alta";
 export type BillingMode = "sessao" | "mes" | "pacote";
@@ -91,7 +92,8 @@ export interface SessionFormData {
   billing: SessionBilling;
   amount: number;
   packageId: string;
-  dueDate: string;
+  /** Usada quando a sessão é cobrada na hora */
+  payment: PaymentChoice;
   /** Sigilosa: só o psicólogo responsável */
   note: string;
 }
@@ -116,9 +118,16 @@ export interface PatientRecord {
   notes: string;
 }
 
+/** Cobrança criada e o que oferecer em seguida */
+export interface ChargeResult {
+  receivableId: string;
+  /** recibo = já foi paga; receber = conta que veio da Agenda; null = a prazo */
+  next: "recibo" | "receber" | null;
+}
+
 export interface Charge {
   receivable_id: string;
-  /** Cobrança de origem (diferente quando é o restante de uma baixa parcial) */
+  /** 1ª parcela (diferente nas outras parcelas e no restante de uma baixa parcial) */
   root_id: string;
   patient_id: string;
   client_name: string;
@@ -129,6 +138,11 @@ export interface Charge {
   received_value: number | null;
   receipt_date: string | null;
   is_package: boolean;
+  /** null = conta criada pela Agenda ou antes de existir a forma de pagamento */
+  payment_method: InvoicePaymentMethod | null;
+  installments: number | null;
+  /** null = ainda não há recibo a emitir */
+  receipt_amount: number | null;
   receipt_number: number | null;
 }
 
@@ -137,6 +151,10 @@ export interface PsychReceipt {
   issued_at: string;
   amount: number;
   received_on: string;
+  /** null = recebida em outra conta ou sem forma de pagamento escolhida */
+  payment_method: InvoicePaymentMethod | null;
+  installment: number | null;
+  installments: number | null;
   client_name: string;
   client_document: string | null;
   guardian_name: string | null;

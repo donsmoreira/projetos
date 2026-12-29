@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
 
-import { appAlert, appConfirm } from "../../../components/Dialog/dialog";
-import { useCompany } from "../../../hooks/useCompany";
-import { issueReceipt } from "../../../services/psychologyService";
+import { appAlert } from "../../../components/Dialog/dialog";
 import { getReceivable } from "../../../services/receivablesService";
 import type { Receivable } from "../../../types/receivable";
-import { printPsychReceipt } from "../../../utils/psychReceipt";
 import ReceiptModal from "../../Receivables/components/ReceiptModal";
+import { useOfferReceipt } from "../useChargeFollowUp";
 
 import "../../Receivables/Receivables.css";
 
 type SettleChargeProps = {
   receivableId: string;
+  /** Repasse do cartão de crédito não tem recibo próprio */
+  withReceipt?: boolean;
   onClose: () => void;
   /** Recebimento gravado: recarregar a tela */
   onReceived: () => Promise<void> | void;
 };
 
 /** Recebe a cobrança (mesma janela do Contas a Receber) e oferece imprimir o recibo. */
-function SettleCharge({ receivableId, onClose, onReceived }: SettleChargeProps) {
-  const company = useCompany().active?.company;
+function SettleCharge({ receivableId, withReceipt = true, onClose, onReceived }: SettleChargeProps) {
+  const offerReceipt = useOfferReceipt(onReceived);
   const [receivable, setReceivable] = useState<Receivable | null>(null);
 
   useEffect(() => {
@@ -44,22 +44,7 @@ function SettleCharge({ receivableId, onClose, onReceived }: SettleChargeProps) 
   async function handleSaved() {
     onClose();
     await onReceived();
-
-    const print = await appConfirm("Recebimento registrado. Imprimir o recibo?", {
-      title: "Recibo",
-      confirmLabel: "Imprimir recibo",
-      cancelLabel: "Agora não",
-      tone: "info"
-    });
-
-    if (!print || !company) return;
-
-    try {
-      printPsychReceipt(await issueReceipt(receivableId), company);
-      await onReceived();
-    } catch (error) {
-      await appAlert(error instanceof Error ? error.message : "Não foi possível emitir o recibo.");
-    }
+    if (withReceipt) await offerReceipt(receivableId, "Recebimento registrado. Imprimir o recibo?");
   }
 
   return <ReceiptModal open={receivable !== null} receivable={receivable} onClose={onClose} onSaved={handleSaved} />;
