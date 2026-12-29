@@ -1,6 +1,7 @@
 import type { Company } from "../types/company";
 
 import { formatDocument } from "./document";
+import { BRAND_FONTS } from "./printBrand";
 
 /** Papel da impressão: bobina de 80 mm ou folha A4 */
 export type PrintFormat = "80mm" | "a4";
@@ -87,7 +88,7 @@ export function printHtml(html: string, title: string, format: PrintFormat) {
     `position:fixed;left:-9999px;top:0;width:${format === "a4" ? "210mm" : "80mm"};height:200mm;border:0`;
   frame.setAttribute("aria-hidden", "true");
 
-  frame.onload = () => {
+  frame.onload = async () => {
     const page = frame.contentDocument;
 
     if (!page || !frame.contentWindow) {
@@ -101,6 +102,19 @@ export function printHtml(html: string, title: string, format: PrintFormat) {
       const style = page.createElement("style");
       style.textContent = `@page { size: 80mm ${Math.max(height, 90)}mm; margin: 0; }`;
       page.head.append(style);
+    }
+
+    // Espera a fonte da logo do rodapé. Sem internet, imprime do mesmo jeito com outra fonte.
+    if (page.querySelector(".arc-footer")) {
+      await Promise.race([
+        Promise.all(BRAND_FONTS.map(font => page.fonts.load(font))).catch(() => undefined),
+        new Promise(resolve => window.setTimeout(resolve, 2500))
+      ]);
+    }
+
+    // Outra impressão foi aberta enquanto esta esperava
+    if (!frame.contentWindow) {
+      return;
     }
 
     frame.contentWindow.focus();

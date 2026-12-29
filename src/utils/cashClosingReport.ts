@@ -5,6 +5,7 @@ import type { CashSession } from "../types/cashSession";
 import type { Company } from "../types/company";
 
 import { formatCurrency } from "./currency";
+import { BRAND_HEAD, BRAND_STYLE, withBrand } from "./printBrand";
 import { A4_STYLE, ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine } from "./printPage";
 import type { PrintFormat } from "./printPage";
 import { METHOD_LABELS, RECEIPT_LABELS, RECEIPT_METHODS, paymentLabel, toCents } from "./salePayment";
@@ -272,18 +273,19 @@ export function buildCashClosing(closing: CashClosing, format: PrintFormat) {
   const receiptTotals = `<div><h2>Recebimento de crediário</h2>${receiptLines(summary)}</div>`;
   const drawerTotals = `<div><h2>Dinheiro no caixa</h2>${drawerLines(session, summary)}</div>`;
 
-  return `<!DOCTYPE html>
+  const head = `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <title>Fechamento de caixa ${escapeHtml(cashName)}</title>
-<style>${isA4 ? A4_STYLE : `${ROLL_STYLE}
+${isA4 ? BRAND_HEAD : ""}
+<style>${isA4 ? A4_STYLE + BRAND_STYLE : `${ROLL_STYLE}
   h3 { margin-top: 2.5mm; font-size: 12px; }
   .total { font-size: 12px; }
   .strong { font-weight: 700; }`}</style>
-</head>
-<body>
-<header>${companyHeader(company)}</header>
+</head>`;
+
+  const content = `<header>${companyHeader(company)}</header>
 <section>
   <h2>FECHAMENTO DE CAIXA</h2>
   <p>Caixa: ${escapeHtml(cashName)}</p>
@@ -309,7 +311,11 @@ ${canceled.length ? `<section><h2>Vendas canceladas (fora dos totais)</h2>${sale
   <h2>Vendas detalhadas por forma de pagamento</h2>
   ${usedMethods.map(item => methodDetails(item, isA4)).join("")}
   ${printLine("TOTAL DAS VENDAS", money(sold), "total")}
-</section>
+</section>`;
+
+  return `${head}
+<body>
+${isA4 ? withBrand(content) : content}
 </body>
 </html>`;
 }

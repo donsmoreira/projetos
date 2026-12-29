@@ -1,5 +1,6 @@
 import type { Company } from "../types/company";
 
+import { BRAND_HEAD, BRAND_STYLE, withBrand } from "./printBrand";
 import { A4_STYLE, companyHeader, escapeHtml, printHtml } from "./printPage";
 
 /** Texto da célula; uma lista vira várias linhas dentro da mesma célula */
@@ -65,10 +66,11 @@ export function buildReport(report: ReportDocument) {
 <head>
 <meta charset="utf-8">
 <title>${escapeHtml(title)}</title>
-<style>${A4_STYLE}${REPORT_STYLE}${landscape ? "@page { size: A4 landscape; }" : ""}</style>
+${BRAND_HEAD}
+<style>${A4_STYLE}${REPORT_STYLE}${BRAND_STYLE}${landscape ? "@page { size: A4 landscape; } .chart svg { max-height: 90mm; }" : ""}</style>
 </head>
 <body>
-<header>${companyHeader(company)}</header>
+${withBrand(`<header>${companyHeader(company)}</header>
 <section>
   <h2>${escapeHtml(title)}</h2>
   <div class="filters">${
@@ -91,6 +93,7 @@ ${chart ? `<section class="chart${chart.isPie ? " pie" : ""}">${
   ${footer ? `<tfoot>${cells(footer)}</tfoot>` : ""}
 </table>
 <footer>Impresso em ${new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</footer>
+`)}
 </body>
 </html>`;
 }
