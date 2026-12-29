@@ -15,6 +15,8 @@ import { useLoad } from "../useLoad";
 
 type PatientFormProps = {
   patient: Patient | null;
+  /** Paciente novo que veio de uma consulta da Agenda */
+  initial?: { clientId: string; psychologistId: string };
   /** Clientes que já são pacientes (não aparecem na lista) */
   usedClientIds?: string[];
   professionals: Professional[];
@@ -23,13 +25,14 @@ type PatientFormProps = {
 };
 
 /** Cadastro do paciente: dados da agenda e da cobrança. Nada clínico entra aqui. */
-function PatientForm({ patient, usedClientIds = [], professionals, onCancel, onSaved }: PatientFormProps) {
+function PatientForm({ patient, initial, usedClientIds = [], professionals, onCancel, onSaved }: PatientFormProps) {
   const { user } = useAuth();
   const clients = useLoad(useCallback(() => (patient ? Promise.resolve([]) : listClients()), [patient]));
 
   const [form, setForm] = useState<PatientFormData>(() => ({
-    clientId: patient?.client_id ?? "",
+    clientId: patient?.client_id ?? initial?.clientId ?? "",
     psychologistId: patient?.psychologist_id
+      ?? professionals.find(item => item.user_id === initial?.psychologistId)?.user_id
       ?? (professionals.length === 1 ? professionals[0].user_id : ""),
     status: patient?.status ?? "ativo",
     startedOn: patient ? patient.started_on ?? "" : todayISO(),

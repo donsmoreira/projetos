@@ -114,6 +114,13 @@ export function previewInstallments(
   }));
 }
 
+/** Soma dias a uma data AAAA-MM-DD */
+export function addDaysISO(isoDate: string, days: number) {
+  const date = new Date(`${isoDate}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 /** Data de hoje (fuso do aparelho) no formato AAAA-MM-DD. */
 export function todayISO() {
   const now = new Date();

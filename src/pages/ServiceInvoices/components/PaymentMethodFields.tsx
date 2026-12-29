@@ -1,12 +1,23 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 
+import BrandSelect from "../../../components/BrandSelect/BrandSelect";
 import type { BankAccount } from "../../../types/bankAccount";
+import type { CardMachine } from "../../../types/cardMachine";
 import type { InvoicePaymentMethod, PaymentChoice, PaymentTerm } from "../../../types/serviceInvoice";
 import { PAYMENT_METHODS } from "../../../types/serviceInvoice";
+import { formatRate } from "../../../utils/cardMachine";
 import { formatCurrency } from "../../../utils/currency";
 import { formatDateBR } from "../../../utils/entryBatch";
-import { accountKindFor, firstDueDateFor, paymentMissing, previewPaymentPlan } from "../../../utils/invoicePayment";
+import {
+  accountKindFor,
+  cardFeeFor,
+  firstDueDateFor,
+  isCardMethod,
+  needsAccount,
+  paymentMissing,
+  previewPaymentPlan
+} from "../../../utils/invoicePayment";
 
 import "../../Services/Services.css";
 
@@ -16,6 +27,7 @@ type PaymentMethodFieldsProps = {
   baseDate: string;
   amount: number;
   accounts: BankAccount[];
+  machines: CardMachine[];
   loading: boolean;
   /** false = quem usa não pode dar baixa: só a prazo */
   canReceive?: boolean;
@@ -41,20 +53,33 @@ type PaymentMethodFieldsProps = {
 
 /** Forma de pagamento (à vista ou a prazo) e a prévia do que vai para o Contas a Receber. */
 function PaymentMethodFields({
-  value, baseDate, amount, accounts, loading, canReceive = true, unpaid, texts, onChange, onLeave
+  value, baseDate, amount, accounts, machines, loading, canReceive = true, unpaid, texts, onChange, onLeave
 }: PaymentMethodFieldsProps) {
   const id = useId();
   const form = { ...value, issueDate: baseDate };
   const isCash = value.paymentMethod === "dinheiro";
   const isCredit = value.paymentMethod === "credito";
-  const plan = previewPaymentPlan(form, amount);
+  const isCard = isCardMethod(value.paymentMethod);
+  const machine = machines.find(item => item.id === value.cardMachineId);
+  const machineBank = accounts.find(item => item.id === machine?.bankAccountId);
+  const cardFee = cardFeeFor(value, amount, machine);
+  const plan = previewPaymentPlan(form, amount, machines);
   const accountOptions = accounts.filter(item => item.account_type === accountKindFor(value.paymentMethod));
   const problems = loading ? [] : paymentMissing(form, accounts, texts.baseDate);
 
-  /** Trocou entre dinheiro (caixa) e os outros (banco): limpa a conta se ela não serve mais */
-  function accountReset(method: InvoicePaymentMethod): Partial<PaymentChoice> {
+  /** Trocou a forma: limpa a conta que não serve mais; com uma maquininha só, ela já vem escolhida */
+  function methodDefaults(method: InvoicePaymentMethod): Partial<PaymentChoice> {
+    if (isCardMethod(method)) {
+      return {
+        paymentAccountId: "",
+        firstDueDate: "",
+        cardMachineId: value.cardMachineId || (machines.length === 1 ? machines[0].id : "")
+      };
+    }
+
     const account = accounts.find(item => item.id === value.paymentAccountId);
-    return account && account.account_type !== accountKindFor(method) ? { paymentAccountId: "" } : {};
+    const keeps = needsAccount(method) && account?.account_type === accountKindFor(method);
+    return { cardMachineId: "", cardBrand: "", ...(keeps ? {} : { paymentAccountId: "" }) };
   }
 
   function chooseTerm(term: PaymentTerm) {
@@ -64,14 +89,14 @@ function PaymentMethodFields({
     }
 
     const method = PAYMENT_METHODS[term][0][0];
-    onChange({ paymentTerm: term, paymentMethod: method, installments: 1, firstDueDate: "", ...accountReset(method) });
+    onChange({ paymentTerm: term, paymentMethod: method, installments: 1, firstDueDate: "", ...methodDefaults(method) });
   }
 
   function chooseMethod(method: InvoicePaymentMethod) {
     onChange({
       paymentMethod: method,
       installments: method === "credito" ? Math.min(value.installments, 24) : value.installments,
-      ...accountReset(method)
+      ...methodDefaults(method)
     });
   }
 
@@ -133,103 +158,121 @@ function PaymentMethodFields({
         ))}
       </div>
 
-      <div className="arc-form-grid svc-grid-3">
-        <div className="arc-field">
-          <label htmlFor={`${id}-account`}>
-            {isCash ? "Caixa que recebe" : "Conta bancária que recebe"}{" "}
-            <span className="svc-required">{texts.accountRequired}</span>
-          </label>
-          <select
-            id={`${id}-account`}
-            value={value.paymentAccountId}
-            onChange={event => onChange({ paymentAccountId: event.target.value })}
-          >
-            <option value="">{loading ? "Carregando..." : "Selecione"}</option>
-            {accountOptions.map(item => (
-              <option key={item.id} value={item.id}>
-                {item.name}{item.bank ? ` · ${item.bank}` : ""}
-              </option>
-            ))}
-          </select>
-          {!loading && accountOptions.length === 0 && (
-            <small className="arc-hint">
-              Nenhum {isCash ? "caixa" : "banco"} cadastrado.{" "}
-              <Link to={isCash ? "/caixa/cadastro" : "/bancos"} onClick={onLeave}>Cadastrar</Link>
-            </small>
-          )}
-        </div>
+      <div className="arc-form-grid nfse-pay-fields">
+        {needsAccount(value.paymentMethod) && (
+          <div className="arc-field">
+            <label htmlFor={`${id}-account`}>
+              {isCash ? "Caixa que recebe" : "Conta que recebe"}{" "}
+              <span className="svc-required">{texts.accountRequired}</span>
+            </label>
+            <select
+              id={`${id}-account`}
+              value={value.paymentAccountId}
+              onChange={event => onChange({ paymentAccountId: event.target.value })}
+            >
+              <option value="">{loading ? "Carregando..." : "Selecione"}</option>
+              {accountOptions.map(item => (
+                <option key={item.id} value={item.id}>
+                  {item.name}{item.bank ? ` · ${item.bank}` : ""}
+                </option>
+              ))}
+            </select>
+            {!loading && accountOptions.length === 0 && (
+              <small className="arc-hint">
+                Nenhum {isCash ? "caixa" : "banco"} cadastrado.{" "}
+                <Link to={isCash ? "/caixa/cadastro" : "/bancos"} onClick={onLeave}>Cadastrar</Link>
+              </small>
+            )}
+          </div>
+        )}
 
-        {value.paymentTerm === "a_prazo" && (
+        {isCard && (
           <>
             <div className="arc-field">
-              <label htmlFor={`${id}-installments`}>
-                Número de parcelas <span className="svc-required">obrigatório</span>
+              <label htmlFor={`${id}-machine`}>
+                Maquininha <span className="svc-required">{texts.accountRequired}</span>
               </label>
-              <input
-                id={`${id}-installments`}
-                type="number"
-                min={1}
-                max={isCredit ? 24 : 60}
-                step={1}
-                inputMode="numeric"
-                value={value.installments || ""}
-                onChange={event => onChange({ installments: Math.floor(Number(event.target.value || 0)) })}
-              />
-              <small className="arc-hint">{isCredit ? "De 1 a 24 vezes." : "De 1 a 60 parcelas."}</small>
+              <select
+                id={`${id}-machine`}
+                value={value.cardMachineId}
+                onChange={event => onChange({ cardMachineId: event.target.value })}
+              >
+                <option value="">{loading ? "Carregando..." : "Selecione"}</option>
+                {machines.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              {!loading && machines.length === 0 && (
+                <small className="arc-hint">
+                  Nenhuma maquininha cadastrada. <Link to="/maquinas-de-cartao" onClick={onLeave}>Cadastrar</Link>
+                </small>
+              )}
             </div>
 
             <div className="arc-field">
-              <label htmlFor={`${id}-first-due`}>
-                {isCredit ? "1º repasse da maquininha" : "1º vencimento"}{" "}
-                <span className="svc-optional">opcional</span>
-              </label>
-              <input
-                id={`${id}-first-due`}
-                type="date"
-                value={value.firstDueDate}
-                onChange={event => onChange({ firstDueDate: event.target.value })}
-              />
-              <small className="arc-hint">
-                Vazio = {formatDateBR(firstDueDateFor(form))} (um mês depois {texts.baseDate}). As outras, de mês em mês.
-              </small>
+              <span className="arc-field-label">
+                Bandeira <span className="svc-required">{texts.accountRequired}</span>
+              </span>
+              <BrandSelect value={value.cardBrand} onChange={cardBrand => onChange({ cardBrand })} />
             </div>
           </>
         )}
+
+        {value.paymentTerm === "a_prazo" && (
+          <div className="arc-field">
+            <label htmlFor={`${id}-installments`}>
+              Parcelas <span className="svc-required">obrigatório</span>
+            </label>
+            <input
+              id={`${id}-installments`}
+              type="number"
+              min={1}
+              max={isCredit ? 24 : 60}
+              step={1}
+              inputMode="numeric"
+              value={value.installments || ""}
+              onChange={event => onChange({ installments: Math.floor(Number(event.target.value || 0)) })}
+            />
+            <small className="arc-hint">{isCredit ? "De 1 a 24 vezes." : "De 1 a 60 parcelas."}</small>
+          </div>
+        )}
+
+        {value.paymentMethod === "crediario" && (
+          <div className="arc-field">
+            <label htmlFor={`${id}-first-due`}>
+              1º vencimento <span className="svc-optional">opcional</span>
+            </label>
+            <input
+              id={`${id}-first-due`}
+              type="date"
+              value={value.firstDueDate}
+              onChange={event => onChange({ firstDueDate: event.target.value })}
+            />
+            <small className="arc-hint">
+              Vazio = {formatDateBR(firstDueDateFor(form))} (um mês depois {texts.baseDate}). As outras, de mês em mês.
+            </small>
+          </div>
+        )}
       </div>
 
-      {isCredit && (
-        <div className="nfse-pay-interest">
-          <div className="svc-section-title">
-            Juros do parcelamento (maquininha) <span className="nfse-soon">em breve</span>
-          </div>
-          <div className="arc-form-grid svc-grid-3">
-            <div className="arc-field">
-              <label htmlFor={`${id}-interest-mode`}>Quem paga os juros</label>
-              <select id={`${id}-interest-mode`} value={value.cardInterestMode} disabled>
-                <option value="sem_juros">Sem juros</option>
-                <option value="cliente">Cliente (repassa os juros)</option>
-                <option value="empresa">Empresa (absorve a taxa)</option>
-              </select>
-            </div>
-            <div className="arc-field">
-              <label htmlFor={`${id}-interest-rate`}>Taxa do parcelamento (%)</label>
-              <input id={`${id}-interest-rate`} type="number" value={value.cardInterestRate} disabled readOnly />
-            </div>
-          </div>
-          <small className="arc-hint">
-            O cálculo dos juros da maquininha será ligado depois. Por enquanto o parcelamento no cartão é sem juros.
-          </small>
-        </div>
+      {machine && (
+        <small className="arc-hint">
+          {machine.name} recebe em {machineBank?.name ?? "conta do cadastro"}
+          {value.cardBrand && (cardFee?.rate
+            ? ` · taxa de ${formatRate(cardFee.rate)}`
+            : " · sem taxa cadastrada para esta venda: entra pelo valor cheio")}.
+        </small>
       )}
 
       <div className="nfse-pay-plan">
         <div className="nfse-pay-plan-title">{texts.planTitle}</div>
-        {amount > 0 ? (
+        {amount > 0 && plan.length === 0 && (
+          <small className="arc-hint">Escolha a maquininha para ver as datas e o valor que ela repassa.</small>
+        )}
+        {amount > 0 ? plan.length > 0 && (
           <table>
             <thead>
               <tr>
                 <th>Parcela</th>
-                <th>{value.paymentTerm === "a_vista" ? "Data" : "Vencimento"}</th>
+                <th>{needsAccount(value.paymentMethod) ? "Data" : "Vencimento"}</th>
                 <th className="svc-number">Valor</th>
                 <th>Situação</th>
               </tr>
@@ -249,8 +292,11 @@ function PaymentMethodFields({
           <small className="arc-hint">{texts.emptyPlan}</small>
         )}
         <small className="arc-hint">
-          {texts.amount} {formatCurrency(amount)}{texts.amountNote ?? ""}.{" "}
-          {value.paymentTerm === "a_vista" ? texts.received : "Os centavos que sobram da divisão ficam na 1ª parcela."}
+          {texts.amount} {formatCurrency(amount)}{texts.amountNote ?? ""}
+          {cardFee && cardFee.fee > 0 && `, menos a taxa da maquininha de ${formatCurrency(cardFee.fee)}: entra ${formatCurrency(cardFee.net)}`}.{" "}
+          {needsAccount(value.paymentMethod)
+            ? texts.received
+            : plan.length > 1 && "Os centavos que sobram da divisão ficam na 1ª parcela."}
         </small>
       </div>
 

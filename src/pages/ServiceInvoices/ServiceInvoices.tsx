@@ -37,6 +37,7 @@ import type { ServiceInvoice, ServiceInvoiceStatus } from "../../types/serviceIn
 import { INVOICE_STATUS_LABELS } from "../../types/serviceInvoice";
 
 import { formatCurrency } from "../../utils/currency";
+import { isCardMethod, needsAccount } from "../../utils/invoicePayment";
 import { addMonthsClamped, formatDateBR, todayISO } from "../../utils/entryBatch";
 import { emissionProblems } from "../../utils/nfseCalc";
 import { downloadDpsXml, downloadXml } from "../../utils/nfseXml";
@@ -200,6 +201,20 @@ function ServiceInvoices() {
     );
   }
 
+  /** O rascunho pode ser salvo sem isto, mas a emissão não */
+  function paymentToEmit(invoice: ServiceInvoice) {
+    if (isCardMethod(invoice.payment_method)) {
+      return [
+        ...(invoice.card_machine_id ? [] : ["Forma de pagamento: a maquininha"]),
+        ...(invoice.card_brand ? [] : ["Forma de pagamento: a bandeira do cartão"])
+      ];
+    }
+
+    return needsAccount(invoice.payment_method) && !invoice.payment_account_id
+      ? ["Forma de pagamento: a conta ou o caixa que recebe"]
+      : [];
+  }
+
   async function handleEmit(invoice: ServiceInvoice) {
     // Envio que ficou sem resposta: os dados já foram, é só saber no que deu
     const resuming = invoice.status === "processando";
@@ -207,7 +222,7 @@ function ServiceInvoices() {
 
     const problems = resuming ? [] : [
       ...emissionProblems(invoice, company, clientOf(invoice)),
-      ...(invoice.sale_id || invoice.payment_account_id ? [] : ["Forma de pagamento: a conta ou o caixa que recebe"])
+      ...(invoice.sale_id ? [] : paymentToEmit(invoice))
     ];
 
     if (problems.length > 0) {

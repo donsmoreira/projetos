@@ -66,8 +66,10 @@ function toDb(form: ServiceInvoiceFormData) {
     payment_term: form.paymentTerm,
     payment_method: form.paymentMethod,
     payment_account_id: form.paymentAccountId || null,
+    card_machine_id: form.cardMachineId || null,
+    card_brand: form.cardBrand || null,
     installments: form.paymentTerm === "a_vista" ? 1 : Math.max(1, Math.floor(Number(form.installments) || 1)),
-    first_due_date: form.paymentTerm === "a_prazo" && form.firstDueDate ? form.firstDueDate : null,
+    first_due_date: form.paymentMethod === "crediario" && form.firstDueDate ? form.firstDueDate : null,
     card_interest_mode: form.paymentMethod === "credito" ? form.cardInterestMode : "sem_juros",
     card_interest_rate: form.paymentMethod === "credito" ? Math.round(Number(form.cardInterestRate || 0) * 1000) / 1000 : 0,
     notes: form.notes.trim() || null

@@ -54,12 +54,14 @@ function toPayment(choice: ChargeChoice) {
     term: choice.paymentTerm,
     method: choice.paymentMethod,
     account_id: choice.paymentAccountId || null,
+    card_machine_id: choice.cardMachineId || null,
+    card_brand: choice.cardBrand || null,
     installments: choice.installments,
-    first_due: choice.paymentTerm === "a_prazo" && choice.firstDueDate ? choice.firstDueDate : null
+    first_due: choice.paymentMethod === "crediario" && choice.firstDueDate ? choice.firstDueDate : null
   };
 }
 
-/** À vista e cartão de crédito: o paciente já pagou, então o recibo já pode sair */
+/** À vista e cartão: o paciente já pagou, então o recibo já pode sair */
 function chargeResult(receivableId: string, choice: ChargeChoice): ChargeResult {
   return { receivableId, next: choice.unpaid || choice.paymentMethod === "crediario" ? null : "recibo" };
 }
@@ -206,22 +208,24 @@ export async function listSessions(
   return rows.map(toSession);
 }
 
-/** Agendamentos do período que ainda não viraram sessão registrada */
-export async function listAppointmentsToRegister(start: string, end: string): Promise<Appointment[]> {
+/** Agendamentos do período (de um cliente, ou de todos) que ainda não viraram sessão registrada */
+export async function listAppointmentsToRegister(start: string, end: string, clientId?: string): Promise<Appointment[]> {
   const [appointments, registered] = await Promise.all([
-    fetchAll<Appointment>((from, to) =>
-      supabase
+    fetchAll<Appointment>((from, to) => {
+      const query = supabase
         .from("appointments")
         .select("*, clients (id, name, phone)")
         .gte("appointment_date", start)
         .lte("appointment_date", end)
         .in("status", ["agendado", "confirmado", "concluido"])
-        .not("client_id", "is", null)
+        .not("client_id", "is", null);
+
+      return (clientId ? query.eq("client_id", clientId) : query)
         .order("appointment_date")
         .order("start_time")
         .order("id")
-        .range(from, to)
-    ),
+        .range(from, to);
+    }),
     fetchAll<{ appointment_id: string }>((from, to) =>
       supabase
         .from("psych_sessions")
@@ -338,6 +342,7 @@ export async function listCharges(patientId?: string): Promise<Charge[]> {
     ...row,
     total: Number(row.total),
     receipt_amount: row.receipt_amount === null ? null : Number(row.receipt_amount),
+    card_fee: row.card_fee === null ? null : Number(row.card_fee),
     received_value: row.received_value === null ? null : Number(row.received_value)
   }));
 }

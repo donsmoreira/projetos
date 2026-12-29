@@ -24,6 +24,7 @@ function chargeNote(charge: Charge) {
   const method = charge.payment_method ? PAYMENT_METHOD_LABELS[charge.payment_method] : "";
 
   if (charge.sale_number) return [`Caixa, venda nº ${charge.sale_number}`, method].filter(Boolean).join(" · ");
+  if (charge.card_fee) return `${method} · já sem a taxa da maquininha`;
   return method || (charge.status === "pendente" ? "Ainda não pago" : "");
 }
 
@@ -154,7 +155,7 @@ function ChargesTable({ charges, showPatient = false, onChanged }: ChargesTableP
       {settling && (
         <SettleCharge
           receivableId={settling.receivable_id}
-          withReceipt={settling.payment_method !== "credito"}
+          withReceipt={settling.payment_method !== "credito" && settling.card_fee === null}
           onClose={() => setSettling(null)}
           onReceived={onChanged}
         />

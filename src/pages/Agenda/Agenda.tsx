@@ -15,6 +15,7 @@ import {
   updateAppointment
 } from "../../services/appointmentsService";
 import { listClients } from "../../services/clientsService";
+import { listPatients } from "../../services/psychologyService";
 import { listAgendaDues } from "../../services/agendaDuesService";
 import type { AgendaDue } from "../../services/agendaDuesService";
 import DueDetails from "./components/DueDetails";
@@ -24,6 +25,7 @@ import type { Appointment, AppointmentFormData } from "../../types/appointment";
 import { APPOINTMENT_STATUS_LABELS } from "../../types/appointment";
 import { useAppointmentDrag } from "./useAppointmentDrag";
 import type { Client } from "../../types/client";
+import type { Patient } from "../../types/psychology";
 
 import AppointmentForm from "./components/AppointmentForm";
 import type { Member } from "./components/AppointmentForm";
@@ -88,6 +90,9 @@ function Agenda() {
   const permissions = usePermissions("agenda");
   const receivablePermissions = usePermissions("contas_receber");
   const payablePermissions = usePermissions("contas_pagar");
+  const psychologyPermissions = usePermissions("psicologia");
+  const hasPsychology = hasFeature("psicologia");
+  const seesPatients = hasPsychology && psychologyPermissions.canView;
   const companyId = active?.company.id ?? "";
 
   // Abre no mês (ou na última visão escolhida neste navegador)
@@ -100,6 +105,7 @@ function Agenda() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [modal, setModal] = useState<ModalState>(null);
@@ -263,10 +269,13 @@ function Agenda() {
 
     Promise.all([
       companyId ? listCompanyMembers(companyId) : Promise.resolve([]),
-      listClients()
+      listClients(),
+      // Sem os pacientes a agenda continua funcionando
+      seesPatients ? listPatients().catch(() => []) : Promise.resolve([])
     ])
-      .then(([memberList, clientList]) => {
+      .then(([memberList, clientList, patientList]) => {
         if (active) {
+          setPatients(patientList);
           setMembers(memberList.map(member => ({
             userId: member.userId,
             name: member.fullName || member.email
@@ -281,7 +290,7 @@ function Agenda() {
     return () => {
       active = false;
     };
-  }, [companyId]);
+  }, [companyId, seesPatients]);
 
   const nameOf = useCallback(
     (id: string | null) => members.find(member => member.userId === id)?.name ?? "Sem responsável",
@@ -320,6 +329,7 @@ function Agenda() {
       startTime,
       endTime,
       allDay: appointment.all_day,
+      isConsultation: appointment.is_consultation,
       amount: appointment.amount ?? 0,
       color: appointment.color,
       responsibleId: appointment.responsible_id ?? "",
@@ -568,6 +578,9 @@ function Agenda() {
             initialTime={modal.time}
             defaultResponsibleId={defaultResponsible}
             clients={clients}
+            patients={patients}
+            hasPsychology={hasPsychology}
+            canFinishSession={seesPatients && psychologyPermissions.canCreate}
             members={members}
             canCreate={permissions.canCreate}
             canUpdate={permissions.canUpdate}

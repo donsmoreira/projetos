@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Link } from "react-router-dom";
 
 import { AlertTriangle, Check, CheckCheck, Plus, Trash2, UserX, X } from "lucide-react";
 
@@ -13,6 +14,7 @@ import {
 } from "../../../services/appointmentsService";
 
 import type { Client } from "../../../types/client";
+import type { Patient } from "../../../types/psychology";
 import type {
   Appointment,
   AppointmentFormData,
@@ -35,6 +37,12 @@ type AppointmentFormProps = {
   initialTime: string;
   defaultResponsibleId: string;
   clients: Client[];
+  /** Vazio para quem não vê a Psicologia */
+  patients: Patient[];
+  /** Empresa com o módulo Psicologia */
+  hasPsychology: boolean;
+  /** Pode registrar sessões: a consulta é finalizada em Psicologia > Sessões */
+  canFinishSession: boolean;
   members: Member[];
   canCreate: boolean;
   canUpdate: boolean;
@@ -59,6 +67,7 @@ function formFrom(
       startTime: appointment.all_day ? "09:00" : appointment.start_time,
       endTime: appointment.all_day ? "10:00" : appointment.end_time,
       allDay: appointment.all_day,
+      isConsultation: appointment.is_consultation,
       amount: appointment.amount ?? 0,
       color: appointment.color,
       responsibleId: appointment.responsible_id ?? "",
@@ -74,6 +83,7 @@ function formFrom(
     startTime: time,
     endTime: timeFrom(minutes(time) + 60),
     allDay: false,
+    isConsultation: false,
     amount: 0,
     color: DEFAULT_APPOINTMENT_COLOR,
     responsibleId,
@@ -89,6 +99,9 @@ function AppointmentForm({
   initialTime,
   defaultResponsibleId,
   clients,
+  patients,
+  hasPsychology,
+  canFinishSession,
   members,
   canCreate,
   canUpdate,
@@ -110,10 +123,43 @@ function AppointmentForm({
   const isCustomColor = !APPOINTMENT_COLORS.some(option => option.value === form.color.toLowerCase());
   const editable = appointment ? canUpdate && !isCompleted : canCreate;
 
+  const options = clients.filter(client => client.active !== false || client.id === form.clientId);
+  const patientOf = (clientId: string) => patients.find(item => item.client_id === clientId);
+  const finishInPsychology = canFinishSession && Boolean(appointment?.client_id)
+    && (Boolean(appointment?.is_consultation) || Boolean(patientOf(appointment?.client_id ?? "")));
+
   function update<K extends keyof AppointmentFormData>(field: K, value: AppointmentFormData[K]) {
     setConflicts(null);
     setErrorMessage("");
     setForm(current => ({ ...current, [field]: value }));
+  }
+
+  /** Consulta: assunto neutro (vai para o Google Agenda) e, num horário novo, o psicólogo e a duração do paciente */
+  function setConsultation(isConsultation: boolean, clientId: string) {
+    const patient = isConsultation ? patientOf(clientId) : undefined;
+
+    setConflicts(null);
+    setErrorMessage("");
+    setForm(current => ({
+      ...current,
+      isConsultation,
+      clientId,
+      title: isConsultation && !current.title.trim() ? "Atendimento" : current.title,
+      ...(patient && !appointment ? {
+        responsibleId: members.some(member => member.userId === patient.psychologist_id)
+          ? patient.psychologist_id
+          : current.responsibleId,
+        endTime: timeFrom(Math.min(minutes(current.startTime) + patient.session_minutes, 24 * 60 - 1))
+      } : {})
+    }));
+  }
+
+  function clientOption(client: Client) {
+    return (
+      <option key={client.id} value={client.id}>
+        {client.name}{client.phone ? ` · ${client.phone}` : ""}
+      </option>
+    );
   }
 
   function nameOf(id: string | null) {
@@ -150,6 +196,11 @@ function AppointmentForm({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (form.isConsultation && !form.clientId) {
+      setErrorMessage("Escolha o paciente da consulta.");
+      return;
+    }
 
     // Cliente é opcional; sem cliente, precisa pelo menos do assunto
     if (!form.clientId && !form.title.trim()) {
@@ -229,9 +280,15 @@ function AppointmentForm({
 
           {(appointment.status === "agendado" || appointment.status === "confirmado") && (
             <>
-              <button type="button" className="arc-button arc-button-primary" disabled={submitting} onClick={() => void changeStatus("concluido")}>
-                <CheckCheck size={14} /> Concluir
-              </button>
+              {finishInPsychology ? (
+                <Link className="arc-button arc-button-primary" to="/psicologia/sessoes">
+                  <CheckCheck size={14} /> Finalizar em Sessões
+                </Link>
+              ) : (
+                <button type="button" className="arc-button arc-button-primary" disabled={submitting} onClick={() => void changeStatus("concluido")}>
+                  <CheckCheck size={14} /> Concluir
+                </button>
+              )}
               <button type="button" className="arc-button arc-button-secondary" disabled={submitting} onClick={() => void changeStatus("faltou")}>
                 <UserX size={14} /> Faltou
               </button>
@@ -250,21 +307,33 @@ function AppointmentForm({
       )}
 
       <fieldset disabled={!editable || submitting} className="agenda-fieldset">
+        {hasPsychology && (
+          <label className="agenda-all-day">
+            <input
+              type="checkbox"
+              checked={form.isConsultation}
+              onChange={event => setConsultation(event.target.checked, form.clientId)}
+            />
+            Consulta da Psicologia <small>(aparece em Psicologia &gt; Sessões para finalizar)</small>
+          </label>
+        )}
+
         <div className="arc-field">
-          <label htmlFor="appointment-client">Cliente (opcional)</label>
+          <label htmlFor="appointment-client">{form.isConsultation ? "Paciente" : "Cliente (opcional)"}</label>
           <select
             id="appointment-client"
             value={form.clientId}
-            onChange={event => update("clientId", event.target.value)}
+            onChange={event => form.isConsultation
+              ? setConsultation(true, event.target.value)
+              : update("clientId", event.target.value)}
           >
-            <option value="">Sem cliente</option>
-            {clients
-              .filter(client => client.active !== false || client.id === form.clientId)
-              .map(client => (
-              <option key={client.id} value={client.id}>
-                {client.name}{client.phone ? ` · ${client.phone}` : ""}
-              </option>
-            ))}
+            <option value="">{form.isConsultation ? "Escolha o paciente" : "Sem cliente"}</option>
+            {form.isConsultation && patients.length > 0 ? (
+              <>
+                <optgroup label="Pacientes">{options.filter(client => patientOf(client.id)).map(clientOption)}</optgroup>
+                <optgroup label="Outros clientes">{options.filter(client => !patientOf(client.id)).map(clientOption)}</optgroup>
+              </>
+            ) : options.map(clientOption)}
           </select>
         </div>
 
@@ -421,6 +490,11 @@ function AppointmentForm({
             onChange={event => update("notes", event.target.value)}
             rows={3}
           />
+          {form.isConsultation && (
+            <small className="arc-hint">
+              Todos que usam a Agenda leem, e vai para o Google Agenda se estiver conectado. Não escreva nada clínico aqui.
+            </small>
+          )}
         </div>
       </fieldset>
 

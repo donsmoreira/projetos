@@ -11,17 +11,22 @@ import {
   deletePackage,
   getPatient,
   getRecord,
+  listAppointmentsToRegister,
   listCharges,
   listPackages,
   listProfessionals,
   listSessions
 } from "../../services/psychologyService";
 import { BILLING_MODE_LABELS, PATIENT_STATUS_LABELS } from "../../types/psychology";
-import type { SessionPackage } from "../../types/psychology";
+import type { Appointment } from "../../types/appointment";
+import type { ChargeResult, SessionPackage } from "../../types/psychology";
 import { formatCurrency } from "../../utils/currency";
-import { formatDateBR } from "../../utils/entryBatch";
+import { formatDateBR, todayISO } from "../../utils/entryBatch";
+import { addDays, fromISO, toISO } from "../Agenda/agendaUtils";
 
+import AgendaWaiting from "./components/AgendaWaiting";
 import ChargesTable from "./components/ChargesTable";
+import NewSession from "./components/NewSession";
 import PackageForm from "./components/PackageForm";
 import PatientForm from "./components/PatientForm";
 import RecordTab from "./components/RecordTab";
@@ -50,19 +55,24 @@ function PatientPage({ id }: { id: string }) {
     const patient = await getPatient(id);
     if (!patient) return null;
 
-    const [professionals, sessions, packages, charges, record] = await Promise.all([
+    const today = fromISO(todayISO());
+    const [professionals, sessions, packages, charges, record, waiting] = await Promise.all([
       listProfessionals(),
       listSessions({ patientId: id }),
       listPackages(id),
       listCharges(id),
-      patient.psychologist_id === userId ? getRecord(id) : Promise.resolve(null)
+      patient.psychologist_id === userId ? getRecord(id) : Promise.resolve(null),
+      // Um ano para trás, para não esquecer nenhuma; 60 dias para a frente
+      listAppointmentsToRegister(toISO(addDays(today, -365)), toISO(addDays(today, 60)), patient.client_id)
     ]);
 
-    return { patient, professionals, sessions, packages, charges, record };
+    return { patient, professionals, sessions, packages, charges, record, waiting };
   }, [id, userId]));
 
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
   const [modal, setModal] = useState<OpenModal>(null);
+  // Consulta da Agenda sendo finalizada; null = escolhe na janela
+  const [appointment, setAppointment] = useState<Appointment | null>(null);
   const { followUp, settling, closeSettling } = useChargeFollowUp(reload);
 
   const closeModal = () => setModal(null);
@@ -81,7 +91,7 @@ function PatientPage({ id }: { id: string }) {
     );
   }
 
-  const { patient, professionals, sessions, packages, charges, record } = data;
+  const { patient, professionals, sessions, packages, charges, record, waiting } = data;
   const tab = chosenTab ?? (record ? "prontuario" : "sessoes");
   const name = patient.clients?.name ?? "Paciente";
   const psychologist = professionals.find(item => item.user_id === patient.psychologist_id)?.name ?? "Sem acesso à tela";
@@ -113,6 +123,17 @@ function PatientPage({ id }: { id: string }) {
     }
   }
 
+  const sessionProps = {
+    patient,
+    onCancel: guardedClose,
+    onDirtyChange: setDirty,
+    onSaved: async (charge: ChargeResult | null) => {
+      closeModal();
+      setChosenTab("sessoes");
+      await followUp(charge);
+    }
+  };
+
   const tabs: [Tab, string][] = [
     ["prontuario", "Prontuário"],
     ["sessoes", `Sessões (${sessions.length})`],
@@ -140,7 +161,10 @@ function PatientPage({ id }: { id: string }) {
             </button>
           )}
           {permissions.canCreate && (
-            <button type="button" className="suppliers-new-button" onClick={() => setModal("sessao")}>
+            <button type="button" className="suppliers-new-button" onClick={() => {
+              setAppointment(null);
+              setModal("sessao");
+            }}>
               Registrar sessão
             </button>
           )}
@@ -178,6 +202,21 @@ function PatientPage({ id }: { id: string }) {
             <h3>Prontuário sigiloso</h3>
             <p>Só {psychologist}, psicólogo responsável, tem acesso ao prontuário e às anotações.</p>
           </div>
+        )}
+
+        {tab === "sessoes" && waiting.length > 0 && (
+          <>
+            <div className="psych-section-head"><h3>Na Agenda, para finalizar ({waiting.length})</h3></div>
+            <AgendaWaiting
+              rows={waiting.map(item => ({ appointment: item, patient }))}
+              professionals={professionals}
+              onFinish={row => {
+                setAppointment(row.appointment);
+                setModal("sessao");
+              }}
+            />
+            <div className="psych-section-head"><h3>Sessões registradas</h3></div>
+          </>
         )}
 
         {tab === "sessoes" && (sessions.length === 0 ? (
@@ -267,18 +306,8 @@ function PatientPage({ id }: { id: string }) {
       )}
 
       {modal === "sessao" && (
-        <Modal title="Registrar sessão" subtitle={name} onClose={guardedClose} width={720}>
-          <SessionForm
-            patient={patient}
-            appointment={null}
-            onCancel={guardedClose}
-            onDirtyChange={setDirty}
-            onSaved={async charge => {
-              closeModal();
-              setChosenTab("sessoes");
-              await followUp(charge);
-            }}
-          />
+        <Modal title={appointment ? "Finalizar sessão" : "Registrar sessão"} subtitle={name} onClose={guardedClose} width={720}>
+          {appointment ? <SessionForm {...sessionProps} appointment={appointment} /> : <NewSession {...sessionProps} />}
         </Modal>
       )}
 
@@ -289,6 +318,7 @@ function PatientPage({ id }: { id: string }) {
             onCancel={closeModal}
             onSaved={async count => {
               closeModal();
+              await reload();
               await appAlert(count === 1 ? "Sessão agendada." : `${count} sessões agendadas.`, { title: "Agenda", tone: "info" });
             }}
           />

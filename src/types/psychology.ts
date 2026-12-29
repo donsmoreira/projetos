@@ -156,6 +156,8 @@ export interface Charge {
   receipt_number: number | null;
   /** Recebida pelo Caixa: número da venda (receivable_id é o código da venda) */
   sale_number: number | null;
+  /** Passou numa maquininha: a taxa dela (o valor da cobrança já está sem a taxa) */
+  card_fee: number | null;
 }
 
 export interface PsychReceipt {

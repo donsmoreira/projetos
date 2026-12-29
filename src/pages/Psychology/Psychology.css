@@ -180,3 +180,8 @@
   font: inherit;
   font-size: 13px;
 }
+
+/* "Puxar da Agenda" fica separado do formulário da sessão */
+.psych-from-agenda {
+  margin-bottom: 16px;
+}

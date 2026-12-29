@@ -43,6 +43,7 @@ function ScheduleForm({ patient, onCancel, onSaved }: ScheduleFormProps) {
       startTime,
       endTime: timeFrom(end),
       allDay: false,
+      isConsultation: true,
       amount: 0,
       color: DEFAULT_APPOINTMENT_COLOR,
       responsibleId: patient.psychologist_id,

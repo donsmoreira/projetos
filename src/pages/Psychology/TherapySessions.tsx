@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { Search } from "lucide-react";
 
@@ -15,10 +14,14 @@ import {
   listSessions
 } from "../../services/psychologyService";
 import type { Appointment } from "../../types/appointment";
-import type { Patient } from "../../types/psychology";
-import { formatDateBR, todayISO } from "../../utils/entryBatch";
+import type { ChargeResult, Patient } from "../../types/psychology";
+import { todayISO } from "../../utils/entryBatch";
 import { addDays, fromISO, toISO } from "../Agenda/agendaUtils";
 
+import AgendaWaiting from "./components/AgendaWaiting";
+import type { WaitingRow } from "./components/AgendaWaiting";
+import NewSession from "./components/NewSession";
+import PatientForm from "./components/PatientForm";
 import SessionForm from "./components/SessionForm";
 import SessionsTable from "./components/SessionsTable";
 import SettleCharge from "./components/SettleCharge";
@@ -36,7 +39,8 @@ function TherapySessions() {
   const [search, setSearch] = useState("");
   const [psychologist, setPsychologist] = useState("");
   const [start, setStart] = useState(() => toISO(addDays(fromISO(todayISO()), -30)));
-  const [end, setEnd] = useState(todayISO);
+  // Um mês à frente: a consulta marcada agora na Agenda já aparece
+  const [end, setEnd] = useState(() => toISO(addDays(fromISO(todayISO()), 30)));
 
   // Os filtros só valem depois de clicar em Buscar
   const filters = useAppliedFilters({ search, psychologist, start, end });
@@ -55,6 +59,8 @@ function TherapySessions() {
 
   // Janela de finalizar: com agendamento, ou sem (escolhe o paciente)
   const [registering, setRegistering] = useState<{ patient: Patient | null; appointment: Appointment | null } | null>(null);
+  // Consulta da Agenda com cliente que ainda não é paciente
+  const [newPatient, setNewPatient] = useState<Appointment | null>(null);
   const { followUp, settling, closeSettling } = useChargeFollowUp(reload);
 
   const view = useMemo(() => {
@@ -66,17 +72,23 @@ function TherapySessions() {
     );
     const byId = new Set(patients.map(item => item.id));
     const byClient = new Map(patients.map(item => [item.client_id, item]));
+    const known = new Set((data?.patients ?? []).map(item => item.client_id));
 
     return {
-      waiting: (data?.appointments ?? []).flatMap(appointment => {
+      waiting: (data?.appointments ?? []).flatMap((appointment): WaitingRow[] => {
         const patient = byClient.get(appointment.client_id ?? "");
-        return patient ? [{ appointment, patient }] : [];
+        if (patient) return [{ appointment, patient }];
+
+        const isNew = appointment.is_consultation && !known.has(appointment.client_id ?? "")
+          && (!psychologist || appointment.responsible_id === psychologist)
+          && (!term || (appointment.clients?.name ?? "").toLowerCase().includes(term));
+
+        return isNew ? [{ appointment, patient: null }] : [];
       }),
       sessions: (data?.sessions ?? []).filter(item => byId.has(item.patient_id))
     };
   }, [data, filters.applied]);
 
-  const today = todayISO();
   const close = () => setRegistering(null);
   const { setDirty, guardedClose } = useGuardedClose(close);
 
@@ -85,7 +97,7 @@ function TherapySessions() {
       <section className="suppliers-header">
         <div>
           <h2>Sessões</h2>
-          <p>Finalize os atendimentos da Agenda e consulte as sessões registradas.</p>
+          <p>Finalize as consultas marcadas na Agenda e consulte as sessões registradas.</p>
         </div>
 
         {permissions.canCreate && (
@@ -150,42 +162,17 @@ function TherapySessions() {
             <div className="psych-section-head"><h3>Na Agenda, para finalizar ({view.waiting.length})</h3></div>
 
             {view.waiting.length === 0 ? (
-              <div className="suppliers-state">Nenhum atendimento de paciente esperando neste período.</div>
-            ) : (
-              <div className="suppliers-table-wrapper">
-                <table className="suppliers-table">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>Paciente</th>
-                      <th>Psicólogo</th>
-                      <th className="suppliers-actions-column">Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {view.waiting.map(({ appointment, patient }) => (
-                      <tr key={appointment.id}>
-                        <td>
-                          {formatDateBR(appointment.appointment_date)} {appointment.all_day ? "" : appointment.start_time}
-                        </td>
-                        <td><Link className="psych-link" to={`/psicologia/pacientes/${patient.id}`}>{patient.clients?.name}</Link></td>
-                        <td>{data.professionals.find(item => item.user_id === patient.psychologist_id)?.name ?? "—"}</td>
-                        <td className="suppliers-actions">
-                          {permissions.canCreate && appointment.appointment_date <= today && (
-                            <button
-                              type="button"
-                              className="arc-button arc-button-primary"
-                              onClick={() => setRegistering({ patient, appointment })}
-                            >
-                              Finalizar
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="suppliers-state">
+                Nenhuma consulta esperando neste período. Na Agenda, marque "Consulta da Psicologia" no agendamento.
               </div>
+            ) : (
+              <AgendaWaiting
+                rows={view.waiting}
+                professionals={data.professionals}
+                showPatient
+                onFinish={setRegistering}
+                onRegisterPatient={setNewPatient}
+              />
             )}
           </section>
 
@@ -202,7 +189,7 @@ function TherapySessions() {
       {registering && data && (
         <Modal
           title={registering.appointment ? "Finalizar sessão" : "Registrar sessão"}
-          subtitle={registering.appointment ? registering.patient?.clients?.name : "Sessão que não estava na Agenda."}
+          subtitle={registering.appointment ? registering.patient?.clients?.name : "Escolha o paciente; dá para puxar o horário da Agenda."}
           onClose={guardedClose}
           width={720}
         >
@@ -226,19 +213,42 @@ function TherapySessions() {
             </div>
           )}
 
-          {registering.patient && (
-            <SessionForm
-              key={registering.patient.id}
-              patient={registering.patient}
-              appointment={registering.appointment}
-              onCancel={guardedClose}
-              onDirtyChange={setDirty}
-              onSaved={async charge => {
+          {registering.patient && (() => {
+            const props = {
+              patient: registering.patient,
+              onCancel: guardedClose,
+              onDirtyChange: setDirty,
+              onSaved: async (charge: ChargeResult | null) => {
                 close();
                 await followUp(charge);
-              }}
-            />
-          )}
+              }
+            };
+
+            return registering.appointment
+              ? <SessionForm key={registering.appointment.id} {...props} appointment={registering.appointment} />
+              : <NewSession key={registering.patient.id} {...props} />;
+          })()}
+        </Modal>
+      )}
+
+      {newPatient && data && (
+        <Modal
+          title="Cadastrar paciente"
+          subtitle={`${newPatient.clients?.name ?? ""} · depois é só finalizar a consulta`}
+          onClose={() => setNewPatient(null)}
+          width={760}
+        >
+          <PatientForm
+            patient={null}
+            initial={{ clientId: newPatient.client_id ?? "", psychologistId: newPatient.responsible_id ?? "" }}
+            usedClientIds={data.patients.map(item => item.client_id)}
+            professionals={data.professionals}
+            onCancel={() => setNewPatient(null)}
+            onSaved={async () => {
+              setNewPatient(null);
+              await reload();
+            }}
+          />
         </Modal>
       )}
 

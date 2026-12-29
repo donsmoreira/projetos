@@ -27,6 +27,7 @@ function normalize(row: Record<string, unknown>): Appointment {
     start_time: hhmm(row.start_time),
     end_time: hhmm(row.end_time),
     all_day: row.all_day === true,
+    is_consultation: row.is_consultation === true,
     amount: row.amount === null || row.amount === undefined ? null : Number(row.amount),
     color: typeof row.color === "string" && row.color ? row.color : DEFAULT_APPOINTMENT_COLOR,
     clients: (client ?? null) as Appointment["clients"]
@@ -41,6 +42,7 @@ function toRow(form: AppointmentFormData) {
     start_time: form.allDay ? "00:00" : form.startTime,
     end_time: form.allDay ? "23:59" : form.endTime,
     all_day: form.allDay,
+    is_consultation: form.isConsultation,
     amount: form.amount > 0 ? form.amount : null,
     color: form.color || DEFAULT_APPOINTMENT_COLOR,
     responsible_id: form.responsibleId || null,

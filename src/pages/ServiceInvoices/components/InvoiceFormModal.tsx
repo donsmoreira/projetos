@@ -11,6 +11,7 @@ import RateInput from "../../../components/RateInput/RateInput";
 import { listClients } from "../../../services/clientsService";
 import { listServices } from "../../../services/servicesService";
 import { listBankAccounts } from "../../../services/bankAccountsService";
+import { listCardMachines } from "../../../services/cardMachinesService";
 import { saveServiceInvoice } from "../../../services/serviceInvoicesService";
 
 import { listServiceProviders } from "../../../services/collaboratorsService";
@@ -22,8 +23,9 @@ import type { Company } from "../../../types/company";
 import type { IssTaxation, Service } from "../../../types/service";
 import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS } from "../../../types/service";
 import type { BankAccount } from "../../../types/bankAccount";
+import type { CardMachine } from "../../../types/cardMachine";
 import type { ServiceInvoice, ServiceInvoiceFormData } from "../../../types/serviceInvoice";
-import { paymentMissing } from "../../../utils/invoicePayment";
+import { canWaitForEmission, paymentMissing } from "../../../utils/invoicePayment";
 
 import { formatCurrency } from "../../../utils/currency";
 import { formatDocument } from "../../../utils/document";
@@ -102,6 +104,8 @@ function formFromInvoice(invoice: ServiceInvoice | null, company: Company): Serv
     paymentTerm: invoice?.payment_term ?? "a_vista",
     paymentMethod: invoice?.payment_method ?? "pix",
     paymentAccountId: invoice?.payment_account_id ?? "",
+    cardMachineId: invoice?.card_machine_id ?? "",
+    cardBrand: invoice?.card_brand ?? "",
     installments: invoice?.installments ?? 1,
     firstDueDate: invoice?.first_due_date ?? "",
     cardInterestMode: invoice?.card_interest_mode ?? "sem_juros",
@@ -157,6 +161,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   const [clients, setClients] = useState<Client[]>([]);
   const [services, setServices] = useState<Service[]>([]);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
+  const [machines, setMachines] = useState<CardMachine[]>([]);
   const [providers, setProviders] = useState<ServiceProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -165,12 +170,13 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
   useEffect(() => {
     let active = true;
 
-    Promise.all([listClients(), listServices(), listBankAccounts(), listServiceProviders()])
-      .then(([clientData, serviceData, accountData, providerData]) => {
+    Promise.all([listClients(), listServices(), listBankAccounts(), listServiceProviders(), listCardMachines()])
+      .then(([clientData, serviceData, accountData, providerData, machineData]) => {
         if (!active) return;
         setClients(clientData);
         setServices(serviceData);
         setAccounts(accountData);
+        setMachines(machineData);
         setProviders(providerData);
 
         const available = providerData.filter(item => item.active);
@@ -271,8 +277,8 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
       return setErrorMessage(taxProblem);
     }
 
-    // No rascunho a conta que recebe pode ficar para depois; o resto precisa estar certo
-    const paymentErrors = paymentProblems.filter(item => !item.includes("que recebe"));
+    // No rascunho a conta ou a maquininha pode ficar para depois; o resto precisa estar certo
+    const paymentErrors = paymentProblems.filter(item => !canWaitForEmission(item));
     if (paymentErrors.length > 0) {
       setTab("pagamento");
       return setErrorMessage(`Forma de pagamento: informe ${paymentErrors.join(", ")}.`);
@@ -626,6 +632,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
             baseDate={form.issueDate}
             amount={totals.net}
             accounts={accounts}
+            machines={machines}
             loading={loading}
             texts={PAYMENT_TEXTS}
             onChange={changes => {

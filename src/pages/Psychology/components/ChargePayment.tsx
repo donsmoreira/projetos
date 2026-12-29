@@ -1,5 +1,6 @@
 import { usePermissions } from "../../../hooks/useCompany";
 import { listBankAccounts } from "../../../services/bankAccountsService";
+import { listCardMachines } from "../../../services/cardMachinesService";
 import type { ChargeChoice } from "../../../types/psychology";
 import { todayISO } from "../../../utils/entryBatch";
 import PaymentMethodFields from "../../ServiceInvoices/components/PaymentMethodFields";
@@ -12,7 +13,10 @@ type ChargePaymentProps = {
   onLeave: () => void;
 };
 
-const loadAccounts = () => listBankAccounts();
+const loadOptions = async () => {
+  const [accounts, machines] = await Promise.all([listBankAccounts(), listCardMachines()]);
+  return { accounts, machines };
+};
 
 const TEXTS = {
   accountRequired: "obrigatório",
@@ -26,7 +30,7 @@ const TEXTS = {
 
 /** Forma de pagamento da cobrança: a mesma da NFS-e, mais "Ainda não pago". */
 function ChargePayment({ value, amount, onChange, onLeave }: ChargePaymentProps) {
-  const accounts = useLoad(loadAccounts);
+  const options = useLoad(loadOptions);
   const canReceive = usePermissions("contas_receber").canSettle;
 
   return (
@@ -36,8 +40,9 @@ function ChargePayment({ value, amount, onChange, onLeave }: ChargePaymentProps)
         value={value}
         baseDate={todayISO()}
         amount={amount}
-        accounts={accounts.data ?? []}
-        loading={accounts.loading}
+        accounts={options.data?.accounts ?? []}
+        machines={options.data?.machines ?? []}
+        loading={options.loading}
         canReceive={canReceive}
         unpaid={{
           active: value.unpaid,
@@ -49,7 +54,7 @@ function ChargePayment({ value, amount, onChange, onLeave }: ChargePaymentProps)
         onChange={changes => onChange({ ...value, ...changes, unpaid: false })}
         onLeave={onLeave}
       />
-      {accounts.error && <div className="arc-form-error">{accounts.error}</div>}
+      {options.error && <div className="arc-form-error">{options.error}</div>}
     </>
   );
 }

@@ -24,7 +24,7 @@ export const PAYMENT_METHODS: Record<PaymentTerm, [InvoicePaymentMethod, string,
   a_vista: [
     ["dinheiro", "Dinheiro", "Entra no caixa (dinheiro físico)"],
     ["pix", "Pix / depósito", "Cai direto na conta bancária"],
-    ["debito", "Cartão de débito", "Maquininha repassa para a conta bancária"]
+    ["debito", "Cartão de débito", "Na maquininha"]
   ],
   a_prazo: [
     ["crediario", "Crediário", "Parcelas no Contas a Receber"],
@@ -44,10 +44,13 @@ export const PAYMENT_METHOD_LABELS: Record<InvoicePaymentMethod, string> = {
 export interface PaymentChoice {
   paymentTerm: PaymentTerm;
   paymentMethod: InvoicePaymentMethod;
-  /** Conta bancária ou caixa que recebe */
+  /** Dinheiro e Pix: conta bancária ou caixa que recebe */
   paymentAccountId: string;
+  /** Cartão: a maquininha diz o banco, o prazo e a taxa */
+  cardMachineId: string;
+  cardBrand: string;
   installments: number;
-  /** Vazio = um mês depois */
+  /** Só no crediário; vazio = um mês depois */
   firstDueDate: string;
   cardInterestMode: CardInterestMode;
   cardInterestRate: number;
@@ -134,6 +137,8 @@ export interface ServiceInvoice {
   payment_term: PaymentTerm;
   payment_method: InvoicePaymentMethod;
   payment_account_id: string | null;
+  card_machine_id: string | null;
+  card_brand: string | null;
   installments: number;
   first_due_date: string | null;
   card_interest_mode: CardInterestMode;
@@ -188,8 +193,10 @@ export interface ServiceInvoiceFormData extends ServiceTaxFields {
   paymentTerm: PaymentTerm;
   paymentMethod: InvoicePaymentMethod;
   paymentAccountId: string;
+  cardMachineId: string;
+  cardBrand: string;
   installments: number;
-  /** 1º vencimento (a prazo); vazio = um mês depois da emissão */
+  /** 1º vencimento (crediário); vazio = um mês depois da emissão */
   firstDueDate: string;
   cardInterestMode: CardInterestMode;
   cardInterestRate: number;

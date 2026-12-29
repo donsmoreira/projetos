@@ -572,23 +572,10 @@
   background: var(--primary-soft);
 }
 
-.nfse-soon {
-  padding: 2px 8px;
-
-  border-radius: 999px;
-
-  background: var(--warning-soft);
-  color: var(--warning);
-
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.nfse-pay-interest {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+/* Campos da forma escolhida: dois ou três por linha, sempre alinhados */
+.nfse-pay-fields {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: start;
 }
 
 .nfse-pay-plan {
