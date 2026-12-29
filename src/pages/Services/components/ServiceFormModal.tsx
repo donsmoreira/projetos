@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 
 import Modal from "../../../components/Modal/Modal";
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
+import RateInput from "../../../components/RateInput/RateInput";
 import CodeSearch from "../../../components/CodeSearch/CodeSearch";
 import ManagementAccountSelect from "../../../components/ManagementAccountSelect/ManagementAccountSelect";
 
@@ -14,7 +15,12 @@ import type { IssTaxation, Service, ServiceFormData } from "../../../types/servi
 import { ISS_IMMUNITY_TYPES, ISS_TAXATION_LABELS, PIS_COFINS_CST, SERVICE_UNITS } from "../../../types/service";
 import { formatCnaeCode, formatNationalCode, formatNbs } from "../../../utils/serviceFormat";
 import { taxFieldsFromRow, taxFieldsProblem } from "../../../utils/serviceTax";
+import { defaultApproxTaxType, issRateNeeded, simplesStatus } from "../../../utils/nfseRules";
+import type { SimplesStatus } from "../../../utils/nfseRules";
 import { classTribOptions, cstOptions, indOpOptions, lc116Item, nbsMatchesItem, nbsOptions } from "../../../utils/nfseOptions";
+
+import ApproxTaxFields from "./ApproxTaxFields";
+import IssWithholdingField from "./IssWithholdingField";
 
 type ServiceFormModalProps = {
   service: Service | null;
@@ -22,7 +28,9 @@ type ServiceFormModalProps = {
   onSaved: () => Promise<void> | void;
 };
 
-function emptyForm(service: Service | null, companyIsSimples: boolean): ServiceFormData {
+function emptyForm(service: Service | null, status: SimplesStatus | null): ServiceFormData {
+  const taxes = taxFieldsFromRow(service);
+
   return {
     code: service?.code ?? "",
     description: service?.description ?? "",
@@ -32,11 +40,12 @@ function emptyForm(service: Service | null, companyIsSimples: boolean): ServiceF
     nbsCode: formatNbs(service?.nbs_code),
     cnae: formatCnaeCode(service?.cnae),
     issTaxation: service?.iss_taxation ?? "tributavel",
-    issRate: service?.iss_rate ?? 0,
+    issRate: service?.iss_rate ?? null,
     issWithheld: service?.iss_withheld ?? false,
-    ...taxFieldsFromRow(service),
+    ...taxes,
+    approxTaxType: taxes.approxTaxType || defaultApproxTaxType(status),
     // Quem diz se é optante é o cadastro da empresa
-    simplesOptant: companyIsSimples,
+    simplesOptant: status === 2 || status === 3,
     managementAccountId: service?.management_account_id ?? "",
     category: service?.category ?? "",
     notes: service?.notes ?? ""
@@ -56,10 +65,10 @@ function Label({ htmlFor, children, required }: { htmlFor?: string; children: Re
 /** Cadastro do serviço com os dados da NFS-e do padrão nacional. */
 function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) {
   const { active } = useCompany();
-  const companyRegime = active?.company?.tax_regime ?? null;
-  const companyIsSimples = companyRegime === "simples" || companyRegime === "simples_mei";
+  const company = active?.company;
+  const status = simplesStatus(company);
 
-  const [form, setForm] = useState<ServiceFormData>(() => emptyForm(service, companyIsSimples));
+  const [form, setForm] = useState<ServiceFormData>(() => emptyForm(service, status));
   const [tables, setTables] = useState<NfseTables | null>(null);
   const [tablesError, setTablesError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -94,20 +103,8 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
     setForm(current => ({ ...current, [key]: value }));
   }
 
-  function rateInput(key: keyof ServiceFormData, max: number, disabled = false) {
-    return (
-      <input
-        id={`svc-${key}`}
-        type="number"
-        min={0}
-        max={max}
-        step="0.01"
-        inputMode="decimal"
-        disabled={disabled}
-        value={Number(form[key]) || 0}
-        onChange={event => update(key, Math.round(Number(event.target.value || 0) * 100) / 100 as never)}
-      />
-    );
+  function rateInput(key: "pisRate" | "cofinsRate" | "csllRate" | "irrfRate" | "inssRate") {
+    return <RateInput id={`svc-${key}`} value={form[key]} onChange={rate => update(key, rate ?? 0)} />;
   }
 
   function chooseCst(cst: string) {
@@ -142,7 +139,7 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
     if (form.cnae && form.cnae.replace(/\D/g, "").length !== 7) {
       return setErrorMessage("O CNAE precisa ter 7 números.");
     }
-    if (form.issRate < 0 || form.issRate > 5) {
+    if (form.issRate !== null && !(form.issRate >= 0 && form.issRate <= 5)) {
       return setErrorMessage("A alíquota do ISS vai de 0% a 5%.");
     }
     if (form.issTaxation === "imunidade" && !form.issImmunityType) return setErrorMessage("Escolha o tipo de imunidade.");
@@ -284,7 +281,11 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
             <select
               id="svc-taxation"
               value={form.issTaxation}
-              onChange={event => update("issTaxation", event.target.value as IssTaxation)}
+              onChange={event => {
+                const issTaxation = event.target.value as IssTaxation;
+                setErrorMessage("");
+                setForm(current => ({ ...current, issTaxation, issWithheld: issTaxation === "tributavel" && current.issWithheld }));
+              }}
             >
               {(Object.keys(ISS_TAXATION_LABELS) as IssTaxation[]).map(key => (
                 <option key={key} value={key}>{ISS_TAXATION_LABELS[key]}</option>
@@ -303,19 +304,21 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
           )}
 
           <div className="arc-field">
-            <Label htmlFor="svc-issRate" required>Alíquota do ISS (%)</Label>
-            {rateInput("issRate", 5)}
-            <small className="arc-hint">De 0% a 5%.</small>
+            <Label htmlFor="svc-issRate">Alíquota do ISS (%)</Label>
+            <RateInput id="svc-issRate" value={form.issRate} max={5} blankIsNull onChange={rate => update("issRate", rate)} />
+            <small className="arc-hint">
+              De 0% a 5%. Em branco = não informada.
+              {form.issRate === null && issRateNeeded(company, form.issTaxation, form.issWithheld) && " Para emitir a nota ela é necessária."}
+            </small>
           </div>
 
-          <label className="svc-check">
-            <input
-              type="checkbox"
-              checked={form.issWithheld}
-              onChange={event => update("issWithheld", event.target.checked)}
-            />
-            ISS retido pelo tomador
-          </label>
+          <IssWithholdingField
+            id="svc-issWithheld"
+            company={company}
+            taxation={form.issTaxation}
+            value={form.issWithheld}
+            onChange={withheld => update("issWithheld", withheld)}
+          />
         </div>
 
         <div className="svc-section-title">
@@ -334,27 +337,27 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
 
           <div className="arc-field">
             <label htmlFor="svc-pisRate">Alíquota do PIS (%)</label>
-            {rateInput("pisRate", 100)}
+            {rateInput("pisRate")}
           </div>
 
           <div className="arc-field">
             <label htmlFor="svc-cofinsRate">Alíquota da COFINS (%)</label>
-            {rateInput("cofinsRate", 100)}
+            {rateInput("cofinsRate")}
           </div>
 
           <div className="arc-field">
             <label htmlFor="svc-csllRate">Alíquota da CSLL (%)</label>
-            {rateInput("csllRate", 100)}
+            {rateInput("csllRate")}
           </div>
 
           <div className="arc-field">
             <label htmlFor="svc-irrfRate">Alíquota do IRRF (%)</label>
-            {rateInput("irrfRate", 100)}
+            {rateInput("irrfRate")}
           </div>
 
           <div className="arc-field">
             <label htmlFor="svc-inssRate">Contribuição previdenciária - INSS (%)</label>
-            {rateInput("inssRate", 100)}
+            {rateInput("inssRate")}
           </div>
         </div>
 
@@ -378,39 +381,16 @@ function ServiceFormModal({ service, onClose, onSaved }: ServiceFormModalProps) 
           Confirme com o contador.
         </small>
 
-        <div className="svc-section-title">
-          Tributos aproximados (Lei 12.741/2012) <span className="svc-optional">opcionais</span>
-        </div>
-        <div className="arc-form-grid svc-grid-3">
-          <div className="arc-field">
-            <label htmlFor="svc-approxTaxFederal">Federal (%)</label>
-            {rateInput("approxTaxFederal", 100)}
-          </div>
-          <div className="arc-field">
-            <label htmlFor="svc-approxTaxState">Estadual (%)</label>
-            {rateInput("approxTaxState", 100)}
-          </div>
-          <div className="arc-field">
-            <label htmlFor="svc-approxTaxMunicipal">Municipal (%)</label>
-            {rateInput("approxTaxMunicipal", 100)}
-          </div>
-        </div>
-        <small className="arc-hint">Percentuais da tabela do IBPT para este serviço. Aparecem na nota como "valor aproximado dos tributos".</small>
-
-        <div className="svc-section-title">Simples Nacional</div>
-        <div className="arc-form-grid svc-grid-3">
-          <div className="arc-field">
-            <Label htmlFor="svc-simplesRate">Alíquota do Simples Nacional (%)</Label>
-            {rateInput("simplesRate", 100, companyRegime !== "simples")}
-          </div>
-        </div>
-        <small className="arc-hint">
-          {companyRegime === "simples"
-            ? "A empresa é optante do Simples Nacional: informe a alíquota efetiva da faixa, com o contador. Ela é obrigatória para emitir a nota."
-            : companyRegime === "simples_mei"
-              ? "A empresa é MEI: a alíquota não vai na nota."
-              : "A empresa não está como Simples Nacional. O enquadramento é alterado em Configurações → Empresas."}
-        </small>
+        <ApproxTaxFields
+          prefix="svc"
+          value={form}
+          status={status}
+          perUnit
+          onChange={changes => {
+            setErrorMessage("");
+            setForm(current => ({ ...current, ...changes }));
+          }}
+        />
 
         <div className="svc-section-title">Reforma tributária (IBS/CBS)</div>
         <div className="arc-form-grid">

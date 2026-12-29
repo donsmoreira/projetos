@@ -6,7 +6,7 @@ import { TAX_NUMBER_COLUMNS, taxFieldsToDb } from "../utils/serviceTax";
 
 const NUMBER_FIELDS = [
   "amount", "unconditional_discount", "deductions",
-  "iss_rate", ...TAX_NUMBER_COLUMNS, "installments", "card_interest_rate", "card_interest_amount",
+  ...TAX_NUMBER_COLUMNS, "installments", "card_interest_rate", "card_interest_amount",
   "tax_base", "iss_amount", "pis_amount", "cofins_amount", "csll_amount",
   "irrf_amount", "inss_amount", "net_amount"
 ];
@@ -32,6 +32,8 @@ function normalize(row: Record<string, unknown>): ServiceInvoice {
     result[key] = Number(row[key] ?? 0);
   }
 
+  result.iss_rate = row.iss_rate == null ? null : Number(row.iss_rate);
+
   return result as unknown as ServiceInvoice;
 }
 
@@ -56,8 +58,8 @@ function toDb(form: ServiceInvoiceFormData) {
     unconditional_discount: Number(form.unconditionalDiscount || 0),
     deductions: Number(form.deductions || 0),
     iss_taxation: form.issTaxation,
-    iss_rate: Number(form.issRate || 0),
-    iss_withheld: form.issWithheld,
+    iss_rate: form.issRate,
+    iss_withheld: form.issTaxation === "tributavel" && form.issWithheld,
     ...taxFieldsToDb(form),
     payment_term: form.paymentTerm,
     payment_method: form.paymentMethod,

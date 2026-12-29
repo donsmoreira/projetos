@@ -9,10 +9,11 @@ const digits = (value: string) => value.replace(/\D/g, "");
 function normalizeService(row: Record<string, unknown>): Service {
   const result: Record<string, unknown> = { ...row };
 
-  for (const key of ["unit_price", "iss_rate", ...TAX_NUMBER_COLUMNS]) {
+  for (const key of ["unit_price", ...TAX_NUMBER_COLUMNS]) {
     result[key] = Number(row[key] ?? 0);
   }
 
+  result.iss_rate = row.iss_rate == null ? null : Number(row.iss_rate);
   result.unit = row.unit || "UN";
   result.active = row.active !== false;
 
@@ -29,8 +30,8 @@ function toDb(form: ServiceFormData) {
     nbs_code: digits(form.nbsCode) || null,
     cnae: digits(form.cnae) || null,
     iss_taxation: form.issTaxation,
-    iss_rate: Number(form.issRate || 0),
-    iss_withheld: form.issWithheld,
+    iss_rate: form.issRate,
+    iss_withheld: form.issTaxation === "tributavel" && form.issWithheld,
     ...taxFieldsToDb(form),
     management_account_id: form.managementAccountId || null,
     category: form.category.trim() || null,

@@ -9,6 +9,7 @@ import { SIMPLES_TAX_MODE_LABELS, SPECIAL_TAX_REGIME_LABELS, TAX_REGIME_LABELS }
 import { formatCityState } from "../../../utils/address";
 import { formatDocument } from "../../../utils/document";
 import { providerMissing } from "../../../utils/nfseCalc";
+import { SIMPLES_STATUS_LABELS, simplesStatus } from "../../../utils/nfseRules";
 
 type ProviderCompanyDataProps = {
   company: Company;
@@ -47,6 +48,7 @@ function ProviderCompanyData({ company, onLeave }: ProviderCompanyDataProps) {
     ...(certificate?.startsWith("Venceu") ? ["certificado digital A1 válido (o atual venceu)"] : [])
   ];
   const sendsIm = company.nfse_send_im !== false;
+  const status = simplesStatus(company);
 
   return (
     <>
@@ -59,6 +61,7 @@ function ProviderCompanyData({ company, onLeave }: ProviderCompanyDataProps) {
           missing={sendsIm && !company.municipal_registration}
         />
         <PartyField label="Enquadramento" value={company.tax_regime ? TAX_REGIME_LABELS[company.tax_regime] : ""} />
+        <PartyField label="Situação no Simples Nacional" value={status ? SIMPLES_STATUS_LABELS[status] : ""} missing={!status} />
         {company.tax_regime === "simples" && (
           <PartyField
             label="Apuração do Simples"

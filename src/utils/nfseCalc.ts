@@ -2,6 +2,8 @@ import type { AddressFields } from "../types/address";
 import type { Client } from "../types/client";
 import type { Company } from "../types/company";
 import type { ServiceInvoice, ServiceInvoiceFormData } from "../types/serviceInvoice";
+import { approxTaxMissing, hasSpecialRegime, issRateNeeded, simplesStatus, withholdingBlock } from "./nfseRules";
+import { taxFieldsFromRow } from "./serviceTax";
 
 const onlyDigits = (value: string | null | undefined) => (value ?? "").replace(/\D/g, "");
 
@@ -23,8 +25,18 @@ export function invoiceMissing(invoice: ServiceInvoice, company: Company | null 
   if (!invoice.provider_id) missing.push("prestador de serviço");
   if (!invoice.service_city_code) missing.push("cidade onde o serviço foi feito");
   if (invoice.iss_taxation === "imunidade" && !invoice.iss_immunity_type) missing.push("tipo de imunidade do ISS");
-  if (invoice.iss_taxation !== "tributavel" && invoice.iss_withheld) missing.push("desmarcar o ISS retido (só vale para operação tributável)");
-  if (company?.tax_regime === "simples" && !(invoice.simples_rate > 0)) missing.push("alíquota do Simples Nacional");
+  if (invoice.iss_withheld && withholdingBlock(company, invoice.iss_taxation)) {
+    missing.push('retenção do ISS como "Não retido"');
+  }
+  if (invoice.iss_rate === null && issRateNeeded(company, invoice.iss_taxation, invoice.iss_withheld)) {
+    missing.push("alíquota do ISS");
+  }
+  if (invoice.iss_taxation !== "tributavel" && hasSpecialRegime(company)) {
+    missing.push('regime especial "Nenhum" na empresa (os outros só valem para operação tributável)');
+  }
+
+  const approx = approxTaxMissing(taxFieldsFromRow(invoice), simplesStatus(company));
+  if (approx) missing.push(approx);
 
   return missing;
 }
@@ -41,6 +53,9 @@ export function providerMissing(company: Company | null | undefined): string[] {
   if (company.nfse_send_im !== false && !company.municipal_registration?.trim()) missing.push("inscrição municipal");
   if (!company.tax_regime && doc.length === 14) missing.push("enquadramento (regime tributário)");
   if (company.tax_regime === "simples" && !company.simples_tax_mode) missing.push("apuração do Simples (ME/EPP)");
+  if (hasSpecialRegime(company) && (company.tax_regime === "simples_mei" || (company.tax_regime === "simples" && company.simples_tax_mode === 1))) {
+    missing.push('regime especial "Nenhum" (MEI e quem paga o ISS pelo Simples não usam outro)');
+  }
   if (onlyDigits(company.zip_code).length !== 8) missing.push("CEP");
   if (!company.street?.trim()) missing.push("rua do endereço");
   if (!company.address_number?.trim()) missing.push("número do endereço");
@@ -96,7 +111,7 @@ export function computeInvoiceTotals(form: ServiceInvoiceFormData): InvoiceTotal
   const deductions = round2(Number(form.deductions || 0));
   const base = round2(amount - discount - deductions);
 
-  const pct = (rate: number) => round2((base * Number(rate || 0)) / 100);
+  const pct = (rate: number | null) => round2((base * Number(rate || 0)) / 100);
 
   const iss = form.issTaxation === "tributavel" ? pct(form.issRate) : 0;
   const pis = pct(form.pisRate);

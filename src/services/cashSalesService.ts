@@ -100,7 +100,7 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
   const { data: saleId, error } = await supabase.rpc("finish_cash_sale", {
     p_request_id: requestId,
     p_cash_account_id: sale.cashAccountId,
-    p_items: sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity })),
+    p_items: sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity, unit_price: item.unitPrice })),
     p_expected_total: sale.expectedTotal,
     p_discount: sale.discount,
     p_client_id: sale.clientId,

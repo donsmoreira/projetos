@@ -160,6 +160,65 @@
   font-size: 11px;
 }
 
+/* Preço do item, editável só nesta venda */
+.pos-price,
+.pos-price-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pos-price {
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .pos-cart-item {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .pos-cart-name {
+    flex-basis: 100%;
+  }
+}
+
+.pos-price button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  padding: 2px 0;
+
+  border: 0;
+
+  background: transparent;
+  color: var(--text-light);
+  font: inherit;
+  text-decoration: underline dotted;
+
+  cursor: pointer;
+}
+
+.pos-price button:hover {
+  color: var(--primary);
+}
+
+.pos-price-edit input {
+  width: 110px;
+  height: 30px;
+
+  padding: 0 8px;
+
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
 .pos-cart-item strong {
   min-width: 84px;
 

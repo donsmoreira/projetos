@@ -6,6 +6,7 @@ import { Building2, FileText, UserRound, Wallet } from "lucide-react";
 
 import Modal from "../../../components/Modal/Modal";
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
+import RateInput from "../../../components/RateInput/RateInput";
 
 import { listClients } from "../../../services/clientsService";
 import { listServices } from "../../../services/servicesService";
@@ -31,9 +32,13 @@ import { formatDocument } from "../../../utils/document";
 import { formatCityState } from "../../../utils/address";
 import { todayISO } from "../../../utils/entryBatch";
 import { computeInvoiceTotals, locationFrom, providerMissing, takerMissing } from "../../../utils/nfseCalc";
+import { defaultApproxTaxType, issRateNeeded, simplesStatus } from "../../../utils/nfseRules";
 import { formatNationalCode, formatNbs } from "../../../utils/serviceFormat";
 import { taxFieldsFromRow, taxFieldsProblem } from "../../../utils/serviceTax";
 import { saleItemDiscount } from "../../../utils/salePayment";
+
+import ApproxTaxFields from "../../Services/components/ApproxTaxFields";
+import IssWithholdingField from "../../Services/components/IssWithholdingField";
 
 import PartyField from "./PartyField";
 import ProviderCompanyData from "./ProviderCompanyData";
@@ -55,6 +60,8 @@ type InvoiceFormModalProps = {
 };
 
 function formFromInvoice(invoice: ServiceInvoice | null, company: Company): ServiceInvoiceFormData {
+  const taxes = taxFieldsFromRow(invoice);
+
   return {
     issueDate: invoice?.issue_date ?? todayISO(),
     competenceDate: invoice?.competence_date ?? todayISO(),
@@ -78,9 +85,10 @@ function formFromInvoice(invoice: ServiceInvoice | null, company: Company): Serv
     unconditionalDiscount: invoice?.unconditional_discount ?? 0,
     deductions: invoice?.deductions ?? 0,
     issTaxation: invoice?.iss_taxation ?? "tributavel",
-    issRate: invoice?.iss_rate ?? 0,
+    issRate: invoice?.iss_rate ?? null,
     issWithheld: invoice?.iss_withheld ?? false,
-    ...taxFieldsFromRow(invoice),
+    ...taxes,
+    approxTaxType: taxes.approxTaxType || defaultApproxTaxType(simplesStatus(company)),
     paymentTerm: invoice?.payment_term ?? "a_vista",
     paymentMethod: invoice?.payment_method ?? "pix",
     paymentAccountId: invoice?.payment_account_id ?? "",
@@ -93,7 +101,11 @@ function formFromInvoice(invoice: ServiceInvoice | null, company: Company): Serv
 }
 
 /** Puxa tudo do cadastro do serviço (descrição e valor continuam editáveis) */
-function fillFromService(form: ServiceInvoiceFormData, service: Service): ServiceInvoiceFormData {
+function fillFromService(form: ServiceInvoiceFormData, service: Service, company: Company, quantity = 1): ServiceInvoiceFormData {
+  const taxes = taxFieldsFromRow(service);
+  // No cadastro, os tributos em R$ são de uma unidade
+  const times = (value: number) => Math.round(value * 100) * quantity / 100;
+
   return {
     ...form,
     serviceId: service.id,
@@ -106,12 +118,18 @@ function fillFromService(form: ServiceInvoiceFormData, service: Service): Servic
     issTaxation: service.iss_taxation,
     issRate: service.iss_rate,
     issWithheld: service.iss_withheld,
-    ...taxFieldsFromRow(service)
+    ...taxes,
+    approxTaxType: taxes.approxTaxType || defaultApproxTaxType(simplesStatus(company)),
+    approxTaxFederalAmount: times(taxes.approxTaxFederalAmount),
+    approxTaxStateAmount: times(taxes.approxTaxStateAmount),
+    approxTaxMunicipalAmount: times(taxes.approxTaxMunicipalAmount)
   };
 }
 
 /** [alíquota, rótulo, marcação de retido (quando é opcional)] */
-const RATES: [keyof ServiceInvoiceFormData, string, (keyof ServiceInvoiceFormData) | null][] = [
+type RateKey = "pisRate" | "cofinsRate" | "csllRate" | "irrfRate" | "inssRate";
+
+const RATES: [RateKey, string, (keyof ServiceInvoiceFormData) | null][] = [
   ["pisRate", "PIS", "pisWithheld"],
   ["cofinsRate", "COFINS", "cofinsWithheld"],
   ["csllRate", "CSLL", "csllWithheld"],
@@ -156,7 +174,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
         if (sale && saleItem && sold) {
           setForm(current => ({
-            ...fillFromService(current, sold),
+            ...fillFromService(current, sold, company, saleItem.quantity),
             description: saleItem.quantity > 1
               ? `${saleItem.description} (${saleItem.quantity} x ${formatCurrency(saleItem.unit_price)})`
               : saleItem.description,
@@ -175,7 +193,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
     return () => {
       active = false;
     };
-  }, [sale, saleItem]);
+  }, [sale, saleItem, company]);
 
   // Nota de venda do Caixa: valor, serviço e pagamento são os da venda
   const linkedSale = sale ?? invoice?.sale ?? null;
@@ -224,22 +242,7 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
     const service = services.find(item => item.id === serviceId);
 
     setErrorMessage("");
-    setForm(current => (service ? fillFromService(current, service) : { ...current, serviceId: "" }));
-  }
-
-  function rateInput(key: keyof ServiceInvoiceFormData, max: number) {
-    return (
-      <input
-        id={`nfse-${key}`}
-        type="number"
-        min={0}
-        max={max}
-        step="0.01"
-        inputMode="decimal"
-        value={Number(form[key]) || 0}
-        onChange={event => update(key, (Math.round(Number(event.target.value || 0) * 100) / 100) as never)}
-      />
-    );
+    setForm(current => (service ? fillFromService(current, service, company) : { ...current, serviceId: "" }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -469,12 +472,6 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
                 {form.pisCofinsCst && <span>CST PIS/COFINS {form.pisCofinsCst}</span>}
                 {form.ibsCbsIndOp && <span>cIndOp {form.ibsCbsIndOp}</span>}
                 {form.ibsCbsClassTrib && <span>IBS/CBS: CST {form.ibsCbsCst} · cClassTrib {form.ibsCbsClassTrib}</span>}
-                {(form.approxTaxFederal > 0 || form.approxTaxState > 0 || form.approxTaxMunicipal > 0) && (
-                  <span>
-                    Tributos aproximados: fed. {form.approxTaxFederal.toLocaleString("pt-BR")}% · est.{" "}
-                    {form.approxTaxState.toLocaleString("pt-BR")}% · mun. {form.approxTaxMunicipal.toLocaleString("pt-BR")}%
-                  </span>
-                )}
               </div>
             )}
 
@@ -534,7 +531,11 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
                 <select
                   id="nfse-taxation"
                   value={form.issTaxation}
-                  onChange={event => update("issTaxation", event.target.value as IssTaxation)}
+                  onChange={event => {
+                    const issTaxation = event.target.value as IssTaxation;
+                    setErrorMessage("");
+                    setForm(current => ({ ...current, issTaxation, issWithheld: issTaxation === "tributavel" && current.issWithheld }));
+                  }}
                 >
                   {(Object.keys(ISS_TAXATION_LABELS) as IssTaxation[]).map(key => (
                     <option key={key} value={key}>{ISS_TAXATION_LABELS[key]}</option>
@@ -554,30 +555,33 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
 
               <div className="arc-field">
                 <label htmlFor="nfse-issRate">Alíquota do ISS (%)</label>
-                {rateInput("issRate", 5)}
+                <RateInput id="nfse-issRate" value={form.issRate} max={5} blankIsNull onChange={rate => update("issRate", rate)} />
+                {form.issRate === null && (
+                  <small className="arc-hint">
+                    {issRateNeeded(company, form.issTaxation, form.issWithheld)
+                      ? "Em branco. Para emitir, informe a alíquota."
+                      : "Em branco = não informada (o ISS fica zerado no cálculo)."}
+                  </small>
+                )}
                 {company.nfse_city_agreement && (
                   <small className="arc-hint">Prefeitura conveniada: em geral o portal usa a alíquota dela. A daqui serve para o cálculo.</small>
                 )}
               </div>
 
-              {company.tax_regime === "simples" && (
-                <div className="arc-field">
-                  <label htmlFor="nfse-simplesRate">Alíquota do Simples (%)</label>
-                  {rateInput("simplesRate", 100)}
-                </div>
-              )}
-
-              <label className="svc-check">
-                <input type="checkbox" checked={form.issWithheld} onChange={event => update("issWithheld", event.target.checked)} />
-                ISS retido pelo tomador
-              </label>
+              <IssWithholdingField
+                id="nfse-issWithheld"
+                company={company}
+                taxation={form.issTaxation}
+                value={form.issWithheld}
+                onChange={withheld => update("issWithheld", withheld)}
+              />
             </div>
 
             <div className="arc-form-grid svc-grid-5">
               {RATES.map(([key, label, withheldKey]) => (
                 <div key={key} className="arc-field">
                   <label htmlFor={`nfse-${key}`}>{label} (%)</label>
-                  {rateInput(key, 100)}
+                  <RateInput id={`nfse-${key}`} value={form[key]} onChange={rate => update(key, rate ?? 0)} />
                   {withheldKey && (
                     <label className="svc-check">
                       <input
@@ -591,6 +595,16 @@ function InvoiceFormModal({ company, invoice, sale, saleItem, onClose, onSaved }
                 </div>
               ))}
             </div>
+
+            <ApproxTaxFields
+              prefix="nfse"
+              value={form}
+              status={simplesStatus(company)}
+              onChange={changes => {
+                setErrorMessage("");
+                setForm(current => ({ ...current, ...changes }));
+              }}
+            />
 
             <div className="nfse-totals">
               <div>

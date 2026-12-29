@@ -9,6 +9,7 @@ import {
 } from "../../components/CnpjLookup/CnpjLookupInfo";
 import { useCnpjLookup } from "../../hooks/useCnpjLookup";
 import { documentKind, formatDocument } from "../../utils/document";
+import { SIMPLES_STATUS_LABELS, simplesStatus } from "../../utils/nfseRules";
 import { formatCnae, validateCompanyForm } from "./companyFormData";
 import CertificateBox from "./CertificateBox";
 
@@ -79,6 +80,7 @@ function CompanyForm({
   const isCpf = kind === "cpf";
   /** Pessoa física: CPF com "PF" escolhido. Nos outros casos mostra os campos de empresa */
   const isPf = isCpf && form.personType === "PF";
+  const simples = simplesStatus({ document: form.document, tax_regime: isPf ? null : form.taxRegime || null });
 
   function update<K extends keyof CompanyFormData>(field: K, value: CompanyFormData[K]) {
     setSavedMessage("");
@@ -329,6 +331,17 @@ function CompanyForm({
                   ))}
                 </select>
                 <small>Regime municipal do ISS. Na dúvida, confirme com o contador.</small>
+              </div>
+
+              <div className="settings-field">
+                <label htmlFor="company-simples-status">Situação no Simples Nacional</label>
+                <input
+                  id="company-simples-status"
+                  type="text"
+                  value={simples ? SIMPLES_STATUS_LABELS[simples] : "Escolha o enquadramento"}
+                  readOnly
+                />
+                <small>{isPf ? "CPF não é optante do Simples." : "Vem do enquadramento (regime tributário), acima."}</small>
               </div>
 
               {!isPf && form.taxRegime === "simples" && (

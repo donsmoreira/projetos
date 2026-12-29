@@ -17,6 +17,16 @@ export const ISS_IMMUNITY_TYPES: [string, string][] = [
   ["5", "Fonogramas e videofonogramas musicais"]
 ];
 
+/** Tributos aproximados (Lei 12.741/2012): como vão na nota (grupo totTrib) */
+export type ApproxTaxType = "simples" | "nao_informar" | "percentual" | "valor";
+
+export const APPROX_TAX_TYPE_LABELS: Record<ApproxTaxType, string> = {
+  simples: "Alíquota do Simples Nacional",
+  nao_informar: "Não informar",
+  percentual: "Percentual",
+  valor: "Valor (R$)"
+};
+
 /** Unidades de medida mais usadas em serviços (padrão: UN) */
 export const SERVICE_UNITS: [string, string][] = [
   ["UN", "Unidade"],
@@ -105,7 +115,8 @@ export interface Service {
   cnae: string | null;
 
   iss_taxation: IssTaxation;
-  iss_rate: number;
+  /** null = não informada (diferente de 0%) */
+  iss_rate: number | null;
   iss_withheld: boolean;
   iss_immunity_type: string | null;
 
@@ -123,6 +134,10 @@ export interface Service {
   approx_tax_federal: number;
   approx_tax_state: number;
   approx_tax_municipal: number;
+  approx_tax_type: ApproxTaxType | null;
+  approx_tax_federal_amount: number;
+  approx_tax_state_amount: number;
+  approx_tax_municipal_amount: number;
 
   simples_optant: boolean;
   simples_rate: number;
@@ -158,11 +173,17 @@ export interface ServiceTaxFields {
   irrfRate: number;
   inssRate: number;
 
+  /** "" = ainda não escolhido */
+  approxTaxType: ApproxTaxType | "";
   approxTaxFederal: number;
   approxTaxState: number;
   approxTaxMunicipal: number;
+  approxTaxFederalAmount: number;
+  approxTaxStateAmount: number;
+  approxTaxMunicipalAmount: number;
 
   simplesOptant: boolean;
+  /** Percentual aproximado dos tributos do Simples (pTotTribSN) */
   simplesRate: number;
 
   ibsCbsIndOp: string;
@@ -181,7 +202,7 @@ export interface ServiceFormData extends ServiceTaxFields {
   cnae: string;
 
   issTaxation: IssTaxation;
-  issRate: number;
+  issRate: number | null;
   issWithheld: boolean;
 
   managementAccountId: string;

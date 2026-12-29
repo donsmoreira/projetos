@@ -16,12 +16,15 @@ import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayme
 
 import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
 import type { PaymentDraft, PaymentTab } from "./paymentDraft";
+import CartPrice from "./CartPrice";
 import PaymentFields from "./PaymentFields";
 import ServiceSearch from "./ServiceSearch";
 
 type CartItem = {
   service: Service;
   quantity: number;
+  /** Preço digitado nesta venda; null = o do cadastro */
+  price: number | null;
 };
 
 type SalePanelProps = {
@@ -30,6 +33,8 @@ type SalePanelProps = {
   clients: Client[];
   bankAccounts: AccountWithBalance[];
   machines: CardMachine[];
+  /** Permissão "Alterar" no Caixa: pode mudar o preço do item na venda */
+  canEditPrice: boolean;
   /** Depois de vender (ou de dar erro): atualiza saldo, preços e lista de vendas */
   onChanged: () => Promise<void> | void;
   onPrint: (sale: CashSale) => void;
@@ -37,7 +42,7 @@ type SalePanelProps = {
   onFinished: (sale: CashSale) => void;
 };
 
-function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged, onPrint, onFinished }: SalePanelProps) {
+function SalePanel({ cash, services, clients, bankAccounts, machines, canEditPrice, onChanged, onPrint, onFinished }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -76,13 +81,13 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
     [clients, usesCrediario]
   );
 
-  // O preço vale o do cadastro mais recente
-  const items = cart.map(item => ({
-    ...item,
-    service: services.find(service => service.id === item.service.id) ?? item.service
-  }));
+  // Sem preço digitado, vale o do cadastro mais recente
+  const items = cart.map(item => {
+    const service = services.find(option => option.id === item.service.id) ?? item.service;
+    return { ...item, service, unitPrice: item.price ?? service.unit_price };
+  });
 
-  const subtotal = items.reduce((sum, item) => sum + toCents(item.service.unit_price) * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + toCents(item.unitPrice) * item.quantity, 0);
   const total = subtotal - toCents(discount);
   const remaining = total - payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
   const cents = draft.amount === null ? Math.max(remaining, 0) : toCents(draft.amount);
@@ -107,7 +112,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
         ? current.map(item => item.service.id === service.id
           ? { ...item, quantity: Math.min(item.quantity + 1, 9999) }
           : item)
-        : [...current, { service, quantity: 1 }]
+        : [...current, { service, quantity: 1, price: null }]
     );
   }
 
@@ -116,6 +121,11 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
     setCart(current => current
       .map(item => item.service.id === id ? { ...item, quantity: Math.min(item.quantity + step, 9999) } : item)
       .filter(item => item.quantity > 0));
+  }
+
+  function changePrice(id: string, price: number | null) {
+    touch();
+    setCart(current => current.map(item => item.service.id === id ? { ...item, price } : item));
   }
 
   function resetSale() {
@@ -203,7 +213,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
 
     const data: CashSaleData = {
       cashAccountId: cash.id,
-      items: items.map(item => ({ serviceId: item.service.id, quantity: item.quantity })),
+      items: items.map(item => ({ serviceId: item.service.id, quantity: item.quantity, unitPrice: item.price })),
       expectedTotal: total / 100,
       discount,
       clientId: clientId || null,
@@ -247,11 +257,21 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
             <p className="pos-empty">Busque um serviço acima para colocar na venda.</p>
           )}
 
-          {items.map(({ service, quantity }) => (
+          {items.map(({ service, quantity, price, unitPrice }) => (
             <div key={service.id} className="pos-cart-item">
               <span className="pos-cart-name">
                 {service.description}
-                <small>{service.code} · {formatCurrency(service.unit_price)} cada</small>
+                <small>
+                  {service.code} ·{" "}
+                  <CartPrice
+                    serviceId={service.id}
+                    serviceName={service.description}
+                    listPrice={service.unit_price}
+                    price={price}
+                    canEdit={canEditPrice}
+                    onChange={value => changePrice(service.id, value)}
+                  />
+                </small>
               </span>
               <span className="pos-quantity">
                 <button
@@ -270,7 +290,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, onChanged,
                   <Plus size={13} />
                 </button>
               </span>
-              <strong>{formatCurrency((toCents(service.unit_price) * quantity) / 100)}</strong>
+              <strong>{formatCurrency((toCents(unitPrice) * quantity) / 100)}</strong>
             </div>
           ))}
         </div>

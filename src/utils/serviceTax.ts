@@ -1,4 +1,4 @@
-import type { IssTaxation, ServiceTaxFields } from "../types/service";
+import type { ApproxTaxType, IssTaxation, ServiceTaxFields } from "../types/service";
 
 /** Colunas de tributação iguais no serviço e na nota (service_invoices) */
 export type TaxRow = {
@@ -16,6 +16,10 @@ export type TaxRow = {
   approx_tax_federal?: number | null;
   approx_tax_state?: number | null;
   approx_tax_municipal?: number | null;
+  approx_tax_type?: ApproxTaxType | null;
+  approx_tax_federal_amount?: number | null;
+  approx_tax_state_amount?: number | null;
+  approx_tax_municipal_amount?: number | null;
   simples_optant?: boolean | null;
   simples_rate?: number | null;
   ibs_cbs_ind_op?: string | null;
@@ -25,12 +29,20 @@ export type TaxRow = {
 
 export const TAX_NUMBER_COLUMNS = [
   "pis_rate", "cofins_rate", "csll_rate", "irrf_rate", "inss_rate",
-  "approx_tax_federal", "approx_tax_state", "approx_tax_municipal", "simples_rate"
+  "approx_tax_federal", "approx_tax_state", "approx_tax_municipal", "simples_rate",
+  "approx_tax_federal_amount", "approx_tax_state_amount", "approx_tax_municipal_amount"
 ];
 
 const num = (value: number | null | undefined) => Number(value ?? 0);
 const digits = (value: string) => value.replace(/\D/g, "");
 const rate = (value: number) => Math.round(Number(value || 0) * 100) / 100;
+
+/** Cadastros antigos não têm o tipo: vale o que estava preenchido */
+function approxTypeOf(row: TaxRow | null | undefined): ApproxTaxType | "" {
+  if (row?.approx_tax_type) return row.approx_tax_type;
+  if (num(row?.simples_rate) > 0) return "simples";
+  return num(row?.approx_tax_federal) + num(row?.approx_tax_state) + num(row?.approx_tax_municipal) > 0 ? "percentual" : "";
+}
 
 export function taxFieldsFromRow(row: TaxRow | null | undefined, defaults?: Partial<ServiceTaxFields>): ServiceTaxFields {
   return {
@@ -45,9 +57,13 @@ export function taxFieldsFromRow(row: TaxRow | null | undefined, defaults?: Part
     csllRate: num(row?.csll_rate),
     irrfRate: num(row?.irrf_rate),
     inssRate: num(row?.inss_rate),
+    approxTaxType: approxTypeOf(row),
     approxTaxFederal: num(row?.approx_tax_federal),
     approxTaxState: num(row?.approx_tax_state),
     approxTaxMunicipal: num(row?.approx_tax_municipal),
+    approxTaxFederalAmount: num(row?.approx_tax_federal_amount),
+    approxTaxStateAmount: num(row?.approx_tax_state_amount),
+    approxTaxMunicipalAmount: num(row?.approx_tax_municipal_amount),
     simplesOptant: row ? row.simples_optant === true : defaults?.simplesOptant ?? false,
     simplesRate: num(row?.simples_rate),
     ibsCbsIndOp: row?.ibs_cbs_ind_op ?? "",
@@ -57,6 +73,9 @@ export function taxFieldsFromRow(row: TaxRow | null | undefined, defaults?: Part
 }
 
 export function taxFieldsToDb(form: ServiceTaxFields & { issTaxation: IssTaxation }) {
+  // Só grava os campos do tipo escolhido
+  const only = (type: ApproxTaxType, value: number) => (form.approxTaxType === type ? rate(value) : 0);
+
   return {
     unit: (form.unit || "UN").toUpperCase(),
     iss_immunity_type: form.issTaxation === "imunidade" ? form.issImmunityType || null : null,
@@ -69,11 +88,15 @@ export function taxFieldsToDb(form: ServiceTaxFields & { issTaxation: IssTaxatio
     csll_rate: rate(form.csllRate),
     irrf_rate: rate(form.irrfRate),
     inss_rate: rate(form.inssRate),
-    approx_tax_federal: rate(form.approxTaxFederal),
-    approx_tax_state: rate(form.approxTaxState),
-    approx_tax_municipal: rate(form.approxTaxMunicipal),
+    approx_tax_type: form.approxTaxType || null,
+    approx_tax_federal: only("percentual", form.approxTaxFederal),
+    approx_tax_state: only("percentual", form.approxTaxState),
+    approx_tax_municipal: only("percentual", form.approxTaxMunicipal),
+    approx_tax_federal_amount: only("valor", form.approxTaxFederalAmount),
+    approx_tax_state_amount: only("valor", form.approxTaxStateAmount),
+    approx_tax_municipal_amount: only("valor", form.approxTaxMunicipalAmount),
     simples_optant: form.simplesOptant,
-    simples_rate: rate(form.simplesRate),
+    simples_rate: only("simples", form.simplesRate),
     ibs_cbs_ind_op: digits(form.ibsCbsIndOp) || null,
     ibs_cbs_cst: digits(form.ibsCbsCst) || null,
     ibs_cbs_class_trib: digits(form.ibsCbsClassTrib) || null
@@ -96,7 +119,7 @@ export function taxFieldsProblem(form: ServiceTaxFields): string {
   if (form.pisWithheld && !(form.pisRate > 0)) return "Marcou PIS retido: informe a alíquota do PIS.";
   if (form.cofinsWithheld && !(form.cofinsRate > 0)) return "Marcou COFINS retida: informe a alíquota da COFINS.";
   if (form.csllWithheld && !(form.csllRate > 0)) return "Marcou CSLL retida: informe a alíquota da CSLL.";
-  if (!form.csllWithheld && form.csllRate > 0) return "A CSLL só vai na nota quando é retida: marque a retenção da CSLL ou zere a alíquota.";
+  if (!form.csllWithheld && form.csllRate > 0) return "A CSLL só vai na nota quando é retida: marque a retenção da CSLL ou apague a alíquota.";
 
   if (form.ibsCbsClassTrib && form.ibsCbsCst && !form.ibsCbsClassTrib.startsWith(form.ibsCbsCst)) {
     return "A classificação tributária precisa ser do CST escolhido.";

@@ -74,7 +74,8 @@ export interface SalePaymentData {
 
 export interface CashSaleData {
   cashAccountId: string;
-  items: { serviceId: string; quantity: number }[];
+  /** unitPrice: só quando o preço foi alterado nesta venda */
+  items: { serviceId: string; quantity: number; unitPrice: number | null }[];
   /** Total que a pessoa viu na tela (o banco confere se o preço não mudou) */
   expectedTotal: number;
   discount: number;

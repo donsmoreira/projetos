@@ -321,6 +321,7 @@ function CashPos() {
           clients={data.clients}
           bankAccounts={data.bankAccounts}
           machines={data.machines}
+          canEditPrice={permissions.canUpdate}
           onChanged={load}
           onPrint={handlePrint}
           onFinished={sale => setModal({ kind: "document", sale })}

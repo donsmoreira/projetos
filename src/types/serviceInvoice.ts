@@ -1,5 +1,5 @@
 import type { CashSalePayment } from "./cashSale";
-import type { IssTaxation, ServiceTaxFields } from "./service";
+import type { ApproxTaxType, IssTaxation, ServiceTaxFields } from "./service";
 
 export type ServiceInvoiceStatus = "rascunho" | "processando" | "autorizada" | "rejeitada" | "cancelada";
 
@@ -90,7 +90,8 @@ export interface ServiceInvoice {
   deductions: number;
 
   iss_taxation: IssTaxation;
-  iss_rate: number;
+  /** null = não informada (diferente de 0%) */
+  iss_rate: number | null;
   iss_withheld: boolean;
   iss_immunity_type: string | null;
   pis_rate: number;
@@ -107,6 +108,10 @@ export interface ServiceInvoice {
   approx_tax_federal: number;
   approx_tax_state: number;
   approx_tax_municipal: number;
+  approx_tax_type: ApproxTaxType | null;
+  approx_tax_federal_amount: number;
+  approx_tax_state_amount: number;
+  approx_tax_municipal_amount: number;
   simples_optant: boolean;
   simples_rate: number;
   ibs_cbs_ind_op: string | null;
@@ -164,7 +169,7 @@ export interface ServiceInvoiceFormData extends ServiceTaxFields {
   deductions: number;
 
   issTaxation: IssTaxation;
-  issRate: number;
+  issRate: number | null;
   issWithheld: boolean;
 
   paymentTerm: PaymentTerm;
