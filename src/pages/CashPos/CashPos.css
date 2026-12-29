@@ -56,6 +56,12 @@
   gap: 4px;
 }
 
+@media (max-width: 1150px) {
+  .pos-actions .cash-action svg {
+    display: none;
+  }
+}
+
 /* Serviços | Venda */
 .pos-grid {
   display: grid;

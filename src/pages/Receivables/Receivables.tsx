@@ -54,15 +54,44 @@ import { usePermissions } from "../../hooks/useCompany";
 
 import "./Receivables.css";
 import { appAlert, appConfirm } from "../../components/Dialog/dialog";
+import { documentDigits, formatDocument } from "../../utils/document";
 
-function Receivables() {
+type ReceivablesProps = {
+  /** Aberta por cima do Caixa: começa nas contas em aberto e recebe neste caixa */
+  cashAccountId?: string;
+  /** Depois de receber, estornar etc. (o Caixa atualiza o saldo) */
+  onChanged?: () => Promise<void> | void;
+};
+
+/** Conta de cartão: quem paga é a operadora, não o cliente no balcão */
+function isCardReceivable(receivable: Receivable) {
+  const method = receivable.cash_sale_payments?.method;
+
+  return method === "debito" || method === "credito"
+    || /^Forma de pagamento: Cartão/.test(receivable.notes ?? "");
+}
+
+/** Texto da busca: nome e CPF/CNPJ, com e sem pontuação */
+function clientSearchText(receivable: Receivable) {
+  const digits = documentDigits(receivable.clients?.document);
+
+  return [
+    receivable.clients?.name ?? (receivable.sale_id ? "Consumidor final" : ""),
+    digits,
+    digits && formatDocument(digits)
+  ].join(" ");
+}
+
+function Receivables({ cashAccountId, onChanged }: ReceivablesProps) {
   const permissions = usePermissions("contas_receber");
 
   const [receivables, setReceivables] =
     useState<Receivable[]>([]);
 
   const [filters, setFilters] =
-    useState<EntryFiltersState>(getInitialEntryFilters);
+    useState<EntryFiltersState>(() => cashAccountId
+      ? { ...EMPTY_ENTRY_FILTERS, situation: "aberto" }
+      : getInitialEntryFilters());
 
   // Centros e unidades: opções dos filtros e nomes na tabela
   const [dimensions, setDimensions] =
@@ -138,7 +167,7 @@ function Receivables() {
       const data =
         await listReceivables();
 
-      setReceivables(data);
+      setReceivables(cashAccountId ? data.filter(item => !isCardReceivable(item)) : data);
 
       // Mantém marcadas só as que continuam pendentes
       const pendingIds = new Set(
@@ -159,10 +188,16 @@ function Receivables() {
     }
   }
 
+  async function reload() {
+    await loadReceivables();
+    await onChanged?.();
+  }
+
   // Carrega ao abrir a tela (fora do efeito, para não atualizar a tela dentro dele)
   useEffect(() => {
     const timer = window.setTimeout(() => void loadReceivables(), 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredReceivables = useMemo(
@@ -170,7 +205,7 @@ function Receivables() {
       receivables,
       searchFilters.applied,
       receivable => receivable.client_id ?? "",
-      receivable => receivable.clients?.name ?? (receivable.sale_id ? "Consumidor final" : ""),
+      clientSearchText,
       dimensions
     ),
     [receivables, searchFilters.applied, dimensions]
@@ -208,7 +243,23 @@ function Receivables() {
     permissions.canSettle ||
     (permissions.canCreate && permissions.canUpdate);
 
+  /** No Caixa, um cliente por vez: várias parcelas, mas todas da mesma pessoa */
+  async function warnOneClient() {
+    await appAlert(
+      "No Caixa, receba um cliente por vez: dá para marcar várias parcelas, desde que sejam do mesmo cliente. Use o filtro Cliente para ver só as dele.",
+      { title: "Receber crediário" }
+    );
+  }
+
   function handleToggleSelect(receivable: Receivable) {
+    if (
+      cashAccountId && !selectedIds.has(receivable.id) &&
+      selectedReceivables.some(item => item.client_id !== receivable.client_id)
+    ) {
+      void warnOneClient();
+      return;
+    }
+
     setSelectedIds(current => {
       const next = new Set(current);
 
@@ -223,9 +274,16 @@ function Receivables() {
   }
 
   function handleToggleAll(checked: boolean) {
-    const visiblePending = filteredReceivables
-      .filter(receivable => receivable.status === "pendente")
-      .map(receivable => receivable.id);
+    const pending = filteredReceivables.filter(receivable => receivable.status === "pendente");
+    const visiblePending = pending.map(receivable => receivable.id);
+
+    if (
+      cashAccountId && checked &&
+      new Set([...selectedReceivables, ...pending].map(receivable => receivable.client_id)).size > 1
+    ) {
+      void warnOneClient();
+      return;
+    }
 
     setSelectedIds(current => {
       const next = new Set(current);
@@ -261,7 +319,7 @@ function Receivables() {
     setIsBatchOpen(false);
     setIsRenegotiationOpen(false);
     setSelectedIds(new Set());
-    await loadReceivables();
+    await reload();
   }
 
   async function handleUndoRenegotiation(receivable: Receivable) {
@@ -290,7 +348,7 @@ function Receivables() {
 
     try {
       await undoReceivablesRenegotiation(receivable.renegotiation_id);
-      await loadReceivables();
+      await reload();
     } catch (error) {
       await appAlert(
         error instanceof Error
@@ -346,7 +404,7 @@ function Receivables() {
         receivable.id
       );
 
-      await loadReceivables();
+      await reload();
     } catch (error) {
       const message =
         error instanceof Error
@@ -386,7 +444,7 @@ function Receivables() {
         receivable
       );
 
-      await loadReceivables();
+      await reload();
     } catch (error) {
       const message =
         error instanceof Error
@@ -398,18 +456,18 @@ function Receivables() {
   }
 
   async function handleReceivableSaved() {
-    await loadReceivables();
+    await reload();
     handleCloseReceivableModal();
   }
 
   async function handleReceiptSaved() {
-    await loadReceivables();
+    await reload();
     handleCloseReceiptModal();
   }
 
   return (
     <div className="receivables-page">
-      <section className="receivables-header">
+      {!cashAccountId && <section className="receivables-header">
         <div>
           <h2>Contas a Receber</h2>
 
@@ -427,7 +485,7 @@ function Receivables() {
           Nova conta
         </button>
 )}
-      </section>
+      </section>}
 
       <section className="receivables-content">
         <EntryFiltersBar
@@ -500,6 +558,7 @@ function Receivables() {
         <BatchSettleModal
           kind="receber"
           entries={selectedEntries}
+          initialAccountId={cashAccountId}
           onClose={() => setIsBatchOpen(false)}
           onSubmit={data => receiveReceivablesBatch(selectedEntries.map(entry => entry.id), data)}
           onSaved={handleBatchSaved}
@@ -532,6 +591,7 @@ function Receivables() {
 
       <ReceiptModal
         open={isReceiptModalOpen}
+        initialAccountId={cashAccountId}
         receivable={selectedReceivable}
         onClose={
           handleCloseReceiptModal

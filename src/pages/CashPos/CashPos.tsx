@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
+  HandCoins,
   Landmark,
   Lock,
   LockOpen,
@@ -36,6 +37,7 @@ import CloseCashForm from "../Cash/components/CloseCashForm";
 import OpenCashForm from "../Cash/components/OpenCashForm";
 import InvoiceFormModal from "../ServiceInvoices/components/InvoiceFormModal";
 import CancelSaleForm from "./components/CancelSaleForm";
+import Receivables from "../Receivables/Receivables";
 import SaleDocumentForm from "./components/SaleDocumentForm";
 import SalePanel from "./components/SalePanel";
 import SalesTable from "./components/SalesTable";
@@ -59,6 +61,7 @@ type ModalState =
   | { kind: "open" }
   | { kind: "close" }
   | { kind: "sales" }
+  | { kind: "receive" }
   | { kind: "document"; sale: CashSale }
   | { kind: "invoice"; sale: CashSale; item: CashSaleItem }
   | { kind: "cancel"; sale: CashSale }
@@ -130,6 +133,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 function CashPos() {
   const permissions = usePermissions("caixa");
   const invoicePermissions = usePermissions("notas_servico");
+  const receivablePermissions = usePermissions("contas_receber");
   const { active, hasFeature } = useCompany();
   const company = active?.company;
 
@@ -268,6 +272,12 @@ function CashPos() {
             </button>
           )}
 
+          {session && receivablePermissions.canSettle && (
+            <button type="button" className="cash-action" onClick={() => setModal({ kind: "receive" })}>
+              <HandCoins size={15} /> Receber crediário
+            </button>
+          )}
+
           {permissions.canCreate && canMove && (
             <>
               <button
@@ -389,6 +399,17 @@ function CashPos() {
               onCancel={permissions.canDelete ? sale => setModal({ kind: "cancel", sale }) : undefined}
             />
           )}
+        </Modal>
+      )}
+
+      {modal?.kind === "receive" && (
+        <Modal
+          title="Receber crediário"
+          subtitle={`${cash.name} · contas a receber`}
+          width={1400}
+          onClose={() => setModal(null)}
+        >
+          <Receivables cashAccountId={cash.id} onChanged={load} />
         </Modal>
       )}
 

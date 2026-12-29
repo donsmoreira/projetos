@@ -30,6 +30,7 @@ function Modal({
   width = 560
 }: ModalProps) {
   const onCloseRef = useRef(onClose);
+  const windowRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -37,17 +38,25 @@ function Modal({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key !== "Escape") {
+        return;
+      }
+
+      // Com outra janela aberta por cima, o Esc fecha só a de cima
+      const windows = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+
+      if (windows[windows.length - 1] === windowRef.current) {
         onCloseRef.current();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, []);
 
@@ -61,6 +70,7 @@ function Modal({
       }}
     >
       <section
+        ref={windowRef}
         className="arc-modal"
         role="dialog"
         aria-modal="true"

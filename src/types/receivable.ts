@@ -13,6 +13,7 @@ export type ReceivablePaymentMethod =
 export interface ReceivableClient {
   id: string;
   name: string;
+  document?: string | null;
 }
 
 export interface ReceivableBankAccount {
@@ -83,7 +84,7 @@ export interface Receivable {
   bank_accounts: ReceivableBankAccount | null;
   management_accounts: EntryManagementAccount | null;
   /** Venda do Caixa: banco que recebe (o da maquininha, no cartão) */
-  cash_sale_payments?: { bank_account_id: string | null } | null;
+  cash_sale_payments?: { bank_account_id: string | null; method?: string } | null;
 
   created_at?: string;
   updated_at?: string;

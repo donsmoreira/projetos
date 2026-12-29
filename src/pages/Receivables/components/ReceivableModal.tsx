@@ -38,6 +38,7 @@ function ReceivableModal({
       handleKeyDown
     );
 
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
@@ -46,7 +47,7 @@ function ReceivableModal({
         handleKeyDown
       );
 
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [open, onClose]);
 

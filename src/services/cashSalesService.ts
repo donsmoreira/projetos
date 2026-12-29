@@ -93,12 +93,12 @@ export async function listCashSales(filters: {
 }
 
 /**
- * Finaliza a venda numa operação só no banco (função finish_cash_sale):
+ * Finaliza a venda numa operação só no banco (função finish_cash_sale_with_document):
  * grava a venda, os itens e o financeiro juntos, ou nada muda.
  * Repetir com o mesmo requestId devolve a mesma venda, sem duplicar.
  */
 export async function createCashSale(requestId: string, sale: CashSaleData): Promise<CashSale> {
-  const { data: saleId, error } = await supabase.rpc("finish_cash_sale", {
+  const { data: saleId, error } = await supabase.rpc("finish_cash_sale_with_document", {
     p_request_id: requestId,
     p_cash_account_id: sale.cashAccountId,
     p_items: [
@@ -108,6 +108,7 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
     p_expected_total: sale.expectedTotal,
     p_discount: sale.discount,
     p_client_id: sale.clientId,
+    p_client_document: sale.clientDocument || null,
     p_payments: sale.payments.map(payment => ({
       method: payment.method,
       amount: payment.amount,

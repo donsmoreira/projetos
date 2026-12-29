@@ -70,7 +70,7 @@ function EntryFiltersBar({
           type="search"
           value={filters.search}
           onChange={event => set("search", event.target.value)}
-          placeholder={`Pesquisar por descrição, ${partyLabel.toLowerCase()} ou conta gerencial...`}
+          placeholder={`Pesquisar por descrição, ${partyLabel === "Cliente" ? "cliente, CPF/CNPJ" : partyLabel.toLowerCase()} ou conta gerencial...`}
           aria-label="Pesquisar"
         />
       </div>

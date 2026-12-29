@@ -2,6 +2,7 @@ import type { CashSale } from "../types/cashSale";
 import type { Company } from "../types/company";
 
 import { formatCurrency } from "./currency";
+import { documentKind, formatDocument } from "./document";
 import { ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine as line } from "./printPage";
 import { paymentLabel } from "./salePayment";
 
@@ -46,7 +47,10 @@ export function buildSaleReceipt(sale: CashSale, company: Company) {
 <section>
   <h2>RECIBO DE VENDA Nº ${sale.number}</h2>
   ${line("Data", new Date(sale.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))}
-  <p>Cliente: ${escapeHtml(sale.client_name ?? "Consumidor final")}</p>
+  <p>Cliente: ${escapeHtml(sale.client_name ?? "Consumidor final")}</p>${
+    sale.client_document
+      ? `\n  <p>${documentKind(sale.client_document) === "cnpj" ? "CNPJ" : "CPF"}: ${formatDocument(sale.client_document)}</p>`
+      : ""}
 </section>
 <section>${items}</section>
 <section>

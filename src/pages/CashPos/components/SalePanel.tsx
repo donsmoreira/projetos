@@ -12,6 +12,7 @@ import type { CashSale, CashSaleData, OpenConsultation, SalePaymentData } from "
 import type { Client } from "../../../types/client";
 import type { Service } from "../../../types/service";
 import { formatCurrency } from "../../../utils/currency";
+import { documentDigits, formatDocument, validateDocument } from "../../../utils/document";
 import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayment";
 
 import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
@@ -53,6 +54,8 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
   // Consultas nesta venda: todas do mesmo paciente
   const [visits, setVisits] = useState<OpenConsultation[]>([]);
   const [clientId, setClientId] = useState("");
+  // CPF/CNPJ da venda, só os números: acha o cliente ou vai sozinho ("CPF na nota")
+  const [document, setDocument] = useState("");
   const [discount, setDiscount] = useState(0);
 
   // Venda paga em mais de uma forma: as já adicionadas e a que está sendo preenchida
@@ -77,15 +80,37 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
   const hasClient = Boolean(client) && !isFinalConsumer(client?.name ?? "");
 
   // No crediário a venda é sempre de um cliente: "Consumidor final" sai da lista
+  const allowedClients = useMemo(
+    () => clients.filter(option => option.active !== false && !(usesCrediario && isFinalConsumer(option.name))),
+    [clients, usesCrediario]
+  );
+
+  // Com CPF/CNPJ digitado, a lista mostra só os clientes que batem (se houver algum)
+  const sameDocument = useMemo(
+    () => document.length < 3 ? [] : allowedClients.filter(option => documentDigits(option.document).startsWith(document)),
+    [allowedClients, document]
+  );
+
   const clientOptions = useMemo(
     () => [
       ...(usesCrediario ? [] : [{ value: "", label: "Consumidor final" }]),
-      ...clients
-        .filter(option => option.active !== false && !(usesCrediario && isFinalConsumer(option.name)))
+      ...(!clientId && sameDocument.length > 0 ? sameDocument : allowedClients)
         .map(option => ({ value: option.id, label: option.name }))
     ],
-    [clients, usesCrediario]
+    [allowedClients, sameDocument, clientId, usesCrediario]
   );
+
+  const documentProblem = validateDocument(document, true);
+  const isFullDocument = document.length === 11 || document.length === 14;
+  const documentHint = clientId || document.length < 3
+    ? ""
+    : sameDocument.length === 1
+      ? `Cliente encontrado: ${sameDocument[0].name}. Complete o número ou escolha abaixo.`
+      : sameDocument.length > 1
+        ? `${sameDocument.length} clientes com esse número: escolha abaixo.`
+        : documentProblem
+          ? isFullDocument ? documentProblem : ""
+          : "Sem cadastro: a venda fica só com este número.";
 
   // Sem preço digitado, vale o do cadastro mais recente
   const items = cart.map(item => {
@@ -123,6 +148,40 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
     );
   }
 
+  /** Escolheu o cliente: o CPF/CNPJ dele aparece. Um número avulso só fica se o cliente não tem documento. */
+  function chooseClient(id: string) {
+    const next = documentDigits(clients.find(option => option.id === id)?.document);
+    const loose = document && !clients.some(option => documentDigits(option.document) === document);
+
+    setClientId(id);
+
+    if (next || !loose) {
+      setDocument(next);
+    }
+  }
+
+  function changeDocument(text: string) {
+    const digits = documentDigits(text);
+    const found = digits.length === 11 || digits.length === 14
+      ? allowedClients.filter(option => documentDigits(option.document) === digits)
+      : [];
+
+    touch();
+    setDocument(digits);
+
+    // A consulta já define o cliente da venda
+    if (visits.length > 0) {
+      return;
+    }
+
+    if (found.length === 1) {
+      setClientId(found[0].id);
+    } else if (documentDigits(client?.document) || found.length > 1) {
+      // O número deixou de ser o do cliente escolhido
+      setClientId("");
+    }
+  }
+
   function addVisit(visit: OpenConsultation) {
     touch();
 
@@ -131,7 +190,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
       return;
     }
 
-    setClientId(visit.client_id);
+    chooseClient(visit.client_id);
     setVisits(current => current.some(item => item.charge_id === visit.charge_id) ? current : [...current, visit]);
   }
 
@@ -152,6 +211,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
     setCart([]);
     setVisits([]);
     setClientId("");
+    setDocument("");
     setDiscount(0);
     setPayments([]);
     setDraft(emptyDraft(onlyBank));
@@ -178,6 +238,10 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
 
     if (problem) {
       return problem;
+    }
+
+    if (documentProblem) {
+      return documentProblem;
     }
 
     if (usesCrediario && !hasClient) {
@@ -240,6 +304,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
       expectedTotal: total / 100,
       discount,
       clientId: clientId || null,
+      clientDocument: document,
       payments: remaining === 0 ? payments : [...payments, draftToPayment(draft, cents, machines)]
     };
 
@@ -387,6 +452,27 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
         )}
 
         <div className="pos-field">
+          <label htmlFor="pos-document">CPF/CNPJ (opcional)</label>
+          <input
+            id="pos-document"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            value={formatDocument(document)}
+            onChange={event => changeDocument(event.target.value)}
+            onKeyDown={event => {
+              // Enter (ou leitor de código) não finaliza a venda
+              if (event.key === "Enter") {
+                event.preventDefault();
+              }
+            }}
+            readOnly={visits.length > 0 && Boolean(documentDigits(client?.document))}
+            placeholder="Digite para achar o cliente"
+          />
+          {documentHint && <small role="status">{documentHint}</small>}
+        </div>
+
+        <div className="pos-field">
           <span className={usesCrediario && !hasClient ? "is-required" : ""}>
             {usesCrediario ? "Cliente (obrigatório no crediário)" : "Cliente"}
           </span>
@@ -402,7 +488,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
                 return;
               }
 
-              setClientId(value);
+              chooseClient(value);
             }}
             placeholder={usesCrediario ? "Escolha o cliente" : "Consumidor final"}
             searchPlaceholder="Digite o nome do cliente..."

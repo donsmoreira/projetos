@@ -8,6 +8,13 @@
   background: var(--surface-muted);
 }
 
+/* Aberta por cima do Caixa: a janela já tem o espaço em volta */
+.arc-modal-body > .receivables-page {
+  padding: 0;
+
+  background: none;
+}
+
 /* CABEÇALHO */
 
 .receivables-header {

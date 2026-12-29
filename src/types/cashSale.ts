@@ -49,6 +49,8 @@ export interface CashSale {
   cash_account_id: string;
   client_id: string | null;
   client_name: string | null;
+  /** CPF/CNPJ informado na venda, só os números */
+  client_document: string | null;
   status: CashSaleStatus;
   subtotal: number;
   discount: number;
@@ -93,5 +95,7 @@ export interface CashSaleData {
   expectedTotal: number;
   discount: number;
   clientId: string | null;
+  /** CPF/CNPJ informado na venda, só os números ("" = não informou) */
+  clientDocument: string;
   payments: SalePaymentData[];
 }
