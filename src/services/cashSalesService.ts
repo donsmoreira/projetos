@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type {
   CashSale,
@@ -64,32 +65,32 @@ export async function listCashSales(filters: {
   startDate?: string;
   endDate?: string;
 }): Promise<CashSale[]> {
-  let query = supabase
-    .from("cash_sales")
-    .select(SALE_COLUMNS)
-    .eq("cash_account_id", filters.cashAccountId)
-    .order("number", { ascending: false });
+  const rows = await fetchAll<Record<string, unknown>>((from, to) => {
+    let query = supabase
+      .from("cash_sales")
+      .select(SALE_COLUMNS)
+      .eq("cash_account_id", filters.cashAccountId);
 
-  if (filters.sessionId) {
-    query = query.eq("cash_session_id", filters.sessionId);
-  }
+    if (filters.sessionId) {
+      query = query.eq("cash_session_id", filters.sessionId);
+    }
 
-  // Dia no horário de Brasília
-  if (filters.startDate) {
-    query = query.gte("created_at", `${filters.startDate}T00:00:00-03:00`);
-  }
+    // Dia no horário de Brasília
+    if (filters.startDate) {
+      query = query.gte("created_at", `${filters.startDate}T00:00:00-03:00`);
+    }
 
-  if (filters.endDate) {
-    query = query.lte("created_at", `${filters.endDate}T23:59:59.999-03:00`);
-  }
+    if (filters.endDate) {
+      query = query.lte("created_at", `${filters.endDate}T23:59:59.999-03:00`);
+    }
 
-  const { data, error } = await query;
+    return query
+      .order("number", { ascending: false })
+      .order("id")
+      .range(from, to);
+  });
 
-  if (error) {
-    fail(error);
-  }
-
-  return (data ?? []).map(normalizeSale);
+  return rows.map(normalizeSale);
 }
 
 /**

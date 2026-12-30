@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { BankTransaction } from "../types/bankAccount";
 import type { ReceiptMethod } from "../types/cashReceipt";
@@ -72,18 +73,16 @@ export async function listSessionTransactions(
   cashAccountId: string,
   sessionId: string
 ): Promise<BankTransaction[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<BankTransaction>((from, to) => supabase
     .from("bank_transactions")
     .select("*")
     .eq("bank_account_id", cashAccountId)
     .eq("cash_session_id", sessionId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    fail(error);
-  }
-
-  return (data ?? []).map(row => ({ ...row, value: Number(row.value || 0) })) as BankTransaction[];
+  return rows.map(row => ({ ...row, value: Number(row.value || 0) }));
 }
 
 /** Turnos abertos agora (um por caixa), por id do caixa. */
@@ -166,30 +165,6 @@ export async function reopenCashSession(sessionId: string): Promise<void> {
 
   if (error) {
     fail(error);
-  }
-}
-
-const PAGE_SIZE = 1000;
-
-/** O banco devolve no máximo 1000 linhas por vez: busca página por página até o fim. */
-async function fetchAll<T>(
-  getPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-): Promise<T[]> {
-  const rows: T[] = [];
-
-  for (;;) {
-    const { data, error } = await getPage(rows.length, rows.length + PAGE_SIZE - 1);
-
-    if (error) {
-      fail(error);
-    }
-
-    const page = (data ?? []) as T[];
-    rows.push(...page);
-
-    if (page.length < PAGE_SIZE) {
-      return rows;
-    }
   }
 }
 
@@ -321,35 +296,35 @@ export async function listCashBreaks(filters: {
   endDate: string;
   cashAccountId: string;
 }): Promise<CashBreak[]> {
-  let query = supabase
-    .from("bank_transactions")
-    .select("id, transaction_date, created_at, bank_account_id, value, reference_type, reference_id, user_id, bank_accounts (name)")
-    .eq("transaction_type", "cash_adjustment")
-    .gte("transaction_date", filters.startDate)
-    .lte("transaction_date", filters.endDate)
-    .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false });
+  const rows = await fetchAll<BreakRow>((from, to) => {
+    let query = supabase
+      .from("bank_transactions")
+      .select("id, transaction_date, created_at, bank_account_id, value, reference_type, reference_id, user_id, bank_accounts (name)")
+      .eq("transaction_type", "cash_adjustment")
+      .gte("transaction_date", filters.startDate)
+      .lte("transaction_date", filters.endDate);
 
-  if (filters.cashAccountId) {
-    query = query.eq("bank_account_id", filters.cashAccountId);
-  }
+    if (filters.cashAccountId) {
+      query = query.eq("bank_account_id", filters.cashAccountId);
+    }
 
-  const { data, error } = await query;
+    return query
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  });
 
-  if (error) {
-    fail(error);
-  }
-
-  const rows = (data ?? []) as unknown as BreakRow[];
   const sessionIds = [...new Set(rows.map(row => row.reference_id).filter(Boolean))] as string[];
 
   const sessions = new Map<string, CashSession>();
 
-  if (sessionIds.length > 0) {
+  // Em pedaços, para o endereço da consulta não ficar grande demais
+  for (let start = 0; start < sessionIds.length; start += 150) {
     const { data: sessionRows, error: sessionError } = await supabase
       .from("cash_sessions")
       .select("*")
-      .in("id", sessionIds);
+      .in("id", sessionIds.slice(start, start + 150));
 
     if (sessionError) {
       fail(sessionError);

@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 import { getAuthenticatedUser } from "./auth";
 import { addressToDb } from "../utils/address";
 
@@ -9,18 +10,14 @@ import type {
 } from "../types/supplier";
 
 export async function listSuppliers(): Promise<Supplier[]> {
-  const { data, error } = await supabase
+  return fetchAll<Supplier>((from, to) => supabase
     .from("suppliers")
     .select("*")
     .order("name", {
       ascending: true
-    });
-
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  return (data ?? []) as Supplier[];
+    })
+    .order("id")
+    .range(from, to));
 }
 
 export async function createSupplier(

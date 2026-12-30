@@ -16,10 +16,11 @@ const ALLOWED_ORIGINS = [
   "http://localhost:4173"
 ];
 
+// Iguais às do site (src/types/permissions.ts) e às do banco
 const MODULES = [
   "painel", "relatorios", "clientes", "fornecedores", "contas_pagar", "contas_receber",
   "caixa", "contas_bancarias", "cartoes", "contas_gerenciais", "agenda",
-  "servicos", "notas_servico"
+  "servicos", "notas_servico", "colaboradores", "psicologia"
 ];
 const VIEW_ONLY = ["painel", "relatorios"];
 const WITH_SETTLE = ["contas_pagar", "contas_receber", "cartoes", "notas_servico"];
@@ -81,6 +82,18 @@ function checkCompanyIds(value: unknown): string[] {
   }
 
   return ids;
+}
+
+/** Permissões por tela. Tela que esta função não conhece é recusada, para não se perder sem aviso. */
+function checkModules(value: unknown): Modules {
+  const modules = (value ?? {}) as Modules;
+  const unknown = Object.keys(modules).filter(key => !MODULES.includes(key));
+
+  if (unknown.length > 0) {
+    throw new Refusal(`A função "admin-users" está desatualizada (não conhece: ${unknown.join(", ")}). Publique a versão nova no Supabase.`);
+  }
+
+  return modules;
 }
 
 /** Linhas de permissão por tela de um usuário numa empresa */
@@ -227,7 +240,7 @@ Deno.serve(async request => {
       const fullName = String(body.fullName ?? "").trim();
       const companyIds = checkCompanyIds(body.companyIds);
       const isAdmin = Boolean(body.isAdmin);
-      const modules = (body.modules ?? {}) as Modules;
+      const modules = checkModules(body.modules);
 
       if (!EMAIL_RULE.test(email)) {
         throw new Refusal("Informe um e-mail válido.");
@@ -356,7 +369,7 @@ Deno.serve(async request => {
     if (action === "set_companies") {
       const wanted = new Set(checkCompanyIds(body.companyIds));
       const isAdmin = Boolean(body.isAdmin);
-      const modules = (body.modules ?? {}) as Modules;
+      const modules = checkModules(body.modules);
 
       if ([...wanted].some(id => !adminCompanies.has(id))) {
         throw new Refusal("Você só pode marcar empresas deste ID de que é administrador.", 403);

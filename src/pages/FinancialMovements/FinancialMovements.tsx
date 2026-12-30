@@ -5,7 +5,8 @@ import {
   deleteTransfer,
   listAccountsWithBalance,
   listMovementOrigins,
-  listMovements
+  listMovements,
+  MAX_MOVEMENTS
 } from "../../services/bankAccountsService";
 import type { MovementFilters, MovementOrigin } from "../../services/bankAccountsService";
 import { listOpenSessions } from "../../services/cashSessionService";
@@ -513,7 +514,7 @@ function FinancialMovements() {
               </div>
             )}
 
-            {movements.length >= 5000 && (
+            {movements.length >= MAX_MOVEMENTS && (
               <small className="bank-account-hint">
                 Mostrando as 5.000 movimentações mais recentes do período. Diminua o período para ver todas.
               </small>

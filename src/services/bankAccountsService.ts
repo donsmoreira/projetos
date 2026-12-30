@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 import { getAuthenticatedUser } from "./auth";
 
 import type {
@@ -65,18 +66,16 @@ export async function listAccountsWithBalance(
 ): Promise<AccountWithBalance[]> {
   const [accounts, transactions] = await Promise.all([
     listBankAccounts(kind),
-    supabase
+    fetchAll<{ bank_account_id: string; value: number | string | null }>((from, to) => supabase
       .from("bank_transactions")
       .select("bank_account_id, value")
+      .order("id")
+      .range(from, to))
   ]);
-
-  if (transactions.error) {
-    throw new Error(transactions.error.message);
-  }
 
   const totals = new Map<string, { sum: number; count: number }>();
 
-  for (const row of transactions.data ?? []) {
+  for (const row of transactions) {
     const current = totals.get(row.bank_account_id) ?? { sum: 0, count: 0 };
     current.sum += Number(row.value || 0);
     current.count += 1;
@@ -175,7 +174,7 @@ export async function deleteBankAccount(
 export async function listBankTransactions(
   accountId: string
 ): Promise<BankTransaction[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<BankTransaction>((from, to) => supabase
     .from("bank_transactions")
     .select("*")
     .eq("bank_account_id", accountId)
@@ -184,16 +183,14 @@ export async function listBankTransactions(
     })
     .order("created_at", {
       ascending: true
-    });
+    })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  return (data ?? []).map(transaction => ({
+  return rows.map(transaction => ({
     ...transaction,
     value: Number(transaction.value || 0)
-  })) as BankTransaction[];
+  }));
 }
 
 /**
@@ -300,39 +297,41 @@ export interface MovementFilters {
   type: string;
 }
 
+/** Máximo de linhas do Movimento Financeiro (a tela avisa quando chega nele). */
+export const MAX_MOVEMENTS = 5000;
+
 /**
  * Movimento financeiro: entradas e saídas de bancos e caixas no período.
  */
 export async function listMovements(
   filters: MovementFilters
 ): Promise<BankTransaction[]> {
-  let query = supabase
-    .from("bank_transactions")
-    .select("*")
-    .gte("transaction_date", filters.startDate)
-    .lte("transaction_date", filters.endDate)
-    .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(5000);
+  const rows = await fetchAll<BankTransaction>((from, to) => {
+    let query = supabase
+      .from("bank_transactions")
+      .select("*")
+      .gte("transaction_date", filters.startDate)
+      .lte("transaction_date", filters.endDate);
 
-  if (filters.accountIds.length > 0) {
-    query = query.in("bank_account_id", filters.accountIds);
-  }
+    if (filters.accountIds.length > 0) {
+      query = query.in("bank_account_id", filters.accountIds);
+    }
 
-  if (filters.type) {
-    query = query.eq("transaction_type", filters.type);
-  }
+    if (filters.type) {
+      query = query.eq("transaction_type", filters.type);
+    }
 
-  const { data, error } = await query;
+    return query
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  }, { limit: MAX_MOVEMENTS });
 
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  return (data ?? []).map(row => ({
+  return rows.map(row => ({
     ...row,
     value: Number(row.value || 0)
-  })) as BankTransaction[];
+  }));
 }
 
 export interface MovementOrigin {

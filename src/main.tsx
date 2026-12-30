@@ -9,6 +9,7 @@ import {
 import App from "./App";
 import { AuthProvider } from "./contexts/AuthContext";
 import DialogHost from "./components/Dialog/DialogHost";
+import ErrorBoundary from "./components/ErrorBoundary/ErrorBoundary";
 
 import "./styles/global.css";
 
@@ -26,9 +27,11 @@ createRoot(
   document.getElementById("root")!
 ).render(
   <StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ErrorBoundary>
 
     <DialogHost />
   </StrictMode>

@@ -6,6 +6,10 @@ O esquema de versões e o que entra em cada uma estão em [docs/ESCOPO.md](docs/
 ## [Não lançado]
 
 ### Corrigido
+- **Revisão do código (29/12/2026)**:
+  - **Listas e saldos com mais de 1.000 linhas**: o Supabase corta cada consulta em 1.000 linhas sem avisar. Saldos de bancos e caixas, contas a pagar e a receber, movimento financeiro (até 5.000, com aviso), conciliação, relatórios, cartões, vendas, agenda, notas e cadastros agora buscam tudo, em partes (`src/services/fetchAll.ts`).
+  - **Cadastrar usuário** não perde mais as permissões de Colaboradores e Psicologia; a função `admin-users` recusa uma tela que ela não conhece, em vez de ignorar (republicar).
+  - **Tela com erro** mostra um aviso com o botão "Recarregar página", em vez de ficar em branco.
 - **Revisão geral do código (12/12/2026)**:
   - **Baixa com valor maior que o total da conta** agora é recusada (pagar, receber, em lote, entrada de renegociação, conciliação e NFS-e), no banco e na tela. Antes, um zero a mais era aceito sem aviso.
   - **Data de "hoje" errada à noite**: os formulários de conta a pagar/receber e de baixa calculavam o dia em UTC; depois das 21h (Brasília) vinha a data de amanhã. O horário da última sincronização do Open Finance tinha o mesmo problema.

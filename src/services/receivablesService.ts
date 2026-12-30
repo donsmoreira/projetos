@@ -1,6 +1,7 @@
 import { supabase } from "./supabase";
 import type { BatchSettleData, RenegotiationData } from "../types/entryBatch";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 import { getAuthenticatedUser } from "./auth";
 import { addMonthsToDate } from "../utils/date";
 
@@ -48,7 +49,7 @@ function normalizeReceivable(
 export async function listReceivables(): Promise<
   Receivable[]
 > {
-  const { data, error } = await supabase
+  const rows = await fetchAll<Record<string, unknown>>((from, to) => supabase
     .from("receivables")
     .select(`
       *,
@@ -79,15 +80,11 @@ export async function listReceivables(): Promise<
     })
     .order("created_at", {
       ascending: false
-    });
+    })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  return (data ?? []).map(
-    normalizeReceivable
-  );
+  return rows.map(normalizeReceivable);
 }
 
 export async function createReceivables(

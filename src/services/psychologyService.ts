@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { Appointment } from "../types/appointment";
 import type {
@@ -18,7 +19,6 @@ import type {
 } from "../types/psychology";
 
 const PATIENT_SELECT = "*, clients (id, name, phone, active)";
-const PAGE = 1000;
 
 function check(error: { message: string } | null) {
   if (!error) return;
@@ -28,23 +28,6 @@ function check(error: { message: string } | null) {
   }
 
   throw new Error(translateCompanyError(error.message));
-}
-
-/** O banco devolve no máximo 1000 linhas por vez: busca página por página. */
-async function fetchAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-): Promise<T[]> {
-  const rows: T[] = [];
-
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    check(error);
-
-    const list = (data ?? []) as T[];
-    rows.push(...list);
-
-    if (list.length < PAGE) return rows;
-  }
 }
 
 /** Forma de pagamento no formato das funções do banco */

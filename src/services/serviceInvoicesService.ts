@@ -2,6 +2,7 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { InvoiceSale, ServiceInvoice, ServiceInvoiceFormData, ServiceInvoiceStatus } from "../types/serviceInvoice";
 import { TAX_NUMBER_COLUMNS, taxFieldsToDb } from "../utils/serviceTax";
@@ -80,19 +81,17 @@ const SELECT = `*, clients (id, name),
   cash_sales!sale_id (number, cash_sale_payments (id, position, method, amount, card_brand, installments, parcels))`;
 
 export async function listServiceInvoices(from: string, to: string): Promise<ServiceInvoice[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<Record<string, unknown>>((start, end) => supabase
     .from("service_invoices")
     .select(SELECT)
     .gte("issue_date", from)
     .lte("issue_date", to)
     .order("issue_date", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id")
+    .range(start, end));
 
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  return (data ?? []).map(normalize);
+  return rows.map(normalize);
 }
 
 /** Notas já montadas de uma venda do Caixa (sem as canceladas). */

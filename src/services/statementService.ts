@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { ParsedStatementLine } from "../utils/statementParsers";
 import type { ImportResult, StatementLine } from "../types/statement";
@@ -14,35 +15,31 @@ export async function listStatementLines(
   from: string,
   to: string
 ): Promise<StatementLine[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<StatementLine>((start, end) => supabase
     .from("bank_statement_lines")
     .select("*")
     .eq("bank_account_id", accountId)
     .gte("posted_date", from)
     .lte("posted_date", to)
     .order("posted_date", { ascending: true })
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .order("id")
+    .range(start, end));
 
-  if (error) {
-    fail(error.message);
-  }
-
-  return (data ?? []).map(row => ({ ...row, amount: Number(row.amount || 0) })) as StatementLine[];
+  return rows.map(row => ({ ...row, amount: Number(row.amount || 0) }));
 }
 
 /** Movimentações do sistema já ligadas a alguma linha do extrato (de qualquer data). */
 export async function listReconciledTransactionIds(accountId: string): Promise<Set<string>> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<{ bank_transaction_id: string }>((from, to) => supabase
     .from("bank_statement_lines")
     .select("bank_transaction_id")
     .eq("bank_account_id", accountId)
-    .not("bank_transaction_id", "is", null);
+    .not("bank_transaction_id", "is", null)
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    fail(error.message);
-  }
-
-  return new Set((data ?? []).map(row => String(row.bank_transaction_id)));
+  return new Set(rows.map(row => String(row.bank_transaction_id)));
 }
 
 /** Grava as linhas lidas do arquivo; as repetidas são puladas pelo banco. */

@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import { BUSY_STATUSES, DEFAULT_APPOINTMENT_COLOR } from "../types/appointment";
 import type {
@@ -53,20 +54,18 @@ function toRow(form: AppointmentFormData) {
 
 /** Agendamentos entre duas datas (inclusive), de todos os responsáveis. */
 export async function listAppointments(startDate: string, endDate: string): Promise<Appointment[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<Record<string, unknown>>((from, to) => supabase
     .from("appointments")
     .select(SELECT)
     .gte("appointment_date", startDate)
     .lte("appointment_date", endDate)
     .order("appointment_date", { ascending: true })
     .order("all_day", { ascending: false })
-    .order("start_time", { ascending: true });
+    .order("start_time", { ascending: true })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    fail(error);
-  }
-
-  return (data ?? []).map(normalize);
+  return rows.map(normalize);
 }
 
 /**

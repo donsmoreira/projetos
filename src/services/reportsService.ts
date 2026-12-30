@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 import { formatAccountBank } from "../utils/bank";
 import { summarizeTransactions } from "../utils/reportCharts";
 
@@ -181,7 +181,7 @@ async function listInvoiceItems(
   }
 
   const results = await Promise.all(batches.map(ids =>
-    supabase
+    fetchAll<CardItemRow>((from, to) => supabase
       .from("card_transactions")
       .select(`
         id,
@@ -201,14 +201,12 @@ async function listInvoiceItems(
       `)
       .in("settlement_id", ids)
       .order("transaction_date", { ascending: false })
+      .order("id")
+      .range(from, to))
   ));
 
-  for (const { data, error } of results) {
-    if (error) {
-      throw new Error(translateCompanyError(error.message));
-    }
-
-    for (const item of (data ?? []) as unknown as CardItemRow[]) {
+  for (const items of results) {
+    for (const item of items) {
       const list = bySettlement.get(item.settlement_id) ?? [];
       list.push(item);
       bySettlement.set(item.settlement_id, list);
@@ -319,19 +317,17 @@ async function listSaleItems(saleIds: string[]): Promise<Map<string, SaleItemRow
   }
 
   const results = await Promise.all(batches.map(ids =>
-    supabase
+    fetchAll<SaleItemRow>((from, to) => supabase
       .from("cash_sale_items")
       .select("id, sale_id, description, total, management_account_id, category, management_accounts ( id, name )")
       .in("sale_id", ids)
       .order("position", { ascending: true })
+      .order("id")
+      .range(from, to))
   ));
 
-  for (const { data, error } of results) {
-    if (error) {
-      throw new Error(translateCompanyError(error.message));
-    }
-
-    for (const item of (data ?? []) as unknown as SaleItemRow[]) {
+  for (const items of results) {
+    for (const item of items) {
       const list = bySale.get(item.sale_id) ?? [];
       list.push(item);
       bySale.set(item.sale_id, list);
@@ -405,70 +401,68 @@ export async function getFinancialReport(
 ): Promise<FinancialReportData> {
   // As relações com payables/receivables são indicadas pelo nome da chave,
   // porque as duas tabelas também apontam de volta para bank_transactions.
-  let query = supabase
-    .from("bank_transactions")
-    .select(`
-      id,
-      bank_account_id,
-      transaction_date,
-      description,
-      value,
-      transaction_type,
-      reference_type,
-      reference_id,
-      cost_center_id,
-      profit_center_id,
-      business_unit_id,
-      bank_accounts (
+  const rows = await fetchAll<BankTransactionRow>((from, to) => {
+    let query = supabase
+      .from("bank_transactions")
+      .select(`
         id,
-        name,
-        bank,
-        account_type
-      ),
-      payables!bank_transactions_payable_id_fkey (
-        id,
+        bank_account_id,
+        transaction_date,
         description,
-        installment_group_id,
-        management_account_id,
+        value,
+        transaction_type,
+        reference_type,
+        reference_id,
         cost_center_id,
-        business_unit_id,
-        category,
-        management_accounts ( id, name ),
-        suppliers ( id, name, city, state )
-      ),
-      receivables!bank_transactions_receivable_id_fkey (
-        id,
-        description,
-        installment_group_id,
-        sale_id,
-        management_account_id,
         profit_center_id,
         business_unit_id,
-        category,
-        management_accounts ( id, name ),
-        clients ( id, name, city, state )
-      )
-    `)
-    .gte("transaction_date", filters.startDate)
-    .lte("transaction_date", filters.endDate)
-    .order("transaction_date", { ascending: false })
-    .order("created_at", { ascending: false });
+        bank_accounts (
+          id,
+          name,
+          bank,
+          account_type
+        ),
+        payables!bank_transactions_payable_id_fkey (
+          id,
+          description,
+          installment_group_id,
+          management_account_id,
+          cost_center_id,
+          business_unit_id,
+          category,
+          management_accounts ( id, name ),
+          suppliers ( id, name, city, state )
+        ),
+        receivables!bank_transactions_receivable_id_fkey (
+          id,
+          description,
+          installment_group_id,
+          sale_id,
+          management_account_id,
+          profit_center_id,
+          business_unit_id,
+          category,
+          management_accounts ( id, name ),
+          clients ( id, name, city, state )
+        )
+      `)
+      .gte("transaction_date", filters.startDate)
+      .lte("transaction_date", filters.endDate);
 
-  if (filters.transactionType === "entrada") {
-    query = query.gte("value", 0);
-  }
+    if (filters.transactionType === "entrada") {
+      query = query.gte("value", 0);
+    }
 
-  if (filters.transactionType === "saida") {
-    query = query.lt("value", 0);
-  }
+    if (filters.transactionType === "saida") {
+      query = query.lt("value", 0);
+    }
 
-  const { data, error } = await query;
-
-  if (error) {
-    throw new Error(translateCompanyError(error.message));
-  }
-
-  const rows = (data ?? []) as unknown as BankTransactionRow[];
+    return query
+      .order("transaction_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to);
+  });
 
   const [invoiceItems, saleItems] = await Promise.all([
     listInvoiceItems(

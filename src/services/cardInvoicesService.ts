@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { CardPurchaseRow, CardSettlementRow } from "../utils/cardInvoices";
 
@@ -7,19 +8,25 @@ function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
 }
 
+type Named = { name: string } | { name: string }[] | null;
+
+/** Como a compra vem do banco (com a conta gerencial e o fornecedor ligados) */
+type PurchaseRow = Omit<CardPurchaseRow, "management_account_name" | "supplier_name"> & {
+  management_accounts: Named;
+  suppliers: Named;
+};
+
 /** Todas as parcelas de compras de um cartão. */
 export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<PurchaseRow>((from, to) => supabase
     .from("card_transactions")
     .select("id, transaction_date, description, value, settled, installment_group_id, installment_index, installment_count, invoice_month, purchase_total, settlement_id, management_account_id, cost_center_id, business_unit_id, supplier_id, document_number, carried_kind, management_accounts (name), suppliers (name)")
     .eq("card_id", cardId)
-    .order("transaction_date", { ascending: false });
+    .order("transaction_date", { ascending: false })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    fail(error);
-  }
-
-  return (data ?? []).map(row => {
+  return rows.map(row => {
     const account = Array.isArray(row.management_accounts) ? row.management_accounts[0] : row.management_accounts;
     const supplier = Array.isArray(row.suppliers) ? row.suppliers[0] : row.suppliers;
 
@@ -36,11 +43,11 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
       purchase_total: row.purchase_total === null ? null : Number(row.purchase_total),
       settlement_id: row.settlement_id,
       management_account_id: row.management_account_id,
-      management_account_name: (account as { name?: string } | null)?.name ?? null,
+      management_account_name: account?.name ?? null,
       cost_center_id: row.cost_center_id,
       business_unit_id: row.business_unit_id,
       supplier_id: row.supplier_id,
-      supplier_name: (supplier as { name?: string } | null)?.name ?? null,
+      supplier_name: supplier?.name ?? null,
       document_number: row.document_number,
       carried_kind: row.carried_kind
     };
@@ -49,17 +56,15 @@ export async function listCardPurchases(cardId: string): Promise<CardPurchaseRow
 
 /** Pagamentos de fatura de um cartão. */
 export async function listCardSettlements(cardId: string): Promise<CardSettlementRow[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<CardSettlementRow>((from, to) => supabase
     .from("card_settlements")
     .select("id, settlement_date, value, invoice_month, bank_account_id, notes, carried_value, carried_to_month")
     .eq("card_id", cardId)
-    .order("settlement_date", { ascending: false });
+    .order("settlement_date", { ascending: false })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    fail(error);
-  }
-
-  return (data ?? []).map(row => ({
+  return rows.map(row => ({
     ...row,
     value: Number(row.value || 0),
     carried_value: Number(row.carried_value || 0)

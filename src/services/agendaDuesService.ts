@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 /** Conta a pagar ou a receber mostrada na agenda pelo vencimento. */
 export interface AgendaDue {
@@ -84,34 +84,30 @@ export async function listAgendaDues(
 ): Promise<AgendaDue[]> {
   const [payables, receivables] = await Promise.all([
     include.payables
-      ? supabase
+      ? fetchAll<DueRow>((from, to) => supabase
         .from("payables")
         .select("id, description, original_value, interest, penalty, due_date, status, installment_index, installment_count, paid_value, payment_date, suppliers (name)")
         .neq("status", "renegociada")
         .gte("due_date", startDate)
         .lte("due_date", endDate)
-      : Promise.resolve({ data: [], error: null }),
+        .order("id")
+        .range(from, to))
+      : Promise.resolve([]),
     include.receivables
-      ? supabase
+      ? fetchAll<DueRow>((from, to) => supabase
         .from("receivables")
         .select("id, description, original_value, interest, penalty, due_date, status, installment_index, installment_count, received_value, receipt_date, clients (name)")
         .neq("status", "renegociada")
         .gte("due_date", startDate)
         .lte("due_date", endDate)
-      : Promise.resolve({ data: [], error: null })
+        .order("id")
+        .range(from, to))
+      : Promise.resolve([])
   ]);
 
-  if (payables.error) {
-    throw new Error(translateCompanyError(payables.error.message));
-  }
-
-  if (receivables.error) {
-    throw new Error(translateCompanyError(receivables.error.message));
-  }
-
   return [
-    ...((payables.data ?? []) as unknown as DueRow[]).map(row => toDue(row, "pagar")),
-    ...((receivables.data ?? []) as unknown as DueRow[]).map(row => toDue(row, "receber"))
+    ...payables.map(row => toDue(row, "pagar")),
+    ...receivables.map(row => toDue(row, "receber"))
   ].sort((a, b) =>
     a.dueDate.localeCompare(b.dueDate) ||
     // No mesmo dia: a receber antes, depois a pagar; abertas antes das quitadas

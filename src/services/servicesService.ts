@@ -1,5 +1,6 @@
 import { supabase } from "./supabase";
 import { translateCompanyError } from "./companyService";
+import { fetchAll } from "./fetchAll";
 
 import type { Service, ServiceFormData } from "../types/service";
 import { TAX_NUMBER_COLUMNS, taxFieldsToDb } from "../utils/serviceTax";
@@ -48,16 +49,14 @@ function friendlyError(message: string) {
 }
 
 export async function listServices(): Promise<Service[]> {
-  const { data, error } = await supabase
+  const rows = await fetchAll<Record<string, unknown>>((from, to) => supabase
     .from("services")
     .select("*")
-    .order("code", { ascending: true });
+    .order("code", { ascending: true })
+    .order("id")
+    .range(from, to));
 
-  if (error) {
-    throw new Error(friendlyError(error.message));
-  }
-
-  return (data ?? []).map(normalizeService);
+  return rows.map(normalizeService);
 }
 
 export async function createService(form: ServiceFormData): Promise<Service> {

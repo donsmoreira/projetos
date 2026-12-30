@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 
 import Sidebar from "./components/Sidebar/Sidebar";
 import Topbar from "./components/Topbar/Topbar";
+import ErrorBoundary from "../../components/ErrorBoundary/ErrorBoundary";
 
 import "./MainLayout.css";
 
@@ -20,6 +21,8 @@ function readCollapsed() {
 }
 
 function MainLayout() {
+  const { pathname } = useLocation();
+
   // Computador: menu recolhido (só ícones). Fica salvo no navegador.
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
@@ -94,7 +97,9 @@ function MainLayout() {
         />
 
         <main className="page-content">
-          <Outlet />
+          <ErrorBoundary resetKey={pathname}>
+            <Outlet />
+          </ErrorBoundary>
         </main>
       </div>
     </div>
