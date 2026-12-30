@@ -1,4 +1,4 @@
-import { translateCompanyError } from "./companyService";
+import { translateCompanyError } from "../utils/companyError";
 
 const PAGE_SIZE = 1000;
 
@@ -12,10 +12,7 @@ type Page = PromiseLike<{ data: unknown; error: { message: string } | null }>;
  */
 export async function fetchAll<T>(
   getPage: (from: number, to: number) => Page,
-  { limit = Infinity, translate = translateCompanyError }: {
-    limit?: number;
-    translate?: (message: string) => string;
-  } = {}
+  { limit = Infinity }: { limit?: number } = {}
 ): Promise<T[]> {
   const rows: T[] = [];
 
@@ -23,7 +20,7 @@ export async function fetchAll<T>(
     const { data, error } = await getPage(rows.length, Math.min(rows.length + PAGE_SIZE, limit) - 1);
 
     if (error) {
-      throw new Error(translate(error.message));
+      throw new Error(translateCompanyError(error.message));
     }
 
     const page = (data ?? []) as T[];

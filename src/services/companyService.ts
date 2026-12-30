@@ -1,7 +1,9 @@
 import { supabase } from "./supabase";
 import { getAuthenticatedUser } from "./auth";
+import { fetchAll } from "./fetchAll";
 import { addressToDb } from "../utils/address";
 import { documentDigits, documentKind } from "../utils/document";
+import { translateCompanyError } from "../utils/companyError";
 
 import type {
   Company,
@@ -83,14 +85,7 @@ function modulesToJson(modules: ModulePermissions) {
   );
 }
 
-/** Mensagens do banco em português para o que a pessoa não pode fazer. */
-export function translateCompanyError(message: string): string {
-  if (/row-level security|permission denied/i.test(message)) {
-    return "Você não tem permissão para fazer isso nesta empresa.";
-  }
-
-  return message;
-}
+export { translateCompanyError };
 
 function fail(error: { message: string }): never {
   throw new Error(translateCompanyError(error.message));
@@ -100,26 +95,23 @@ function fail(error: { message: string }): never {
 export async function listMyCompanies(): Promise<CompanyMembership[]> {
   const user = await getAuthenticatedUser();
 
-  const [members, modules] = await Promise.all([
+  const [members, moduleRows] = await Promise.all([
     supabase
       .from("company_members")
       .select("company_id, is_admin, companies (*)")
       .eq("user_id", user.id),
-    supabase
+    fetchAll<ModulePermissionRow>((from, to) => supabase
       .from("company_member_permissions")
       .select(PERMISSION_COLUMNS)
       .eq("user_id", user.id)
+      .order("company_id")
+      .order("module")
+      .range(from, to))
   ]);
 
   if (members.error) {
     fail(members.error);
   }
-
-  if (modules.error) {
-    fail(modules.error);
-  }
-
-  const moduleRows = (modules.data ?? []) as ModulePermissionRow[];
 
   return ((members.data ?? []) as unknown as MembershipRow[])
     .map(row => ({
@@ -232,23 +224,20 @@ export async function updateCompany(
 
 /** Usuários da empresa aberta, com as permissões por tela (o administrador vê de todos). */
 export async function listCompanyMembers(companyId: string): Promise<CompanyMember[]> {
-  const [members, modules] = await Promise.all([
+  const [members, moduleRows] = await Promise.all([
     supabase.rpc("list_company_members"),
-    supabase
+    fetchAll<ModulePermissionRow>((from, to) => supabase
       .from("company_member_permissions")
       .select(PERMISSION_COLUMNS)
       .eq("company_id", companyId)
+      .order("user_id")
+      .order("module")
+      .range(from, to))
   ]);
 
   if (members.error) {
     fail(members.error);
   }
-
-  if (modules.error) {
-    fail(modules.error);
-  }
-
-  const moduleRows = (modules.data ?? []) as ModulePermissionRow[];
 
   return ((members.data ?? []) as {
     user_id: string;

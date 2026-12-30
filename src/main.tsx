@@ -31,8 +31,8 @@ createRoot(
       <AuthProvider>
         <App />
       </AuthProvider>
-    </ErrorBoundary>
 
-    <DialogHost />
+      <DialogHost />
+    </ErrorBoundary>
   </StrictMode>
 );
