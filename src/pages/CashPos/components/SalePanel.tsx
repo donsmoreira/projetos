@@ -169,7 +169,10 @@ function SalePanel({ cash, options, hasProducts, allowNegativeStock, clients, ba
       return;
     }
 
-    const quantity = Math.min((cart.find(item => item.option.id === option.id)?.quantity ?? 0) + 1, MAX_QUANTITY);
+    const current = cart.find(item => item.option.id === option.id)?.quantity;
+    // Resta menos de 1 (0,5 kg, por exemplo): entra com o que há
+    const isLastBit = current === undefined && !allowNegativeStock && option.stock !== null && option.stock > 0 && option.stock < 1;
+    const quantity = isLastBit ? option.stock ?? 0 : Math.min((current ?? 0) + 1, MAX_QUANTITY);
     const problem = stockProblem(option, quantity);
 
     if (problem) {

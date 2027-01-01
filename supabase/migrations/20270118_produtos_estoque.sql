@@ -1157,6 +1157,14 @@ begin
     return v_sale;
   end if;
 
+  -- Trava do estoque antes de gravar qualquer item: a venda espera a importação de nota
+  -- (ou outra movimentação) terminar, em vez de uma travar a outra
+  if jsonb_typeof(p_items) = 'array' and exists (
+    select 1 from jsonb_array_elements(p_items) x where x->>'product_id' is not null
+  ) then
+    perform public.stock_lock(company);
+  end if;
+
   -- Caixa aberto
   select * into cash from public.bank_accounts where id = p_cash_account_id and company_id = company;
 

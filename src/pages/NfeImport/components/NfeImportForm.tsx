@@ -145,6 +145,16 @@ function NfeImportForm({ products, suppliers, onCancel, onSaved }: NfeImportForm
     }
 
     for (const item of items) {
+      const sameBarcode = item.choice === NEW && item.source.barcode
+        ? products.find(product => product.barcode === item.source.barcode)
+        : undefined;
+
+      if (sameBarcode) {
+        return `O código de barras de "${item.source.description}" já é do produto "${sameBarcode.description}". ${
+          sameBarcode.active ? "Escolha esse produto na lista." : "Ele está inativo: reative em Cadastro de produtos e importe de novo."
+        }`;
+      }
+
       if (!item.choice) return `Escolha o que fazer com "${item.source.description}".`;
       if (item.choice !== SKIP && item.factor <= 0) return `Informe a conversão de "${item.source.description}".`;
       if (item.choice === NEW && !item.description.trim()) return "Há um produto novo sem descrição.";
@@ -172,6 +182,14 @@ function NfeImportForm({ products, suppliers, onCancel, onSaved }: NfeImportForm
 
     const firstCode = Number(nextProductCode(products));
     let created = 0;
+
+    // Dois itens novos com o mesmo código de barras na nota: só o primeiro fica com ele
+    const usedBarcodes = new Set<string>();
+    const freeBarcode = (barcode: string) => {
+      const free = !usedBarcodes.has(barcode);
+      usedBarcodes.add(barcode);
+      return free ? barcode : "";
+    };
 
     try {
       sending.current = true;
@@ -201,7 +219,7 @@ function NfeImportForm({ products, suppliers, onCancel, onSaved }: NfeImportForm
           product_id: choice === NEW || choice === SKIP ? null : choice,
           new_product: choice === NEW ? {
             code: String(firstCode + created++).padStart(3, "0"),
-            barcode: source.barcode,
+            barcode: freeBarcode(source.barcode),
             description: description.trim(),
             unit,
             ncm: source.ncm.length === 8 ? source.ncm : "",
@@ -330,7 +348,8 @@ function NfeImportForm({ products, suppliers, onCancel, onSaved }: NfeImportForm
                 label={`Produto de ${source.description}`}
                 value={choice}
                 options={productOptions}
-                onChange={next => updateItem(index, { choice: next })}
+                // A conversão é de cada produto: trocou, volta para 1
+                onChange={next => updateItem(index, next === choice ? {} : { choice: next, factor: 1 })}
                 placeholder="Escolha o produto"
                 searchPlaceholder="Digite o código ou o nome..."
               />
@@ -362,7 +381,7 @@ function NfeImportForm({ products, suppliers, onCancel, onSaved }: NfeImportForm
 
                   <div className="arc-field">
                     <label htmlFor={`nfe-factor-${index}`}>1 {source.unit} = quantos {unit}?</label>
-                    <QuantityInput id={`nfe-factor-${index}`} value={factor} onChange={value => updateItem(index, { factor: value })} />
+                    <QuantityInput key={choice} id={`nfe-factor-${index}`} value={factor} onChange={value => updateItem(index, { factor: value })} />
                   </div>
 
                   {choice === NEW && (

@@ -176,7 +176,8 @@ export function parseNfeXml(text: string): NfeXml {
       quantity
     };
 
-    const key = `${item.supplierCode}|${item.barcode}|${item.unit}|${item.description}`;
+    // Com código de barras, a descrição pode mudar de um lote para outro
+    const key = `${item.supplierCode}|${item.unit}|${item.barcode || item.description}`;
     const same = merged.get(key);
 
     if (same) {
