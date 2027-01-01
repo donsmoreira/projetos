@@ -22,6 +22,7 @@ import { listCashReceipts } from "../../services/cashReceiptsService";
 import { listCashSales, listOpenConsultations } from "../../services/cashSalesService";
 import { listOpenSessions } from "../../services/cashSessionService";
 import { listClients } from "../../services/clientsService";
+import { listProducts } from "../../services/productsService";
 import { listServices } from "../../services/servicesService";
 import type { AccountWithBalance } from "../../types/bankAccount";
 import type { CardMachine } from "../../types/cardMachine";
@@ -29,7 +30,6 @@ import type { CashReceipt } from "../../types/cashReceipt";
 import type { CashSale, CashSaleItem, OpenConsultation } from "../../types/cashSale";
 import type { CashSession } from "../../types/cashSession";
 import type { Client } from "../../types/client";
-import type { Service } from "../../types/service";
 import { formatCurrency } from "../../utils/currency";
 import { printSaleReceipt } from "../../utils/saleReceipt";
 
@@ -44,6 +44,8 @@ import ReceiptsTable from "./components/ReceiptsTable";
 import ReceiveCreditForm from "./components/ReceiveCreditForm";
 import SaleDocumentForm from "./components/SaleDocumentForm";
 import SalePanel from "./components/SalePanel";
+import { buildSaleOptions } from "./components/saleOption";
+import type { SaleOption } from "./components/saleOption";
 import SalesTable from "./components/SalesTable";
 
 import "../Cash/Cash.css";
@@ -53,7 +55,7 @@ type PosData = {
   cashAccounts: AccountWithBalance[];
   bankAccounts: AccountWithBalance[];
   openSessions: Map<string, CashSession>;
-  services: Service[];
+  options: SaleOption[];
   clients: Client[];
   machines: CardMachine[];
   /** null = não deu para carregar (as vendas de serviço continuam) */
@@ -81,17 +83,18 @@ const EMPTY: PosData = {
   cashAccounts: [],
   bankAccounts: [],
   openSessions: new Map(),
-  services: [],
+  options: [],
   clients: [],
   machines: [],
   consultations: []
 };
 
-async function fetchData(): Promise<PosData> {
-  const [accounts, openSessions, services, clients, machines, consultations] = await Promise.all([
+async function fetchData(withProducts: boolean): Promise<PosData> {
+  const [accounts, openSessions, services, products, clients, machines, consultations] = await Promise.all([
     listAccountsWithBalance(),
     listOpenSessions(),
     listServices(),
+    withProducts ? listProducts() : [],
     listClients(),
     listCardMachines(),
     listOpenConsultations().catch(() => null)
@@ -101,7 +104,7 @@ async function fetchData(): Promise<PosData> {
     cashAccounts: accounts.filter(account => account.account_type === "caixa"),
     bankAccounts: accounts.filter(account => account.account_type === "banco"),
     openSessions,
-    services,
+    options: buildSaleOptions(products, services),
     clients,
     machines,
     consultations
@@ -133,7 +136,7 @@ function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-/** Caixa (PDV): vender serviços, abrir, fechar, suprimento e sangria. */
+/** Caixa (PDV): vender produtos e serviços, abrir, fechar, suprimento e sangria. */
 function CashPos() {
   const permissions = usePermissions("caixa");
   const invoicePermissions = usePermissions("notas_servico");
@@ -141,6 +144,7 @@ function CashPos() {
   const clientPermissions = usePermissions("clientes");
   const { active, hasFeature } = useCompany();
   const company = active?.company;
+  const hasProducts = hasFeature("produtos");
 
   const [data, setData] = useState<PosData>(EMPTY);
   const [selectedId, setSelectedId] = useState("");
@@ -152,7 +156,7 @@ function CashPos() {
 
   const load = useCallback(async () => {
     try {
-      const next = await fetchData();
+      const next = await fetchData(hasProducts);
       setData(next);
       setSelectedId(current => pickCash(next, current));
       setErrorMessage("");
@@ -161,7 +165,7 @@ function CashPos() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [hasProducts]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -354,7 +358,9 @@ function CashPos() {
         <SalePanel
           key={cash.id}
           cash={cash}
-          services={data.services}
+          options={data.options}
+          hasProducts={hasProducts}
+          allowNegativeStock={Boolean(company?.allow_negative_stock)}
           clients={data.clients}
           bankAccounts={data.bankAccounts}
           machines={data.machines}

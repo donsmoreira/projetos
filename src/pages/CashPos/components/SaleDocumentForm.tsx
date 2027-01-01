@@ -28,11 +28,13 @@ function SaleDocumentForm({ sale, company, canCreateInvoice, onPrint, onInvoice 
   const [hasProvider, setHasProvider] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Consulta da Psicologia ainda não emite nota: só os serviços
+  // Produto e consulta da Psicologia não emitem NFS-e: só os serviços
   const services = sale.items.filter(item => item.service_id);
 
   const refused = services.length === 0
-    ? "Consulta da Psicologia ainda não emite NFS-e."
+    ? sale.items.some(item => item.product_id)
+      ? "Produto não emite NFS-e: ela é só para serviços."
+      : "Consulta da Psicologia ainda não emite NFS-e."
     : !canCreateInvoice
     ? "NFS-e bloqueada: seu usuário não tem permissão para montar notas de serviço."
     : !company?.nfse_enabled

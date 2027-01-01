@@ -5,11 +5,14 @@ import type { ModuleKey } from "../../../../types/permissions";
 import {
   ArrowLeftRight,
   Banknote,
+  Boxes,
   BarChart3,
   Brain,
   Briefcase,
   Calculator,
+  FileDown,
   FileText,
+  Package,
   Wrench,
   CalendarCheck,
   CalendarDays,
@@ -148,6 +151,17 @@ export const MENU: MenuEntry[] = [
       { title: "Pacientes", to: "/psicologia/pacientes", icon: <HeartHandshake size={17} />, module: "psicologia" },
       { title: "Sessões", to: "/psicologia/sessoes", icon: <CalendarCheck size={17} />, module: "psicologia" },
       { title: "Cobrança e recibos", to: "/psicologia/cobrancas", icon: <Receipt size={17} />, module: "psicologia" }
+    ]
+  },
+  {
+    kind: "group",
+    id: "produtos",
+    title: "Produtos",
+    icon: <Package size={18} />,
+    items: [
+      { title: "Cadastro de produtos", to: "/produtos/cadastro", icon: <Package size={17} />, module: "produtos" },
+      { title: "Importação de NF-e", to: "/produtos/importacao-nfe", icon: <FileDown size={17} />, module: "importacao_nfe" },
+      { title: "Movimentação de estoque", to: "/produtos/estoque", icon: <Boxes size={17} />, module: "estoque" }
     ]
   },
   {

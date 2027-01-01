@@ -3,6 +3,7 @@ import { Ban, FileText, Printer } from "lucide-react";
 import type { CashSale } from "../../../types/cashSale";
 import { formatCurrency } from "../../../utils/currency";
 import { METHOD_LABELS } from "../../../utils/salePayment";
+import { formatQuantity } from "../../../utils/quantity";
 
 type SalesTableProps = {
   sales: CashSale[];
@@ -43,7 +44,7 @@ function SalesTable({ sales, onPrint, onDocument, onCancel }: SalesTableProps) {
 
         <tbody>
           {sales.map(sale => {
-            const services = sale.items.map(item => `${item.quantity}x ${item.description}`).join(", ");
+            const services = sale.items.map(item => `${formatQuantity(item.quantity)}x ${item.description}`).join(", ");
             const canceled = sale.status === "cancelada";
 
             return (

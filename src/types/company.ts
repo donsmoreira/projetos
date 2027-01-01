@@ -78,6 +78,10 @@ export interface Company extends AddressFields {
   nfse_send_im?: boolean;
   /** Prefeitura conveniada ao sistema nacional (null = não sei) */
   nfse_city_agreement?: boolean | null;
+  /** Mostra os campos da reforma tributária no cadastro de produtos */
+  use_tax_reform?: boolean;
+  /** Deixa vender e dar saída sem ter estoque */
+  allow_negative_stock?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -102,6 +106,9 @@ export interface CompanyFormData {
   simplesTaxMode: SimplesTaxMode | null;
   nfseSendIm: boolean;
   nfseCityAgreement: boolean | null;
+  /** Produtos e estoque */
+  useTaxReform: boolean;
+  allowNegativeStock: boolean;
 }
 
 /** O que o usuário pode fazer na empresa */

@@ -4,22 +4,28 @@ import { Link } from "react-router-dom";
 
 import { Search } from "lucide-react";
 
-import type { Service } from "../../../types/service";
 import { formatCurrency } from "../../../utils/currency";
+import { formatQuantity } from "../../../utils/quantity";
+
+import type { SaleOption } from "./saleOption";
 
 import "../../../components/SearchSelect/SearchSelect.css";
 
-type ServiceSearchProps = {
-  services: Service[];
-  onPick: (service: Service) => void;
+type ItemSearchProps = {
+  options: SaleOption[];
+  /** Empresa com o módulo Produtos */
+  hasProducts: boolean;
+  onPick: (option: SaleOption) => void;
 };
+
+const MAX_RESULTS = 80;
 
 function normalize(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
-/** Busca de serviços: a lista abre por cima da tela e cada escolha entra na venda. */
-function ServiceSearch({ services, onPick }: ServiceSearchProps) {
+/** Busca de produtos e serviços: a lista abre por cima da tela e cada escolha entra na venda. */
+function ItemSearch({ options, hasProducts, onPick }: ItemSearchProps) {
   const listId = useId();
   const activeRef = useRef<HTMLLIElement>(null);
 
@@ -27,11 +33,14 @@ function ServiceSearch({ services, onPick }: ServiceSearchProps) {
   const [search, setSearch] = useState("");
   const [active, setActive] = useState(0);
 
-  const available = services.filter(service => service.active);
   const term = normalize(search);
-  const visible = available.filter(service =>
-    !term || normalize(`${service.code} ${service.description}`).includes(term)
+  // Código ou código de barras igual ao digitado vem primeiro: o leitor manda o número e o Enter
+  const isExact = (option: SaleOption) => Boolean(term) && (normalize(option.code) === term || option.barcode === term);
+  const matches = options.filter(option =>
+    !term || normalize(`${option.code} ${option.barcode} ${option.description}`).includes(term)
   );
+  const visible = [...matches.filter(isExact), ...matches.filter(option => !isExact(option))].slice(0, MAX_RESULTS);
+  const what = hasProducts ? "produto ou serviço" : "serviço";
 
   useEffect(() => {
     if (open) {
@@ -44,9 +53,9 @@ function ServiceSearch({ services, onPick }: ServiceSearchProps) {
     setOpen(true);
   }
 
-  // O cursor continua na busca: dá para digitar o próximo serviço em seguida
-  function pick(service: Service) {
-    onPick(service);
+  // O cursor continua na busca: dá para digitar o próximo item em seguida
+  function pick(option: SaleOption) {
+    onPick(option);
     setSearch("");
     setOpen(false);
   }
@@ -74,10 +83,17 @@ function ServiceSearch({ services, onPick }: ServiceSearchProps) {
     }
   }
 
-  if (available.length === 0) {
+  if (options.length === 0) {
     return (
       <p className="pos-empty">
-        Nenhum serviço ativo. Cadastre em <Link to="/servicos/cadastro">Cadastro de serviços</Link>.
+        {hasProducts ? (
+          <>
+            Nenhum produto ou serviço ativo. Cadastre em <Link to="/produtos/cadastro">Cadastro de produtos</Link> ou{" "}
+            <Link to="/servicos/cadastro">Cadastro de serviços</Link>.
+          </>
+        ) : (
+          <>Nenhum serviço ativo. Cadastre em <Link to="/servicos/cadastro">Cadastro de serviços</Link>.</>
+        )}
       </p>
     );
   }
@@ -101,41 +117,46 @@ function ServiceSearch({ services, onPick }: ServiceSearchProps) {
           }}
           onBlur={() => setOpen(false)}
           onKeyDown={handleKey}
-          placeholder="Buscar serviço pelo nome ou código..."
+          placeholder={`Buscar ${what} pelo nome ou código...`}
           role="combobox"
           aria-expanded={open}
           aria-controls={listId}
           aria-activedescendant={open && visible[active] ? `${listId}-${active}` : undefined}
-          aria-label="Buscar serviço pelo nome ou código"
+          aria-label={`Buscar ${what} pelo nome ou código`}
         />
       </label>
 
       {open && (
         // Segura o cursor na busca enquanto se clica ou rola a lista
         <div className="search-select-popup pos-search-popup" onMouseDown={event => event.preventDefault()}>
-          <ul id={listId} role="listbox" aria-label="Serviços">
-            {visible.map((service, index) => (
+          <ul id={listId} role="listbox" aria-label={hasProducts ? "Produtos e serviços" : "Serviços"}>
+            {visible.map((option, index) => (
               <li
-                key={service.id}
+                key={option.id}
                 id={`${listId}-${index}`}
                 ref={index === active ? activeRef : undefined}
                 role="option"
                 aria-selected={index === active}
                 className={index === active ? "is-active" : ""}
-                onClick={() => pick(service)}
+                onClick={() => pick(option)}
               >
-                <span className="pos-search-code">{service.code}</span>
-                <span className="pos-search-name">{service.description}</span>
-                <strong>{service.unit_price > 0 ? formatCurrency(service.unit_price) : "Sem preço"}</strong>
+                <span className="pos-search-code">{option.code}</span>
+                <span className="pos-search-name">{option.description}</span>
+                {option.stock !== null && (
+                  <small className={option.stock <= 0 ? "pos-search-stock is-empty" : "pos-search-stock"}>
+                    {formatQuantity(option.stock)} {option.unit}
+                  </small>
+                )}
+                <strong>{option.price > 0 ? formatCurrency(option.price) : "Sem preço"}</strong>
               </li>
             ))}
           </ul>
 
-          {visible.length === 0 && <p>Nenhum serviço encontrado com essa busca.</p>}
+          {visible.length === 0 && <p>Nenhum {what} encontrado com essa busca.</p>}
         </div>
       )}
     </div>
   );
 }
 
-export default ServiceSearch;
+export default ItemSearch;

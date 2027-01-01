@@ -11,6 +11,7 @@ export interface CashSaleItem {
   id: string;
   position: number;
   service_id: string | null;
+  product_id: string | null;
   description: string;
   quantity: number;
   unit_price: number;
@@ -88,7 +89,7 @@ export interface OpenConsultation {
 export interface CashSaleData {
   cashAccountId: string;
   /** unitPrice: só quando o preço foi alterado nesta venda */
-  items: { serviceId: string; quantity: number; unitPrice: number | null }[];
+  items: { kind: "produto" | "servico"; id: string; quantity: number; unitPrice: number | null }[];
   /** Consultas recebidas nesta venda */
   consultationIds: string[];
   /** Total que a pessoa viu na tela (o banco confere se o preço não mudou) */

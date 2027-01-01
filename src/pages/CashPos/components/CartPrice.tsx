@@ -7,8 +7,8 @@ import { formatCurrency } from "../../../utils/currency";
 import { toCents } from "../../../utils/salePayment";
 
 type CartPriceProps = {
-  serviceId: string;
-  serviceName: string;
+  itemId: string;
+  itemName: string;
   /** Preço do cadastro */
   listPrice: number;
   /** Preço digitado nesta venda; null = o do cadastro */
@@ -18,7 +18,7 @@ type CartPriceProps = {
 };
 
 /** Preço do item na venda: clique para digitar outro (o cadastro não muda). */
-function CartPrice({ serviceId, serviceName, listPrice, price, canEdit, onChange }: CartPriceProps) {
+function CartPrice({ itemId, itemName, listPrice, price, canEdit, onChange }: CartPriceProps) {
   const [draft, setDraft] = useState<number | null>(null);
   const field = useRef<HTMLSpanElement>(null);
   const editing = draft !== null;
@@ -54,8 +54,8 @@ function CartPrice({ serviceId, serviceName, listPrice, price, canEdit, onChange
           }
         }}
       >
-        <label htmlFor={`pos-price-${serviceId}`}>Preço (R$)</label>
-        <CurrencyInput id={`pos-price-${serviceId}`} value={draft} onChange={setDraft} />
+        <label htmlFor={`pos-price-${itemId}`}>Preço (R$)</label>
+        <CurrencyInput id={`pos-price-${itemId}`} value={draft} onChange={setDraft} />
       </span>
     );
   }
@@ -68,7 +68,7 @@ function CartPrice({ serviceId, serviceName, listPrice, price, canEdit, onChange
         <button
           type="button"
           onClick={() => setDraft(price ?? listPrice)}
-          aria-label={`Alterar o preço de ${serviceName}`}
+          aria-label={`Alterar o preço de ${itemName}`}
           title="Alterar o preço só nesta venda"
         >
           {text} <Pencil size={11} />
@@ -80,7 +80,7 @@ function CartPrice({ serviceId, serviceName, listPrice, price, canEdit, onChange
           <button
             type="button"
             onClick={() => onChange(null)}
-            aria-label={`Voltar ao preço do cadastro de ${serviceName}`}
+            aria-label={`Voltar ao preço do cadastro de ${itemName}`}
             title="Voltar ao preço do cadastro"
           >
             <Undo2 size={12} />

@@ -20,7 +20,8 @@ const ALLOWED_ORIGINS = [
 const MODULES = [
   "painel", "relatorios", "clientes", "fornecedores", "contas_pagar", "contas_receber",
   "caixa", "contas_bancarias", "cartoes", "contas_gerenciais", "agenda",
-  "servicos", "notas_servico", "colaboradores", "psicologia"
+  "servicos", "notas_servico", "colaboradores", "psicologia",
+  "produtos", "importacao_nfe", "estoque"
 ];
 const VIEW_ONLY = ["painel", "relatorios"];
 const WITH_SETTLE = ["contas_pagar", "contas_receber", "cartoes", "notas_servico"];

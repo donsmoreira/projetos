@@ -29,6 +29,9 @@ import BankReconciliation from "../pages/BankReconciliation/BankReconciliation";
 import FinancialMovements from "../pages/FinancialMovements/FinancialMovements";
 import Services from "../pages/Services/Services";
 import ServiceInvoices from "../pages/ServiceInvoices/ServiceInvoices";
+import Products from "../pages/Products/Products";
+import NfeImport from "../pages/NfeImport/NfeImport";
+import StockMovements from "../pages/StockMovements/StockMovements";
 import Payables from "../pages/Payables/Payables";
 import Receivables from "../pages/Receivables/Receivables";
 import CreditCards from "../pages/CreditCards/CreditCards";
@@ -145,6 +148,21 @@ function AppRoutes() {
             <Route
               path="servicos/notas"
               element={<ModuleRoute module="notas_servico"><ServiceInvoices /></ModuleRoute>}
+            />
+
+            <Route
+              path="produtos/cadastro"
+              element={<ModuleRoute module="produtos"><Products /></ModuleRoute>}
+            />
+
+            <Route
+              path="produtos/importacao-nfe"
+              element={<ModuleRoute module="importacao_nfe"><NfeImport /></ModuleRoute>}
+            />
+
+            <Route
+              path="produtos/estoque"
+              element={<ModuleRoute module="estoque"><StockMovements /></ModuleRoute>}
             />
 
             <Route

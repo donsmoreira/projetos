@@ -150,6 +150,16 @@
   flex: 1;
 }
 
+.pos-search-popup .pos-search-stock {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pos-search-popup .pos-search-stock.is-empty {
+  color: var(--danger);
+}
+
 .pos-search-popup strong {
   white-space: nowrap;
 }
@@ -280,6 +290,23 @@
 
 .pos-quantity > span {
   min-width: 20px;
+  text-align: center;
+}
+
+/* Produto aceita fração: 1,250 kg */
+.pos-quantity input {
+  width: 62px;
+  height: 28px;
+
+  padding: 0 6px;
+
+  border: 1px solid var(--border);
+  border-radius: 6px;
+
+  background: var(--surface);
+  color: var(--text);
+
+  font-size: 13px;
   text-align: center;
 }
 

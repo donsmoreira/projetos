@@ -14,7 +14,7 @@ const SALE_NUMBERS = ["subtotal", "discount", "total", "change_amount"] as const
 
 const SALE_COLUMNS = `
   *,
-  cash_sale_items (id, position, service_id, description, quantity, unit_price, total),
+  cash_sale_items (id, position, service_id, product_id, description, quantity, unit_price, total),
   cash_sale_payments (
     id, position, method, amount, received_amount, change_amount, card_brand, card_machine_name,
     installments, fee_amount, net_amount, parcels
@@ -104,7 +104,11 @@ export async function createCashSale(requestId: string, sale: CashSaleData): Pro
     p_cash_account_id: sale.cashAccountId,
     p_items: [
       ...sale.consultationIds.map(id => ({ charge_id: id })),
-      ...sale.items.map(item => ({ service_id: item.serviceId, quantity: item.quantity, unit_price: item.unitPrice }))
+      ...sale.items.map(item => ({
+        [item.kind === "produto" ? "product_id" : "service_id"]: item.id,
+        quantity: item.quantity,
+        unit_price: item.unitPrice
+      }))
     ],
     p_expected_total: sale.expectedTotal,
     p_discount: sale.discount,

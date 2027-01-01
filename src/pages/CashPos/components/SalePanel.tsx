@@ -4,15 +4,16 @@ import type { FormEvent } from "react";
 import { CircleCheck, Minus, Plus, Printer, Trash2 } from "lucide-react";
 
 import CurrencyInput from "../../../components/CurrencyInput/CurrencyInput";
+import QuantityInput from "../../../components/QuantityInput/QuantityInput";
 import SearchSelect from "../../../components/SearchSelect/SearchSelect";
 import { createCashSale } from "../../../services/cashSalesService";
 import type { AccountWithBalance } from "../../../types/bankAccount";
 import type { CardMachine } from "../../../types/cardMachine";
 import type { CashSale, CashSaleData, OpenConsultation, SalePaymentData } from "../../../types/cashSale";
 import type { Client } from "../../../types/client";
-import type { Service } from "../../../types/service";
 import { formatCurrency } from "../../../utils/currency";
 import { documentDigits, formatDocument, validateDocument } from "../../../utils/document";
+import { formatQuantity, lineCents } from "../../../utils/quantity";
 import { isFinalConsumer, paymentLabel, toCents } from "../../../utils/salePayment";
 import ClientModal from "../../Clients/components/ClientModal";
 
@@ -20,19 +21,27 @@ import { draftToPayment, emptyDraft, validateDraft } from "./paymentDraft";
 import type { PaymentDraft, PaymentTab } from "./paymentDraft";
 import CartPrice from "./CartPrice";
 import ConsultationList from "./ConsultationList";
+import ItemSearch from "./ItemSearch";
 import PaymentFields from "./PaymentFields";
-import ServiceSearch from "./ServiceSearch";
+import type { SaleOption } from "./saleOption";
 
 type CartItem = {
-  service: Service;
+  option: SaleOption;
   quantity: number;
   /** Preço digitado nesta venda; null = o do cadastro */
   price: number | null;
 };
 
+const MAX_QUANTITY = 9999;
+
 type SalePanelProps = {
   cash: AccountWithBalance;
-  services: Service[];
+  /** Produtos e serviços ativos */
+  options: SaleOption[];
+  /** Empresa com o módulo Produtos */
+  hasProducts: boolean;
+  /** Configuração da empresa: vender sem ter estoque */
+  allowNegativeStock: boolean;
   clients: Client[];
   bankAccounts: AccountWithBalance[];
   machines: CardMachine[];
@@ -49,10 +58,10 @@ type SalePanelProps = {
   onFinished: (sale: CashSale) => void;
 };
 
-function SalePanel({ cash, services, clients, bankAccounts, machines, consultations, canEditPrice, canCreateClient, onChanged, onPrint, onFinished }: SalePanelProps) {
+function SalePanel({ cash, options, hasProducts, allowNegativeStock, clients, bankAccounts, machines, consultations, canEditPrice, canCreateClient, onChanged, onPrint, onFinished }: SalePanelProps) {
   const onlyBank = bankAccounts.length === 1 ? bankAccounts[0].id : "";
 
-  const [tab, setTab] = useState<"servicos" | "consultas">("servicos");
+  const [tab, setTab] = useState<"itens" | "consultas">("itens");
   const [cart, setCart] = useState<CartItem[]>([]);
   // Consultas nesta venda: todas do mesmo paciente
   const [visits, setVisits] = useState<OpenConsultation[]>([]);
@@ -79,6 +88,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
   // Código da tentativa: a mesma venda enviada de novo não duplica
   const attempt = useRef<{ payload: string; id: string } | null>(null);
 
+  const itemsTitle = hasProducts ? "Produtos e serviços" : "Serviços";
   const usesCrediario = draft.tab === "crediario" || payments.some(payment => payment.method === "crediario");
   const client = clients.find(option => option.id === clientId);
   const hasClient = Boolean(client) && !isFinalConsumer(client?.name ?? "");
@@ -125,11 +135,11 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
 
   // Sem preço digitado, vale o do cadastro mais recente
   const items = cart.map(item => {
-    const service = services.find(option => option.id === item.service.id) ?? item.service;
-    return { ...item, service, unitPrice: item.price ?? service.unit_price };
+    const option = options.find(current => current.id === item.option.id) ?? item.option;
+    return { ...item, option, unitPrice: item.price ?? option.price };
   });
 
-  const subtotal = items.reduce((sum, item) => sum + toCents(item.unitPrice) * item.quantity, 0)
+  const subtotal = items.reduce((sum, item) => sum + lineCents(toCents(item.unitPrice), item.quantity), 0)
     + visits.reduce((sum, visit) => sum + toCents(visit.amount), 0);
   const total = subtotal - toCents(discount);
   const remaining = total - payments.reduce((sum, payment) => sum + toCents(payment.amount), 0);
@@ -142,20 +152,35 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
     setFinished(null);
   }
 
-  function addService(service: Service) {
+  /** Falta estoque para esta quantidade? (só quando a empresa não permite negativar) */
+  function stockProblem(option: SaleOption, quantity: number) {
+    return !allowNegativeStock && option.stock !== null && quantity > option.stock
+      ? `Estoque insuficiente de "${option.description}": há ${formatQuantity(Math.max(option.stock, 0))} ${option.unit}.`
+      : "";
+  }
+
+  function addItem(option: SaleOption) {
     touch();
 
-    if (service.unit_price <= 0) {
-      setErrorMessage(`O serviço "${service.description}" está sem preço. Coloque o preço no Cadastro de serviços.`);
+    if (option.price <= 0) {
+      setErrorMessage(option.kind === "produto"
+        ? `O produto "${option.description}" está sem preço. Coloque o preço no Cadastro de produtos.`
+        : `O serviço "${option.description}" está sem preço. Coloque o preço no Cadastro de serviços.`);
+      return;
+    }
+
+    const quantity = Math.min((cart.find(item => item.option.id === option.id)?.quantity ?? 0) + 1, MAX_QUANTITY);
+    const problem = stockProblem(option, quantity);
+
+    if (problem) {
+      setErrorMessage(problem);
       return;
     }
 
     setCart(current =>
-      current.some(item => item.service.id === service.id)
-        ? current.map(item => item.service.id === service.id
-          ? { ...item, quantity: Math.min(item.quantity + 1, 9999) }
-          : item)
-        : [...current, { service, quantity: 1, price: null }]
+      current.some(item => item.option.id === option.id)
+        ? current.map(item => item.option.id === option.id ? { ...item, quantity } : item)
+        : [...current, { option, quantity, price: null }]
     );
   }
 
@@ -214,16 +239,31 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
     setVisits(current => current.some(item => item.charge_id === visit.charge_id) ? current : [...current, visit]);
   }
 
-  function changeQuantity(id: string, step: number) {
+  /** Botões − e +: chegou a zero, o item sai da venda */
+  function stepQuantity({ option, quantity }: CartItem, step: number) {
+    const next = Math.min(Math.round((quantity + step) * 1000) / 1000, MAX_QUANTITY);
+    const problem = step > 0 ? stockProblem(option, next) : "";
+
     touch();
-    setCart(current => current
-      .map(item => item.service.id === id ? { ...item, quantity: Math.min(item.quantity + step, 9999) } : item)
-      .filter(item => item.quantity > 0));
+
+    if (problem) {
+      setErrorMessage(problem);
+    } else if (next <= 0) {
+      setCart(current => current.filter(item => item.option.id !== option.id));
+    } else {
+      typeQuantity(option.id, next);
+    }
+  }
+
+  function typeQuantity(id: string, quantity: number) {
+    touch();
+    setCart(current => current.map(item =>
+      item.option.id === id ? { ...item, quantity: Math.min(quantity, MAX_QUANTITY) } : item));
   }
 
   function changePrice(id: string, price: number | null) {
     touch();
-    setCart(current => current.map(item => item.service.id === id ? { ...item, price } : item));
+    setCart(current => current.map(item => item.option.id === id ? { ...item, price } : item));
   }
 
   function resetSale() {
@@ -245,9 +285,23 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
 
   function validateCart(): string {
     if (items.length === 0 && visits.length === 0) {
+      const what = hasProducts ? "um produto ou serviço" : "um serviço";
+
       return consultations === undefined
-        ? "Coloque pelo menos um serviço na venda."
-        : "Coloque pelo menos um serviço ou uma consulta na venda.";
+        ? `Coloque pelo menos ${what} na venda.`
+        : `Coloque pelo menos ${what} ou uma consulta na venda.`;
+    }
+
+    for (const { option, quantity, unitPrice } of items) {
+      if (quantity <= 0 || lineCents(toCents(unitPrice), quantity) <= 0) {
+        return `Informe a quantidade de "${option.description}".`;
+      }
+
+      const problem = stockProblem(option, quantity);
+
+      if (problem) {
+        return problem;
+      }
     }
 
     return total <= 0 ? "O desconto precisa ser menor que o total da venda." : "";
@@ -319,7 +373,7 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
 
     const data: CashSaleData = {
       cashAccountId: cash.id,
-      items: items.map(item => ({ serviceId: item.service.id, quantity: item.quantity, unitPrice: item.price })),
+      items: items.map(({ option, quantity, price }) => ({ kind: option.kind, id: option.id, quantity, unitPrice: price })),
       consultationIds: visits.map(visit => visit.charge_id),
       expectedTotal: total / 100,
       discount,
@@ -356,16 +410,16 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
   return (
     <div className="pos-grid">
       <section className="pos-box">
-        {consultations === undefined ? <h3>Serviços</h3> : (
+        {consultations === undefined ? <h3>{itemsTitle}</h3> : (
           <div className="pos-source" role="tablist" aria-label="O que cobrar">
             <button
               type="button"
               role="tab"
-              aria-selected={tab === "servicos"}
-              className={tab === "servicos" ? "is-active" : ""}
-              onClick={() => setTab("servicos")}
+              aria-selected={tab === "itens"}
+              className={tab === "itens" ? "is-active" : ""}
+              onClick={() => setTab("itens")}
             >
-              Serviços
+              {itemsTitle}
             </button>
             <button
               type="button"
@@ -385,13 +439,13 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
             selected={visits.map(visit => visit.charge_id)}
             onPick={addVisit}
           />
-        ) : <ServiceSearch services={services} onPick={addService} />}
+        ) : <ItemSearch options={options} hasProducts={hasProducts} onPick={addItem} />}
 
         {tab === "consultas" && items.length + visits.length > 0 && <h3>Nesta venda</h3>}
 
         <div className="pos-cart">
-          {tab === "servicos" && items.length + visits.length === 0 && (
-            <p className="pos-empty">Busque um serviço acima para colocar na venda.</p>
+          {tab === "itens" && items.length + visits.length === 0 && (
+            <p className="pos-empty">Busque {hasProducts ? "um produto ou serviço" : "um serviço"} acima para colocar na venda.</p>
           )}
 
           {visits.map(visit => (
@@ -416,40 +470,46 @@ function SalePanel({ cash, services, clients, bankAccounts, machines, consultati
             </div>
           ))}
 
-          {items.map(({ service, quantity, price, unitPrice }) => (
-            <div key={service.id} className="pos-cart-item">
+          {items.map(({ option, quantity, price, unitPrice }) => (
+            <div key={option.id} className="pos-cart-item">
               <span className="pos-cart-name">
-                {service.description}
+                {option.description}
                 <small>
-                  {service.code} ·{" "}
+                  {option.code} ·{" "}
                   <CartPrice
-                    serviceId={service.id}
-                    serviceName={service.description}
-                    listPrice={service.unit_price}
+                    itemId={option.id}
+                    itemName={option.description}
+                    listPrice={option.price}
                     price={price}
                     canEdit={canEditPrice}
-                    onChange={value => changePrice(service.id, value)}
+                    onChange={value => changePrice(option.id, value)}
                   />
                 </small>
               </span>
               <span className="pos-quantity">
                 <button
                   type="button"
-                  onClick={() => changeQuantity(service.id, -1)}
-                  aria-label={quantity === 1 ? `Tirar ${service.description}` : `Diminuir ${service.description}`}
+                  onClick={() => stepQuantity({ option, quantity, price }, -1)}
+                  aria-label={quantity <= 1 ? `Tirar ${option.description}` : `Diminuir ${option.description}`}
                 >
-                  {quantity === 1 ? <Trash2 size={13} /> : <Minus size={13} />}
+                  {quantity <= 1 ? <Trash2 size={13} /> : <Minus size={13} />}
                 </button>
-                <span>{quantity}</span>
+                {option.kind === "produto" ? (
+                  <QuantityInput
+                    value={quantity}
+                    onChange={value => typeQuantity(option.id, value)}
+                    aria-label={`Quantidade de ${option.description}`}
+                  />
+                ) : <span>{quantity}</span>}
                 <button
                   type="button"
-                  onClick={() => changeQuantity(service.id, 1)}
-                  aria-label={`Aumentar ${service.description}`}
+                  onClick={() => stepQuantity({ option, quantity, price }, 1)}
+                  aria-label={`Aumentar ${option.description}`}
                 >
                   <Plus size={13} />
                 </button>
               </span>
-              <strong>{formatCurrency((toCents(unitPrice) * quantity) / 100)}</strong>
+              <strong>{formatCurrency(lineCents(toCents(unitPrice), quantity) / 100)}</strong>
             </div>
           ))}
         </div>

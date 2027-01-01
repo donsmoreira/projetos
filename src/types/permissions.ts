@@ -14,7 +14,10 @@ export type ModuleKey =
   | "agenda"
   | "servicos"
   | "notas_servico"
-  | "psicologia";
+  | "psicologia"
+  | "produtos"
+  | "importacao_nfe"
+  | "estoque";
 
 /** Ver (a tela aparece), Cadastrar, Alterar, Excluir, Baixar (pagar/receber/estornar) */
 export type ModuleAction = "view" | "create" | "update" | "delete" | "settle";
@@ -117,6 +120,19 @@ export const MODULE_GROUPS: ModuleGroup[] = [
         title: null,
         modules: [
           { key: "psicologia", label: "Psicologia (prontuário: só o psicólogo do paciente)", actions: CRUD }
+        ]
+      }
+    ]
+  },
+  {
+    title: "Produtos",
+    sections: [
+      {
+        title: null,
+        modules: [
+          { key: "produtos", label: "Cadastro de produtos", actions: CRUD },
+          { key: "importacao_nfe", label: "Importação de NF-e", actions: ["view", "create", "delete"] },
+          { key: "estoque", label: "Movimentação de estoque", actions: ["view", "create", "delete"] }
         ]
       }
     ]

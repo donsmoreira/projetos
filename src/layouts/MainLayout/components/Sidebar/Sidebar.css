@@ -268,8 +268,8 @@
   flex-direction: column;
   gap: 2px;
 
-  margin-left: 14px;
-  padding-left: 8px;
+  margin-left: 11px;
+  padding-left: 6px;
 
   border-left: 1px solid var(--border);
 }
@@ -280,10 +280,10 @@
 
 .sidebar-group-items .sidebar-item {
   min-height: 38px;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 6px 0 8px;
 
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 /* Submenus sempre em 1 linha, mesmo em negrito (selecionado) */

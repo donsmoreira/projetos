@@ -5,6 +5,7 @@ import { formatCurrency } from "./currency";
 import { documentKind, formatDocument } from "./document";
 import { ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine as line } from "./printPage";
 import { paymentLabel } from "./salePayment";
+import { formatQuantity } from "./quantity";
 
 function formatDate(date: string) {
   return date.split("-").reverse().join("/");
@@ -14,7 +15,7 @@ function formatDate(date: string) {
 export function buildSaleReceipt(sale: CashSale, company: Company) {
   const items = sale.items.map(item =>
     `<div class="item"><p>${escapeHtml(item.description)}</p>${
-      line(`${item.quantity} x ${formatCurrency(item.unit_price)}`, formatCurrency(item.total))
+      line(`${formatQuantity(item.quantity)} x ${formatCurrency(item.unit_price)}`, formatCurrency(item.total))
     }</div>`
   ).join("");
 

@@ -276,6 +276,34 @@ function CompanyForm({
           </section>
 
           <section className="settings-card">
+            <h3>Produtos e estoque</h3>
+
+            <label className={`settings-nfse-toggle${form.useTaxReform ? " is-on" : ""}`}>
+              <input
+                type="checkbox"
+                checked={form.useTaxReform}
+                onChange={event => update("useTaxReform", event.target.checked)}
+              />
+              <span>
+                <strong>Utilizar campos da reforma tributária</strong>
+                <small>Mostra o IBS, a CBS e o Imposto Seletivo na aba Fiscal do cadastro de produtos.</small>
+              </span>
+            </label>
+
+            <label className={`settings-nfse-toggle${form.allowNegativeStock ? " is-on" : ""}`}>
+              <input
+                type="checkbox"
+                checked={form.allowNegativeStock}
+                onChange={event => update("allowNegativeStock", event.target.checked)}
+              />
+              <span>
+                <strong>Permitir estoque negativo</strong>
+                <small>Desmarcado: o Caixa não vende produto sem estoque. Marcado: vende, e o estoque fica negativo.</small>
+              </span>
+            </label>
+          </section>
+
+          <section className="settings-card">
             <h3>Nota fiscal de serviço (NFS-e)</h3>
 
             <label className={`settings-nfse-toggle${form.nfseEnabled ? " is-on" : ""}`}>

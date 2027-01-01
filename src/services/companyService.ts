@@ -209,6 +209,9 @@ export async function updateCompany(
       simples_tax_mode: !isPf && form.taxRegime === "simples" ? form.simplesTaxMode : null,
       nfse_send_im: form.nfseSendIm,
       nfse_city_agreement: form.nfseCityAgreement,
+      // Produtos e estoque
+      use_tax_reform: form.useTaxReform,
+      allow_negative_stock: form.allowNegativeStock,
       updated_at: new Date().toISOString()
     })
     .eq("id", id)

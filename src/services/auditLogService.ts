@@ -90,6 +90,8 @@ export const AUDIT_MODULES = [
   "Contas gerenciais",
   "Cadastros gerenciais",
   "Agenda",
+  "Produtos",
+  "Estoque",
   "Serviços",
   "Notas de serviço",
   "Psicologia",

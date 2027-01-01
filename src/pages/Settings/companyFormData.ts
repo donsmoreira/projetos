@@ -34,7 +34,9 @@ export function emptyCompanyForm(): CompanyFormData {
     specialTaxRegime: "nenhum",
     simplesTaxMode: null,
     nfseSendIm: true,
-    nfseCityAgreement: null
+    nfseCityAgreement: null,
+    useTaxReform: false,
+    allowNegativeStock: false
   };
 }
 
@@ -58,7 +60,9 @@ export function formFromCompany(company: Company): CompanyFormData {
     specialTaxRegime: company.special_tax_regime ?? "nenhum",
     simplesTaxMode: company.simples_tax_mode ?? null,
     nfseSendIm: company.nfse_send_im !== false,
-    nfseCityAgreement: company.nfse_city_agreement ?? null
+    nfseCityAgreement: company.nfse_city_agreement ?? null,
+    useTaxReform: Boolean(company.use_tax_reform),
+    allowNegativeStock: Boolean(company.allow_negative_stock)
   };
 }
 

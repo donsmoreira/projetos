@@ -9,6 +9,7 @@ import { BRAND_HEAD, BRAND_STYLE, withBrand } from "./printBrand";
 import { A4_STYLE, ROLL_STYLE, companyHeader, escapeHtml, printHtml, printLine } from "./printPage";
 import type { PrintFormat } from "./printPage";
 import { METHOD_LABELS, RECEIPT_LABELS, RECEIPT_METHODS, paymentLabel, toCents } from "./salePayment";
+import { formatQuantity } from "./quantity";
 
 export type CashClosing = {
   company: Company;
@@ -45,7 +46,7 @@ function clientName(sale: CashSale) {
 }
 
 function serviceNames(sale: CashSale) {
-  return sale.items.map(item => `${item.quantity}x ${item.description}`);
+  return sale.items.map(item => `${formatQuantity(item.quantity)}x ${item.description}`);
 }
 
 function label(payment: Pick<CashSalePayment, "method" | "card_brand" | "installments">) {
